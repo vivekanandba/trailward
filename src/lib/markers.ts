@@ -49,9 +49,9 @@ export function markPath(mark: Mark, x: number, y: number, r: number): string {
         [x - 1.25 * r, y + 0.85 * r],
       ]);
     case "dot":
-      // A zero-length line with round caps draws a dot as wide as the outline and
-      // in its colour. A real hole is outlined inside and out, which left only a
-      // hairline of the disc at the sizes most pins are drawn.
-      return `${circle(x, y, r)}M${n(x)} ${n(y)}l0 0`;
+      // Two short crossed strokes with round caps: a solid dot in the outline's
+      // colour, 3px across on the smallest pins (1.5px outline). A real hole is
+      // outlined inside and out, which left a hairline of the disc.
+      return `${circle(x, y, r)}M${n(x - 0.75)} ${n(y)}l1.5 0M${n(x)} ${n(y - 0.75)}l0 1.5`;
   }
 }
