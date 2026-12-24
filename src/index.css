@@ -98,11 +98,13 @@
 .trek-pin {
   filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.5));
 }
-/* A focused pin (spec 37): the tap ring, otherwise invisible, is drawn. Dark
-   over a white glow, so it reads on every basemap; CSS beats the path's own
-   stroke="none". */
-.trek-hit:focus-visible {
-  outline: none;
+/* A focused pin (spec 37): the tap ring, otherwise invisible, is drawn inside
+   the outline. Dark over a white glow, so it reads on every basemap; CSS beats
+   the path's own stroke="none". */
+.trek-hit:focus-visible,
+.dark .trek-hit:focus-visible {
+  outline: 2px solid #1c3927;
+  outline-offset: 2px;
   stroke: #1c3927; /* trail-900 */
   stroke-width: 3;
   filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff);
