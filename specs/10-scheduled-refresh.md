@@ -48,9 +48,22 @@ pipeline, commits changes, and lets the gated deploy publish them.
   when it **crashes**, and the live check exits non-zero when it found drift but **could not
   file** the drift issue, so the reporter never reads either as success and closes an open issue
   as recovered.
-  Only runs on `main` report, so a dispatch on a branch neither files nor closes the issue. A failed refresh commits no data. In refresh-data and weekly-links the work job holds
+  Only runs on `main` report, so a dispatch on a branch neither files nor closes the issue. A refresh whose build or checks fail commits no data (one that only missed a region is the
+  next criterion). In refresh-data and weekly-links the work job holds
   no issues-write token; apply-suggestions and weekly-live-apis hold one for their own work
   (closing suggestion issues, filing drift).
+- **Given** the refresh, **then** every preset region is due on every run: nothing is skipped for
+  being recent, so a region not recomputed is a region that failed (its fetch failed, or it came
+  back with 0 peaks). **When any one of them failed**, the regions that worked are still checked,
+  landed and published, the failed ones keep their prior records, and the run then **ends red**, so
+  the reporter files it. `build:discovery` exits 0 and says `regions=complete|incomplete` in its
+  step output; the workflow's last step fails on anything but `complete`, a missing output
+  included. The threshold is all five because the code has no notion of an acceptable miss, and a
+  region that fails every week would otherwise go stale unseen.
+- **Given** Overpass turns a region's peaks or tourism query away, **then** the query is asked
+  again after 65, 130 and 260 s (`fetchOverpassPatiently`), until a run has spent 20 minutes waiting
+  and retrying, all regions together (no wait starts that would pass it), so an outage cannot push the run into its 6 h cap and
+  lose the regions that worked. The per-peak trail queries do not wait: there are thousands.
 - **Given** the committed dataset, **when** `build:data` runs, **then** it replaces only the
   curated tier and keeps every other record exactly, because `build:discovery` reads that file
   as the previous dataset to preserve enrichment from.
@@ -111,11 +124,12 @@ pipeline, commits changes, and lets the gated deploy publish them.
 ## Interfaces & data contracts
 
 - `.github/workflows/refresh-data.yml` (`permissions: contents: write`): checkout → setup-node →
-  `npm ci` → `npm run build:data` → `npm run build:discovery` → `npm run validate:data` → the
-  drift guard (`check-enrichment-drift.ts`, spec 31) → `build:chunks` → commit-if-changed.
+  `npm ci` → `npm run build:data` → `npm run build:discovery` → `npm run check:refresh`
+  (validation and the drift guard, spec 31) → `npm run derive:data` → land if changed → dispatch
+  the deploy → fail if any region was not recomputed.
 - Commits authored by the bot identity `trailward-bot` with message `chore(data): weekly refresh
 of treks.json`.
-- Every scheduled workflow ends with a `report-failure` job (`needs:` the work, `if: always()`,
+- Every scheduled workflow, and the deploy (spec 09), ends with a `report-failure` job (`needs:` the work, `if: always()`,
   job-level `contents: read, issues: write`) that calls `.github/workflows/report-failure.yml`
   with the work job's result. It runs `scripts/report-failure.sh "<title>" <result>` with
   `GH_REPO` set, so it names the repo without relying on the work job's checkout, and passes the
@@ -128,9 +142,17 @@ of treks.json`.
 
 - No changes this week → no commit, no redeploy (logged "No data changes").
 - Validation fails after build → job fails **before** committing; last good data stays live.
-- Source outage → pipeline skips optional fields (per 02); only a structural failure blocks.
+- Source outage → pipeline skips optional fields (per 02); a region Overpass refused keeps its
+  prior records and turns the run red after landing the rest.
 - Avoid infinite loops: landing data dispatches the deploy, not another refresh.
 
+- **Incident, 2026-12-21: a refresh recomputed none of its five regions and was green.** Each was
+  logged as `skipped: Unexpected token '<', "<?xml vers"... is not valid JSON`; 2026-12-07 lost
+  four the same way and 2026-11-16 one to a timeout. Overpass was refusing the queries, the mirror
+  answered 2xx with an XML page, and its parse error replaced whatever the primary had said. The
+  skip was a warning, so the reporter saw a success. On 2026-12-24 the same query got HTTP 502
+  "currently at capacity" from overpass-api.de and 504 with `Retry-After: 60` from
+  overpass.kumi.systems, then an answer from the primary about a minute later, hence the waits.
 - **Incident, 2026-08-10 → 2026-10-26: every weekly run failed and nobody saw it.** `build:data`
   wrote `treks.json` with only the 16 curated records, so `build:discovery` preserved enrichment
   from a file that no longer held any (bestSeason 120,187 → 16, landCover → 0). The drift guard
@@ -182,6 +204,13 @@ of treks.json`.
 - `scripts/report-failure.test.ts` also: a cancelled run is filed; the message says only "failed"; a missing result is
   refused with nothing posted; the four callers report only on `main`; the test names `jq` when
   it is missing.
+- `scripts/discover-precompute.test.ts` → `recomputeRegions`: a failed region is named and keeps its
+  prior records while the others' new ones are kept; 0 peaks counts as failed; every region failing
+  loses nothing. `reportRegions`: one failure is `incomplete`, none is `complete`.
+- `scripts/sources/overpass.test.ts` → `fetchOverpassPatiently`: waits out a busy spell, gives up
+  after three growing waits, and shares one budget that slow retries also spend.
+- `scripts/workflows.test.ts`: the region gate is the refresh's last step, after the landing and
+  the publish, and fails on a missing output.
 - After merge: dispatch the refresh and read back a green run (CON-VER-003).
 
 ## Out of scope

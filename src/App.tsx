@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Trek } from "./lib/trek";
 import { loadOrigin, saveOrigin } from "./lib/origin";
-import { DEFAULT_FILTERS, applyFilters, type FilterState } from "./lib/filters";
+import { DEFAULT_FILTERS, applyFilters, ungradedHidden, type FilterState } from "./lib/filters";
 import { decodeState, encodeState } from "./lib/urlState";
 import { PRESET_ORIGINS } from "./lib/cities";
 import TrekMap from "./components/TrekMap";
@@ -28,6 +28,7 @@ import { geolocationGranted, locateMe, nudgeSnoozed, snoozeNudge, MY_LOCATION } 
 import CommandPalette from "./components/CommandPalette";
 import { GUIDED_PATHS, applyPath } from "./lib/paths";
 import type { IndexEntry } from "./lib/search";
+import { UNGRADED_FROM_M } from "./lib/altitude";
 import UpdateBanner from "./components/UpdateBanner";
 import OfflineNote from "./components/OfflineNote";
 import { greetOnce } from "./lib/greeting";
@@ -67,6 +68,12 @@ function RegionStatsCard({ stats, place }: { stats: RegionStats; place: string }
       <div className="mt-2 flex flex-wrap gap-x-3 text-trail-600 dark:text-slate-400">
         {stats.highestM !== undefined && <span>highest {stats.highestM} m</span>}
         {stats.maxReliefM !== undefined && <span>max relief {stats.maxReliefM} m</span>}
+        {stats.tooHigh > 0 && (
+          <span>
+            {stats.tooHigh.toLocaleString()} not graded ({UNGRADED_FROM_M.toLocaleString("en-IN")} m
+            or higher)
+          </span>
+        )}
       </div>
     </div>
   );
@@ -271,6 +278,11 @@ export default function App() {
     [baseTreks],
   );
   const stats = useMemo(() => regionStats(visible), [visible]);
+  // Summits a difficulty filter drops for having no grade (spec 46).
+  const hiddenUngraded = useMemo(
+    () => ungradedHidden(baseTreks, origin, filters, climbedIds),
+    [baseTreks, origin, filters, climbedIds],
+  );
   // GeoNames listed summits can push a region past several thousand pins. The map
   // culls to the viewport, but the list rail would choke rendering them all — so
   // cap the rows (data order is curated → ranked discovery → listed, so the top
@@ -569,6 +581,7 @@ export default function App() {
 
   const trekList = (
     <TrekList
+      ungradedHidden={hiddenUngraded}
       treks={shown}
       loading={loadingCells}
       originName={origin.name}
