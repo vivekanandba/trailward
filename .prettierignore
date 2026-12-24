@@ -22,3 +22,6 @@ e2e/fixtures/visual/
 # The pinned constitution is a verbatim copy of a remote artifact — formatting
 # it changes its hash and breaks the pin (spec 39).
 .constitution/
+
+# Bodies captured from real hosts, kept byte for byte (http.test.ts says when).
+scripts/sources/fixtures/

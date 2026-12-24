@@ -1,6 +1,6 @@
-name: Report a scheduled run's outcome
+name: Report a run's outcome
 
-# Called by every scheduled workflow, as its own job after the work (spec 10):
+# Called by every scheduled workflow and the deploy, as its own job after the work (spec 10):
 # a failure opens or comments on one issue, a later success closes it. It is a
 # separate job so the work job need not hold an issues-write token for this.
 on:
