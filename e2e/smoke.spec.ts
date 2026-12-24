@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { resultsLoaded, stubTiles } from "./helpers/deterministic";
+import { mapSettled, resultsLoaded, stubTiles } from "./helpers/deterministic";
 
 // Basemap tiles are served from committed PNGs here too (CON-VER-008).
 //
@@ -207,6 +207,94 @@ test("cluster badges show counts and clicking one always answers (spec 33)", asy
       return dialogOpen || zoomedIn ? "answered" : "nothing";
     })
     .toBe("answered");
+});
+
+// The map from the keyboard (spec 37). Pins and clusters answered a mouse only:
+// none was a tab stop, had a name, or heard a key.
+const mapRegion = (page: Page) => page.getByRole("region", { name: "Map of treks" });
+const openMap = async (page: Page): Promise<void> => {
+  await page.goto("/");
+  await resultsLoaded(page);
+  await mapSettled(page);
+};
+
+test("Tab goes from the map to a named pin or cluster (spec 37)", async ({ page }) => {
+  await openMap(page);
+  await mapRegion(page).focus();
+  await page.keyboard.press("Tab");
+  const focused = page.locator(".trek-hit:focus, .trek-cluster:focus");
+  await expect(focused).toHaveRole("button");
+  await expect(focused).toHaveAccessibleName(/^(\d+ treks, zoom in|.+, .+, ~\d+ km( by road)?)$/);
+});
+
+test("Enter on a cluster zooms in and leaves focus on the map (spec 37)", async ({ page }) => {
+  await openMap(page);
+  // The biggest cluster in view: its members are far enough apart to zoom to.
+  const biggest = await page
+    .locator('.trek-cluster[tabindex="0"]')
+    .evaluateAll(
+      (els) =>
+        els
+          .map((e) => e.getAttribute("aria-label") ?? "")
+          .sort((a, b) => parseInt(b, 10) - parseInt(a, 10))[0],
+    );
+  await page.getByRole("button", { name: biggest, exact: true }).first().focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: biggest, exact: true })).toHaveCount(0);
+  await expect(mapRegion(page)).toBeFocused();
+
+  // Zoomed in, pins just outside the view are drawn too; none is a tab stop.
+  await mapSettled(page);
+  const stops = await mapRegion(page).evaluate((map) => {
+    const view = map.getBoundingClientRect();
+    return [...map.querySelectorAll(".trek-hit, .trek-cluster")].map((el) => {
+      const r = el.getBoundingClientRect();
+      const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
+      // How far inside the view the centre is; negative is outside.
+      const inside = Math.min(x - view.left, view.right - x, y - view.top, view.bottom - y);
+      return { inside, stop: el.getAttribute("tabindex") === "0" };
+    });
+  });
+  // A pixel of slack at the edge, where rounding may go either way.
+  expect(stops.filter((s) => s.inside < -1 && s.stop)).toEqual([]);
+  expect(stops.filter((s) => s.inside > 1 && !s.stop)).toEqual([]);
+  expect(stops.some((s) => s.inside < -1)).toBe(true);
+});
+
+test("Space on a pin opens that peak (spec 37)", async ({ page }) => {
+  await openMap(page);
+  const pin = page.locator('.trek-hit[tabindex="0"]').first();
+  const label = (await pin.getAttribute("aria-label")) ?? "";
+  await pin.focus();
+  await page.keyboard.press("Space");
+  const title = page.getByRole("dialog").getByRole("heading", { level: 2 });
+  await expect(title).toBeVisible();
+  expect(label.startsWith(`${await title.innerText()}, `)).toBe(true);
+});
+
+test("each difficulty has its own shape on the map, not only a colour (issue #111)", async ({
+  page,
+}) => {
+  await openMap(page);
+  // Corners per fill colour, read back from the paths the browser drew.
+  const corners = await page.locator("path.trek-pin").evaluateAll((pins) => {
+    const seen: Record<string, number[]> = {};
+    for (const p of pins) {
+      const d = p.getAttribute("d") ?? "";
+      const n = d.includes("a") ? 0 : (d.match(/L/g) ?? []).length + 1;
+      const fill = p.getAttribute("fill") ?? "";
+      if (!(seen[fill] ??= []).includes(n)) seen[fill].push(n);
+    }
+    return seen;
+  });
+  const expected: Record<string, number[]> = {
+    "#2e7d32": [0], // Easy: a circle
+    "#b45309": [4], // Moderate: a square
+    "#c62828": [3], // Hard: a triangle
+    "#64748b": [0], // no difficulty: a disc (with a dot, markers.test.ts)
+  };
+  expect(Object.keys(corners).length).toBeGreaterThan(1);
+  for (const [fill, n] of Object.entries(corners)) expect(n, fill).toEqual(expected[fill]);
 });
 
 test("selecting from the map highlights and reveals the row in the list (spec 33)", async ({
