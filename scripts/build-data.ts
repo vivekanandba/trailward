@@ -123,6 +123,8 @@ const OWNER: Record<keyof Trek, Owner> = {
   name: "run",
   lat: "run",
   lng: "run",
+  trailhead: "run",
+  summitUnknown: "run",
   cityId: "run",
   tier: "run",
   sources: "run",
@@ -284,6 +286,12 @@ export async function runBuildData(
 
 // ---- CLI shell: wire the real network enrichers and write the file. ---------
 
+/** Where the drive ends (spec 48): the parking when known, else the hill. */
+export function roadEndOf(seed: Trek): { lat: number; lng: number } {
+  const { lat, lng } = seed.trailhead ?? seed;
+  return { lat, lng };
+}
+
 export function liveEnrichers(): Enrichers {
   return {
     // Only fall back to the DEM when the curated seed has no elevation.
@@ -292,7 +300,7 @@ export function liveEnrichers(): Enrichers {
       const [m] = await fetchElevations([{ lat: seed.lat, lng: seed.lng }]);
       return m;
     },
-    route: (origin, seed) => fetchRoute(origin, { lat: seed.lat, lng: seed.lng }),
+    route: (origin, seed) => fetchRoute(origin, roadEndOf(seed)),
     season: (seed) => seasonFor(climateGrid as Record<string, MonthlyRain>, seed),
     wiki: async (seed) => {
       const title = seed.sources.map(titleFromWikiUrl).find((t): t is string => Boolean(t));

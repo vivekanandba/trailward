@@ -79,12 +79,14 @@ Verification section whose claims exist as tests.
 | [43-pwa](./43-pwa.md)                                                 | Manifest and service worker: provable, installable, offline-honest |
 | [44-delight](./44-delight.md)                                         | Delight: five rules, a surface register; R1 structured-data url    |
 | [46-high-altitude](./46-high-altitude.md)                             | No computed grade or season above sourced altitude cut-offs        |
+| [48-curated-summits](./48-curated-summits.md)                         | Curated summits, sourced; a separate parking for directions        |
 
 ## Glossary
 
 - **Origin** — the place the radius is measured from: any geocoded city or a preset
   (spec 30). Nothing is tied to a single city.
 - **Curated trek** — a hand-verified record with rich fields (fees, permits, photo, sources).
+- **Trailhead** — where the drive to a curated trek ends: a mapped parking, cited (spec 48).
 - **Discovery trek** — a precomputed, nationwide pin from OSM/GeoNames/Wikidata/detection,
   shown with a "community · unverified" or "terrain-detected · unverified" badge.
 - **Listed pin** — a discovery trek from a name database (GeoNames `gn-`, OSM sweep `osmx-`,

@@ -263,3 +263,26 @@ describe("build-landcover run (spec 41)", () => {
     }
   });
 });
+
+describe("build-landcover --curated (spec 48)", () => {
+  it("samples only curated records and leaves the rest untouched", async () => {
+    const mk = (id: string, tier: Trek["tier"]): Trek => ({
+      id,
+      name: id,
+      lat: 13,
+      lng: 77,
+      tier,
+      sources: ["https://x"],
+      verified: tier === "curated",
+      ...(tier === "discovery" ? { landCover: "Water" } : {}),
+    });
+    const io = seeded([mk("a", "curated"), mk("b", "discovery")]);
+    let calls = 0;
+    const classesAt = async (pts: unknown[]) => (calls++, pts.map(() => 10));
+    await runBuildLandCover(io, "/repo", { classesAt }, (t) => t.tier === "curated");
+    const [a, b] = read(io);
+    expect(calls).toBe(1);
+    expect(a.landCover).toBe("Forest");
+    expect(b.landCover).toBe("Water");
+  });
+});

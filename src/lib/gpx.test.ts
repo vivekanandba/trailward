@@ -56,3 +56,21 @@ describe("toGpx", () => {
     expect(toGpx(base)).not.toContain("<trk>");
   });
 });
+
+describe("toGpx with a trailhead (spec 48)", () => {
+  it("adds the starting point as a second waypoint, after the summit and before any track", () => {
+    const gpx = toGpx({
+      ...base,
+      trailhead: { lat: 13.33, lng: 79.19, source: "https://www.openstreetmap.org/node/1" },
+      trail: { coords: [[13.34, 79.2]], lengthKm: 1, gainM: 10 },
+    });
+    expect(gpx).toContain('<wpt lat="13.33" lon="79.19">');
+    expect(gpx).toContain("<name>Puligundu — parking</name>");
+    expect(gpx.indexOf('lat="13.3417"')).toBeLessThan(gpx.indexOf('lat="13.33"'));
+    expect(gpx.lastIndexOf("</wpt>")).toBeLessThan(gpx.indexOf("<trk>"));
+  });
+
+  it("has one waypoint when no trailhead is recorded", () => {
+    expect(toGpx(base).match(/<wpt /g)).toHaveLength(1);
+  });
+});

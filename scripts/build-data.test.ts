@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildDataset, foldCurated, liveEnrichers, runBuildData } from "./build-data";
+import { buildDataset, foldCurated, liveEnrichers, roadEndOf, runBuildData } from "./build-data";
 import { memoryIO } from "./lib/buildIO";
 import { bestSeasonFrom, climateCellKey } from "../src/lib/climate";
 import climateGrid from "../src/data/climate.json";
@@ -433,5 +433,28 @@ describe("runBuildData — what build:data actually writes (spec 10)", () => {
     const io = memoryIO({});
     await runBuildData(io, file, BANGALORE_SEED, BANGALORE_ORIGIN, {});
     expect(JSON.parse(io.files.get(file)!)).toHaveLength(BANGALORE_SEED.length);
+  });
+});
+
+describe("curated trailheads (spec 48)", () => {
+  const seed: Trek = {
+    id: "hill",
+    name: "Hill",
+    lat: 13.4,
+    lng: 77.7,
+    tier: "curated",
+    sources: ["https://x"],
+    verified: true,
+    trailhead: { lat: 13.41, lng: 77.71, source: "https://www.openstreetmap.org/node/1" },
+  };
+
+  it("measures the road to the trailhead, and to the hill only when there is none", () => {
+    expect(roadEndOf(seed)).toEqual({ lat: 13.41, lng: 77.71 });
+    expect(roadEndOf({ ...seed, trailhead: undefined })).toEqual({ lat: 13.4, lng: 77.7 });
+  });
+
+  it("drops a trailhead the curator removed from the seed", () => {
+    const out = foldCurated([{ ...seed, trailhead: undefined }], [seed]);
+    expect(out[0].trailhead).toBeUndefined();
   });
 });

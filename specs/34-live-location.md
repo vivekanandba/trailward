@@ -22,7 +22,8 @@ ambushing them with a permission prompt.
   re-nag every visit; the header 📍 remains the always-available path.
 - **Directions route from the device, not the search origin.** The Google Maps URL omits the
   origin parameter — Maps starts from the user's live position. Browsing Himachal from a
-  Bengaluru search must not produce a 2,400 km route.
+  Bengaluru search must not produce a 2,400 km route. The destination is the trailhead when
+  one is recorded, else the hill, and the app says which (spec 48).
 
 ## Stale data: the service worker (same complaint, other half)
 

@@ -12,6 +12,8 @@
  * The weekly `build:discovery` also populates hillFeatures for the peaks it
  * fetches trails for; this backfills the rest without a full rebuild.
  *   npm run build:hillfeatures
+ * After moving a curated hill (spec 48), query only those records:
+ *   npm run build:hillfeatures -- --curated
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -55,6 +57,11 @@ export function pickTargets(treks: Trek[], topPerRegion = TOP_PER_REGION): Trek[
       .forEach((t) => chosen.set(t.id, t));
   }
   return [...chosen.values()];
+}
+
+/** The curated records alone, for a run after their seed coordinates moved (spec 48). */
+export function curatedTargets(treks: Trek[]): Trek[] {
+  return treks.filter((t) => t.tier === "curated");
 }
 
 /** Nearest heritage designation within HERITAGE_MATCH_KM of the trek, if any. */
@@ -103,7 +110,8 @@ async function infoFor(t: Trek): Promise<SummitInfo> {
 
 async function main(): Promise<void> {
   const treks = JSON.parse(readFileSync(treksFile, "utf8")) as Trek[];
-  const targets = pickTargets(treks);
+  const curatedOnly = process.argv.includes("--curated");
+  const targets = curatedOnly ? curatedTargets(treks) : pickTargets(treks);
   console.log(`[hillfeatures] querying ${targets.length} summits…`);
 
   const found = new Map<string, SummitInfo>();
@@ -119,7 +127,7 @@ async function main(): Promise<void> {
 
   // Heritage designations: one Wikidata box query per region, matched locally.
   const heritage = new Map<string, string>();
-  for (const origin of PRESET_ORIGINS) {
+  for (const origin of curatedOnly ? [DEFAULT_ORIGIN] : PRESET_ORIGINS) {
     const radiusKm = origin.id === DEFAULT_ORIGIN.id ? 500 : 150;
     try {
       const sites = await fetchHeritageSites(origin, radiusKm);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { HillFeature, Origin, Trek } from "../lib/trek";
 import { distanceFrom, formatTrip, tripDistance } from "../lib/distance";
 import {
@@ -11,7 +11,12 @@ import {
   UNGRADED_FROM_M,
 } from "../lib/altitude";
 import { difficultyColor } from "../lib/difficulty";
-import { googleMapsDirectionsUrl } from "../lib/directions";
+import {
+  directionsNote,
+  googleMapsDirectionsUrl,
+  googleMapsPointUrl,
+  SUMMIT_UNKNOWN_NOTE,
+} from "../lib/directions";
 import { toDms } from "../lib/coords";
 import { getWeather, type WeatherNow } from "../lib/weather";
 import { toGpx } from "../lib/gpx";
@@ -136,7 +141,7 @@ function splitAttribution(attribution: string): { text: string; url?: string } {
 }
 
 // One labelled fact row; renders nothing when the value is absent (spec 06).
-function Fact({ label, value }: { label: string; value?: string | number | null }) {
+function Fact({ label, value }: { label: string; value?: ReactNode }) {
   if (value === undefined || value === null || value === "") return null;
   return (
     <div className="flex justify-between gap-4 py-1.5 text-sm">
@@ -454,6 +459,9 @@ export default function TrekDetail({
   // Extra Commons photos beyond the hero (spec 15).
   const galleryThumbs = (trek.gallery ?? []).filter((g) => g.url !== trek.image?.url).slice(0, 3);
 
+  // The starting point's map object is cited beside the trek's own sources (spec 48).
+  const sources = [...trek.sources, ...(trek.trailhead ? [trek.trailhead.source] : [])];
+
   // Download the peak (and its trail, if any) as a GPX file for phone/GPS apps.
   const downloadGpx = () => {
     const blob = new Blob([toGpx(trek)], { type: "application/gpx+xml" });
@@ -607,7 +615,7 @@ export default function TrekDetail({
         {trek.detected && (
           <div className="mb-3 flex flex-wrap gap-2">
             <a
-              href={`https://www.google.com/maps/search/?api=1&query=${trek.lat},${trek.lng}`}
+              href={googleMapsPointUrl(trek)}
               target="_blank"
               rel="noreferrer"
               className="rounded-lg border border-trail-200 px-3 py-1.5 text-xs font-medium text-trail-700 hover:border-trail-400 hover:bg-trail-50 dark:border-slate-600 dark:text-slate-300 dark:hover:border-slate-500 dark:hover:bg-slate-800"
@@ -859,7 +867,16 @@ export default function TrekDetail({
                 <Fact
                   key={p.kind}
                   label={{ parking: "Parking", water: "Water", viewpoint: "Viewpoint" }[p.kind]}
-                  value={`~${p.distM < 1000 ? `${p.distM} m` : `${(p.distM / 1000).toFixed(1)} km`}`}
+                  value={
+                    <a
+                      href={googleMapsPointUrl(p)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline hover:text-trail-600 dark:hover:text-slate-300"
+                    >
+                      {`~${p.distM < 1000 ? `${p.distM} m` : `${(p.distM / 1000).toFixed(1)} km`}`}
+                    </a>
+                  }
                 />
               ))}
             </dl>
@@ -922,10 +939,29 @@ export default function TrekDetail({
             GPX
           </button>
         </div>
-        {trek.sources.length > 0 && (
+        <p className="mt-2 text-xs text-trail-600 dark:text-slate-400">
+          {directionsNote(trek)}
+          {trek.trailhead && (
+            <>
+              {" "}
+              <a
+                href={googleMapsPointUrl(trek.trailhead)}
+                target="_blank"
+                rel="noreferrer"
+                className="underline hover:text-trail-800 dark:hover:text-slate-200"
+              >
+                Parking on the map
+              </a>
+            </>
+          )}
+        </p>
+        {trek.summitUnknown && (
+          <p className="mt-1 text-xs text-trail-600 dark:text-slate-400">{SUMMIT_UNKNOWN_NOTE}</p>
+        )}
+        {sources.length > 0 && (
           <div className="mt-3 text-xs text-trail-600 dark:text-slate-400">
             Sources:{" "}
-            {trek.sources.map((url, i) => (
+            {sources.map((url, i) => (
               <span key={url}>
                 {i > 0 && ", "}
                 <a

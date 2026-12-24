@@ -6,6 +6,8 @@
  * Cheap by construction: internal COG tiles cover ~41 km at that overview, so
  * all ~7,800 treks resolve from a few hundred range reads, cached in memory.
  *   npm run build:landcover
+ * After moving a curated hill (spec 48), sample only those records:
+ *   npm run build:landcover -- --curated
  */
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, resolve } from "node:path";
@@ -56,6 +58,7 @@ export async function runBuildLandCover(
   io: BuildIO,
   root: string,
   deps: LandCoverDeps,
+  only: (t: Trek) => boolean = () => true,
 ): Promise<{ baked: number; dropped: number; lost: number; counts: Map<string, number> }> {
   const paths = landCoverPathsFor(root);
   const treks = JSON.parse(io.readFile(paths.treks)) as Trek[];
@@ -65,6 +68,7 @@ export async function runBuildLandCover(
   // dataset keeps its original order.
   const order = treks
     .map((_, i) => i)
+    .filter((i) => only(treks[i]))
     .sort((a, b) => {
       const ka = `${cogNameFor(treks[a].lat, treks[a].lng)}:${Math.floor(treks[a].lat * 10)}:${Math.floor(treks[a].lng * 10)}`;
       const kb = `${cogNameFor(treks[b].lat, treks[b].lng)}:${Math.floor(treks[b].lat * 10)}:${Math.floor(treks[b].lng * 10)}`;
@@ -74,7 +78,8 @@ export async function runBuildLandCover(
   let dropped = 0;
   let lost = 0; // had landCover before this run, does not now
   let done = 0;
-  const next: (Trek | undefined)[] = new Array(treks.length);
+  // Records outside `only` go back as they came.
+  const next: (Trek | undefined)[] = [...treks];
   for (const i of order) {
     const t = treks[i];
     const pts = [{ lat: t.lat, lng: t.lng }, ...rosetteRing({ lat: t.lat, lng: t.lng }, RING_M)];
@@ -83,6 +88,7 @@ export async function runBuildLandCover(
     if (label === "Water" && t.detected) {
       // A terrain-DETECTED "summit" standing in open water is a corrupt DEM
       // sample by definition (spec 33) — drop the record, don't annotate it.
+      next[i] = undefined;
       dropped++;
     } else if (label) {
       next[i] = { ...t, landCover: label };
@@ -95,11 +101,11 @@ export async function runBuildLandCover(
       if (t.landCover) lost++;
     }
     done++;
-    if (done % 5000 === 0) io.log(`[landcover]   ${done}/${treks.length} (${baked} covered)…`);
+    if (done % 5000 === 0) io.log(`[landcover]   ${done}/${order.length} (${baked} covered)…`);
   }
 
   const kept = next.filter((t): t is Trek => t !== undefined);
-  const had = treks.filter((t) => t.landCover).length;
+  const had = order.filter((i) => treks[i].landCover).length;
 
   // TWO independent bounds, each against its own population. Combining them
   // into one ratio was wrong in a way that inverted the guard: with a shared
@@ -113,15 +119,15 @@ export async function runBuildLandCover(
         `(> ${MAX_LOSS_FRACTION * 100}%) — the source failed, India did not change`,
     );
   }
-  if (treks.length > 0 && dropped / treks.length > MAX_LOSS_FRACTION) {
+  if (order.length > 0 && dropped / order.length > MAX_LOSS_FRACTION) {
     throw new Error(
-      `[landcover] refusing to write: would remove ${dropped}/${treks.length} records ` +
+      `[landcover] refusing to write: would remove ${dropped}/${order.length} records ` +
         `(> ${MAX_LOSS_FRACTION * 100}%) — the source failed, India did not change`,
     );
   }
   // A run that reads nothing anywhere is the source being down, not terrain.
   // Every other tool in spec 41 §C refuses a zero result; this one did not.
-  if (treks.length > 0 && baked === 0) {
+  if (order.length > 0 && baked === 0) {
     throw new Error("[landcover] refusing to write: not one record resolved a land cover class");
   }
   const ds = validateDataset(kept);
@@ -135,7 +141,7 @@ export async function runBuildLandCover(
   }
   if (dropped > 0) io.log(`[landcover] dropped ${dropped} detected pin(s) in open water.`);
   if (lost > 0) io.log(`[landcover] ${lost} record(s) lost a previously-known cover.`);
-  io.log(`[landcover] baked landCover onto ${baked}/${treks.length} treks:`);
+  io.log(`[landcover] baked landCover onto ${baked}/${order.length} treks:`);
   for (const [label, n] of [...counts].sort((a, b) => b[1] - a[1])) {
     io.log(`  ${label}: ${n}`);
   }
@@ -146,7 +152,11 @@ export async function runBuildLandCover(
 // kick off a build, mirroring the guard in discover-precompute.ts.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const wc = createWorldCover({ level: 2 });
-  runBuildLandCover(nodeIO, repoRoot, { classesAt: (pts) => wc.classesAt(pts) }).catch((err) => {
+  const only = process.argv.includes("--curated")
+    ? (t: Trek): boolean => t.tier === "curated"
+    : undefined;
+  const deps = { classesAt: wc.classesAt.bind(wc) };
+  runBuildLandCover(nodeIO, repoRoot, deps, only).catch((err) => {
     console.error((err as Error).message);
     process.exit(1);
   });

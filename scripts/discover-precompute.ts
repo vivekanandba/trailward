@@ -10,6 +10,10 @@
  * fetchers, no network); the CLI shell wires the real sources and writes.
  * A region whose essential fetch fails is skipped — its prior records are left
  * intact, never silently emptied; enrichment is best-effort per peak.
+ *
+ * `--curated` recomputes no region: it re-derives the curated treks' terrain
+ * and the overlap between the tiers from committed data, for a change to the
+ * curated seed (spec 48).
  */
 import { CARRYOVER_KM, DISCOVERY_CARRIED } from "./lib/carryover";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
@@ -23,6 +27,7 @@ import { distanceFrom } from "../src/lib/distance";
 import type { ParsedPeak } from "../src/lib/overpass";
 import { PRESET_ORIGINS } from "../src/lib/cities";
 import { fetchPeaks, fetchTourismPoints, type Patience } from "./sources/overpass";
+import { CURATED_SAME_AS } from "./seed/bangalore";
 import { manualPeaksNear } from "./seed/manual-peaks";
 import { geonamesSummitsAll, type GeonamesSummit } from "./sources/geonames";
 import { extraSummitsAll } from "./sources/extrasummits";
@@ -102,11 +107,26 @@ const round = (x: number, dp = 0): number => {
 // A discovery peak this close to a curated trek is almost certainly the same
 // summit; drop it so Bangalore's famous curated hills aren't duplicated as
 // "unverified" pins on top of themselves.
-const CURATED_DEDUP_KM = 0.7;
+// 0.7 km while curated points were rough; now that they sit on the summit,
+// 0.4 km (as for detected pins) keeps a separate neighbouring hill (spec 48).
+const CURATED_DEDUP_KM = 0.4;
 
-/** Drop discovery peaks that coincide with an already-curated trek. */
-export function dedupeAgainstCurated(discovery: Trek[], curated: Trek[]): Trek[] {
-  return discovery.filter((d) => !curated.some((c) => distanceFrom(c, d) <= CURATED_DEDUP_KM));
+/**
+ * Drop discovery peaks that coincide with an already-curated trek, and those a
+ * person reviewed as the same hill (`sameAs`, by curated id) that their source
+ * places further off. When the curated summit is unknown, distance proves
+ * nothing: a neighbour may be the real top, so only reviewed twins go.
+ */
+export function dedupeAgainstCurated(
+  discovery: Trek[],
+  curated: Trek[],
+  sameAs: Record<string, string[]> = CURATED_SAME_AS,
+): Trek[] {
+  const known = curated.filter((c) => !c.summitUnknown);
+  const reviewed = new Set(curated.flatMap((c) => sameAs[c.id] ?? []));
+  return discovery.filter(
+    (d) => !reviewed.has(d.id) && !known.some((c) => distanceFrom(c, d) <= CURATED_DEDUP_KM),
+  );
 }
 
 // Enrichment baked by the HAND-RUN tools (build:climate, build:gazetteer,
@@ -459,6 +479,17 @@ export function toDetectedTreks(
   return out;
 }
 
+/** Terrain sampled somewhere other than the summit is not the hill's (spec 48). */
+function withoutTerrain(t: Trek): Trek {
+  if (!t.summitUnknown) return t;
+  const copy = { ...t };
+  delete copy.reliefM;
+  delete copy.prominenceProxyM;
+  delete copy.meanSlopeDeg;
+  delete copy.terrainConfidence;
+  return copy;
+}
+
 /**
  * Attach DEM terrain (relief/slope/prominence) to already-curated treks so the
  * known peaks are described in the same objective terms as the discovered ones.
@@ -469,12 +500,14 @@ export async function enrichCuratedTerrain(
   curated: Trek[],
   elevations: DiscoverFetchers["elevations"],
 ): Promise<Trek[]> {
-  if (curated.length === 0) return curated;
-  const samplePoints = rosetteSamples(curated);
+  const known = curated.filter((t) => !t.summitUnknown);
+  if (known.length === 0) return curated.map(withoutTerrain);
+  const samplePoints = rosetteSamples(known);
   const elevs = await elevations(samplePoints);
   if (elevs.length !== samplePoints.length) return curated;
-  return curated.map((t, i) => {
-    const base = i * SAMPLES_PER_CANDIDATE;
+  return curated.map((t) => {
+    if (t.summitUnknown) return withoutTerrain(t);
+    const base = known.indexOf(t) * SAMPLES_PER_CANDIDATE;
     const centerElev = elevs[base] ?? t.elevationM;
     const terrain = computeTerrain(
       centerElev,
@@ -490,6 +523,35 @@ export async function enrichCuratedTerrain(
       terrainConfidence: round(terrain.confidence, 2),
     };
   });
+}
+
+/**
+ * Lay the tiers over each other: curated, then OSM/manual peaks, then listed
+ * summits (GeoNames + extra), then terrain-detected ones, each deduped against
+ * everything already placed (spec 30/31) and all of them against the curated
+ * hills (spec 48) — OSM records kept from an earlier run included, since a
+ * curated point may have moved onto them. Hand-baked enrichment then carries
+ * from the previous dataset by id, then by coordinate for pins whose ids a
+ * rescan regenerated (spec 27) and curated hills that replaced a twin.
+ */
+export function assembleDataset(parts: {
+  curated: Trek[];
+  osm: Trek[];
+  listed: ListableSummit[];
+  detected: DetectedSummit[];
+  existing: Trek[];
+  sameAs?: Record<string, string[]>;
+}): Trek[] {
+  const { curated, sameAs = CURATED_SAME_AS } = parts;
+  const scored = [...curated, ...dedupeAgainstCurated(parts.osm, curated, sameAs)];
+  const listed = dedupeAgainstCurated(toListedTreks(parts.listed, scored), curated, sameAs);
+  console.log(`[discover] +${listed.length} listed summits (GeoNames + extra, nationwide).`);
+  const detected = toDetectedTreks(parts.detected, [...scored, ...listed]);
+  console.log(`[discover] +${detected.length} terrain-detected summits (nationwide).`);
+  return preserveEnrichmentByLocation(
+    preserveEnrichment([...scored, ...listed, ...detected], parts.existing),
+    parts.existing,
+  );
 }
 
 // ---- CLI shell: wire the real network fetchers and rewrite treks.json. ------
@@ -638,29 +700,19 @@ async function main(): Promise<void> {
   }
   const curatedById = new Map(enrichedCurated.map((t) => [t.id, t]));
 
-  const { records, succeeded, failed } = await recomputeRegions(PRESET_ORIGINS, existing, fetchers);
+  const regions = process.argv.includes("--curated") ? [] : PRESET_ORIGINS;
+  const { records, succeeded, failed } = await recomputeRegions(regions, existing, fetchers);
 
   const curated = existing
     .filter((t) => t.tier === "curated")
     .map((t) => curatedById.get(t.id) ?? t);
-  const scored = [...curated, ...records];
-
-  // Nationwide layers (spec 30/31): every GeoNames summit plus the extra-source
-  // sweep (OSM nationwide, Wikidata), then every detected summit, deduped
-  // against everything already placed. Named pins always win — an extra summit
-  // within 400 m of a detected pin replaces it, naming the "Unnamed peak".
-  const listed = toListedTreks([...geonamesSummitsAll(), ...extraSummitsAll()], scored);
-  console.log(`[discover] +${listed.length} listed summits (GeoNames + extra, nationwide).`);
-  const detected = toDetectedTreks(detectedSummitsAll(), [...scored, ...listed]);
-  console.log(`[discover] +${detected.length} terrain-detected summits (nationwide).`);
-
-  // Carry hand-baked enrichment (climate/gazetteer/hillfeatures) onto the
-  // regenerated records so a cron run never silently wipes it — by id first,
-  // then by coordinate for pins whose ids a rescan regenerated (spec 27).
-  const next = preserveEnrichmentByLocation(
-    preserveEnrichment([...scored, ...listed, ...detected], existing),
+  const next = assembleDataset({
+    curated,
+    osm: records,
+    listed: [...geonamesSummitsAll(), ...extraSummitsAll()],
+    detected: detectedSummitsAll(),
     existing,
-  );
+  });
 
   const ds = validateDataset(next);
   if (!ds.ok) throw new Error(`[discover] dataset invalid: ${ds.error}`);
@@ -668,9 +720,9 @@ async function main(): Promise<void> {
   const discoveryTotal = ds.treks.filter((t) => t.tier === "discovery").length;
   console.log(
     `[discover] wrote ${ds.treks.length} treks (${discoveryTotal} discovery total; ` +
-      `${succeeded.length} of ${PRESET_ORIGINS.length} regions recomputed this run) → ${file}`,
+      `${succeeded.length} of ${regions.length} regions recomputed this run) → ${file}`,
   );
-  reportRegions(failed, PRESET_ORIGINS.length);
+  reportRegions(failed, regions.length);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

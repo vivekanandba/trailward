@@ -39,8 +39,10 @@ export interface TrekImage {
 export interface Trek {
   id: string; // stable slug, e.g. "skandagiri"
   name: string;
-  lat: number;
+  lat: number; // the hill itself: its summit (spec 48)
   lng: number;
+  trailhead?: { lat: number; lng: number; source: string }; // where the drive ends (spec 48)
+  summitUnknown?: true; // no source places the exact top (spec 48)
   cityId: string; // origin id this record was curated for, e.g. "bangalore"
   tier: Tier;
 

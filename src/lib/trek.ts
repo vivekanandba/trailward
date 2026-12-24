@@ -38,8 +38,15 @@ export interface TrekImage {
 export interface Trek {
   id: string; // stable slug, e.g. "skandagiri"
   name: string;
+  // The hill itself: its summit, or near it when `summitUnknown` (spec 48).
   lat: number;
   lng: number;
+  // Where the drive ends (spec 48): the mapped parking for this hill, with the
+  // map object it was read from. Absent when no source gives one.
+  trailhead?: { lat: number; lng: number; source: string };
+  // No source places the exact top (spec 48): the pin is approximate, and no
+  // terrain is computed at it.
+  summitUnknown?: true;
   // Origin id this record was curated for (curated tier only). Discovery pins
   // are nationwide and region-free (spec 30) — the app filters by DISTANCE
   // from whatever origin the user searched, never by city membership.
@@ -290,6 +297,23 @@ export function validateTrek(input: unknown): ValidateResult {
     if (!okNote) {
       return fail("historicalNote", "must be {text, source, year, url?} with a plausible year");
     }
+  }
+
+  // Trailhead (spec 48): a point nobody can trace is worse than none.
+  if (input.trailhead !== undefined) {
+    const h = input.trailhead;
+    const within = (v: unknown, limit: number): boolean =>
+      typeof v === "number" && Math.abs(v) <= limit;
+    const okHead =
+      isRecord(h) &&
+      within(h.lat, 90) &&
+      within(h.lng, 180) &&
+      typeof h.source === "string" &&
+      h.source.length > 0;
+    if (!okHead) return fail("trailhead", "must be {lat, lng, source} on the globe");
+  }
+  if (input.summitUnknown !== undefined && input.summitUnknown !== true) {
+    return fail("summitUnknown", "must be true when present");
   }
 
   // Terrain-detected flag (spec 27).
