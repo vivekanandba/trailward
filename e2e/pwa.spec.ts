@@ -87,12 +87,17 @@ test.describe("manifest", () => {
 
 /** The build id a waiting worker reports, once one has finished installing. */
 async function waitingBuild(page: Page): Promise<string> {
-  await page.waitForFunction(
-    async () =>
-      (await navigator.serviceWorker.getRegistration())?.waiting?.state === "installed",
-    undefined,
-    { timeout: 20_000 },
-  );
+  // Polled from here: waitForFunction takes an async predicate's promise as
+  // truthy, so it would not wait at all.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          async () => (await navigator.serviceWorker.getRegistration())?.waiting?.state,
+        ),
+      { timeout: 20_000 },
+    )
+    .toBe("installed");
   // The app asked first, on the statechange that made this true, and a worker
   // answers in order: once this resolves, the app has its answer.
   return page.evaluate(async () => {
@@ -132,9 +137,9 @@ test.describe("update prompt (spec 43 §B)", () => {
     await workerReady(page);
     await expect(page.getByText("Skandagiri")).toBeVisible();
     await expect(banner(page)).toHaveCount(0);
-    expect(
-      await page.evaluate(() => (window as unknown as { sawBanner: boolean }).sawBanner),
-    ).toBe(false);
+    expect(await page.evaluate(() => (window as unknown as { sawBanner: boolean }).sawBanner)).toBe(
+      false,
+    );
   });
 
   test("the built worker and the page carry the same build id", async ({ page }) => {

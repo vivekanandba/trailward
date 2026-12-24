@@ -84,9 +84,18 @@ export async function registerServiceWorker(
   // already installed hits both — and offering twice means prompting twice.
   let offeredFor: Registration["waiting"] = null;
   const offer = (): void => {
-    if (!reg.waiting || offeredFor === reg.waiting) return;
+    // Nothing active means this is the first install, which passes through
+    // `waiting` like any other. There is no older version to update from.
+    if (!reg.waiting || !reg.active || offeredFor === reg.waiting) return;
     offeredFor = reg.waiting;
-    prompt();
+    if (env.pageBuild === undefined) prompt();
+    else void promptUnlessCurrent(reg.waiting, env.pageBuild);
+  };
+  // Navigations are network-first, so a page opened after a deploy is already
+  // the new build while its worker waits. Reloading would change nothing; that
+  // worker takes over once every tab on the old build has closed.
+  const promptUnlessCurrent = async (worker: WaitingWorker, pageBuild: string): Promise<void> => {
+    if ((await env.buildOf(worker)) !== pageBuild) prompt();
   };
   const prompt = (): void => {
     env.onUpdateReady(() => {
