@@ -474,7 +474,10 @@ describe("TrekDetail up high (spec 46)", () => {
     expect(screen.getByText("Not graded: high altitude")).toBeInTheDocument();
     expect(screen.getByText(/We do not grade summits at 3,500 m or higher/)).toBeInTheDocument();
     expect(screen.getByText("Not given: depends on snow, not only rain")).toBeInTheDocument();
-    expect(screen.getByText(/This is rainfall only, not a season to go/)).toBeInTheDocument();
+    // The forecast further up shows snow and cold, so this must not say we have none.
+    expect(screen.getByText(/This is rainfall only, not a season to go/)).toHaveTextContent(
+      "Snow and cold matter this high, and rainfall says nothing about either.",
+    );
     expect(screen.queryByText(/\bEasy\b/)).not.toBeInTheDocument();
     expect(screen.queryByText(/\(driest\)|^Now is/)).not.toBeInTheDocument();
     expect(screen.queryByText("Estimated difficulty")).not.toBeInTheDocument();
@@ -596,10 +599,26 @@ describe("TrekDetail weather (spec 06)", () => {
     ]);
     expect(rows[6]).toEqual(["Wed 30", "Drizzle", "57%, 1.5 mm", "15 to 25", "16"]);
     expect(screen.getByText("15°C · Overcast")).toBeInTheDocument();
+    expect(screen.getByText("Weather at 23:45 IST")).toBeInTheDocument();
+    expect(screen.getByText(/Rain covers the wider area/)).toHaveTextContent(
+      "The % is the day's highest hourly chance. Wind is for open ground in the wider area: a summit can be far windier.",
+    );
     expect(screen.getByText(/adjusted to the summit's height, 1,478 m/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open-Meteo" })).toBeInTheDocument();
     expect(liveWeather.mock.calls[0].slice(0, 2)).toEqual([baseTrek.lat, baseTrek.lng]);
     expect(liveWeather.mock.calls[0][2]).toMatchObject({ elevationM: 1478 });
+  });
+
+  it("shows no wind on a high summit, where the forecast can read calm in a gale", async () => {
+    liveWeather.mockResolvedValue(parseWeather(capturedWeather.reply));
+    open({ ...baseTrek, lat: 30.38, lng: 79.97, elevationM: 7816 });
+    const table = await screen.findByRole("table", { name: "Forecast by day" });
+    expect(table).not.toHaveTextContent(/wind/i);
+    expect(table.querySelectorAll("tbody tr:first-child > *")).toHaveLength(4);
+    expect(screen.getByText(/No wind is shown/)).toHaveTextContent(
+      "the forecast can read calm when the summit is not",
+    );
+    expect(screen.queryByText(/open ground/)).not.toBeInTheDocument();
   });
 
   it("does not claim the summit's height when it is unknown", async () => {
@@ -620,9 +639,23 @@ describe("TrekDetail weather (spec 06)", () => {
     liveWeather.mockRejectedValue(new Error("503"));
     open(baseTrek);
     expect(await screen.findByText("Couldn't load the forecast.")).toBeInTheDocument();
+    liveWeather.mockResolvedValue(parseWeather(capturedWeather.reply));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("table", { name: "Forecast by day" })).toBeInTheDocument();
     cleanup();
     liveWeather.mockResolvedValue(parseWeather({}));
     open(baseTrek);
     expect(await screen.findByText("There is no forecast for this place.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
+  it("says when the device is offline", async () => {
+    const onLine = vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
+    liveWeather.mockRejectedValue(new TypeError("Failed to fetch"));
+    open(baseTrek);
+    expect(
+      await screen.findByText("You're offline. The forecast needs a connection."),
+    ).toBeInTheDocument();
+    onLine.mockRestore();
   });
 });

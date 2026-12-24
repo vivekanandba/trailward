@@ -9,11 +9,12 @@ import {
   seasonOf,
   seasonWithheld,
   UNGRADED_FROM_M,
+  windWithheld,
 } from "../lib/altitude";
 import { difficultyColor } from "../lib/difficulty";
 import { googleMapsDirectionsUrl } from "../lib/directions";
 import { toDms } from "../lib/coords";
-import { dayLabel, rainText } from "../lib/weather";
+import { dayLabel, headingFor, rainText } from "../lib/weather";
 import { useWeather } from "../lib/useWeather";
 import { toGpx } from "../lib/gpx";
 import { fetchLiveEnrichment, type LiveEnrichment } from "../lib/enrich";
@@ -357,22 +358,30 @@ const WEATHER_NOTES = {
   unavailable: "There is no forecast for this place.",
 };
 
-// Weather now and the days ahead (spec 06), in words rather than icons.
+// Current weather and the days ahead (spec 06), in words rather than icons.
 function Weather({ lat, lng, elevationM }: { lat: number; lng: number; elevationM?: number }) {
-  const { status, weather, today } = useWeather(lat, lng, elevationM);
+  const { status, weather, today, retry } = useWeather(lat, lng, elevationM);
   if (status !== "ready" || !weather) {
     return (
       <p className="mt-4 text-xs text-trail-600 dark:text-slate-400">
         {WEATHER_NOTES[status as keyof typeof WEATHER_NOTES]}
+        {(status === "failed" || status === "offline") && (
+          <button type="button" onClick={retry} className="min-h-11 px-2 font-medium underline">
+            Try again
+          </button>
+        )}
       </p>
     );
   }
+  const noWind = windWithheld(elevationM);
   const whole = (n?: number) => (n === undefined ? undefined : Math.round(n));
   const now = [weather.tempC !== undefined && `${whole(weather.tempC)}°C`, weather.summary];
   return (
     <div className="mt-4 rounded-lg bg-trail-50 dark:bg-slate-800 p-3">
       <div className="flex items-center justify-between">
-        <span className="text-sm font-medium text-trail-800 dark:text-slate-100">Weather now</span>
+        <span className="text-sm font-medium text-trail-800 dark:text-slate-100">
+          {headingFor(weather, today)}
+        </span>
         <span className="text-sm text-trail-700 dark:text-slate-300">
           {now.filter(Boolean).join(" · ")}
         </span>
@@ -384,7 +393,7 @@ function Weather({ lat, lng, elevationM }: { lat: number; lng: number; elevation
         >
           <thead>
             <tr>
-              {["Day", "Sky", "Rain or snow", "°C", "Wind, km/h"].map((h) => (
+              {["Day", "Sky", "Rain or snow", "°C", ...(noWind ? [] : ["Wind, km/h"])].map((h) => (
                 <th key={h} scope="col" className="pr-2 align-bottom font-medium">
                   {h}
                 </th>
@@ -402,7 +411,7 @@ function Weather({ lat, lng, elevationM }: { lat: number; lng: number; elevation
                 <td className="pr-2">
                   {[whole(d.minC), whole(d.maxC)].filter((t) => t !== undefined).join(" to ")}
                 </td>
-                <td>{whole(d.windKmh)}</td>
+                {!noWind && <td>{whole(d.windKmh)}</td>}
               </tr>
             ))}
           </tbody>
@@ -411,7 +420,11 @@ function Weather({ lat, lng, elevationM }: { lat: number; lng: number; elevation
       <p className="mt-1 text-[11px] text-trail-500 dark:text-slate-400">
         {elevationM !== undefined &&
           `Temperatures are adjusted to the summit's height, ${elevationM.toLocaleString("en-IN")} m. `}
-        Rain and wind are for the wider area. Forecast:{" "}
+        Rain covers the wider area. The % is the day's highest hourly chance.{" "}
+        {noWind
+          ? "No wind is shown: up high, the forecast can read calm when the summit is not."
+          : "Wind is for open ground in the wider area: a summit can be far windier."}{" "}
+        Forecast:{" "}
         <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline">
           Open-Meteo
         </a>
@@ -756,8 +769,8 @@ export default function TrekDetail({
             )}
             {noSeason && (
               <p className="mt-1 text-xs text-trail-700 dark:text-slate-300">
-                This is rainfall only, not a season to go. Snow and cold matter this high, and we
-                have no data on either.
+                This is rainfall only, not a season to go. Snow and cold matter this high, and
+                rainfall says nothing about either.
               </p>
             )}
             <p className="mt-1 text-[11px] text-trail-500 dark:text-slate-400">

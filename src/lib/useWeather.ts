@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getWeather, hasForecast, istDate, type WeatherNow } from "./weather";
 
 /**
@@ -14,9 +14,14 @@ export interface WeatherState {
   weather?: WeatherNow;
   /** The calendar day in India. */
   today: string;
+  /** Ask again now. */
+  retry(): void;
 }
 
 const TIMEOUT_MS = 15_000;
+/** The service renews current conditions every 15 minutes; hourly is enough for
+ *  a card left open, and stays far inside its free limit. */
+const REFRESH_MS = 3_600_000;
 
 /** India's date, moving on at its midnight and when a sleeping tab wakes. */
 function useIstToday(): string {
@@ -35,18 +40,29 @@ function useIstToday(): string {
   return today;
 }
 
-/** Live weather for one summit (spec 06), asked for again on a new day. */
+/**
+ * Live weather for one summit (spec 06), asked for again on a new day and when
+ * the answer is an hour old. Until a new answer comes the old one stays, with
+ * the time it is for.
+ */
 export function useWeather(lat: number, lng: number, elevationM?: number): WeatherState {
   const today = useIstToday();
   const [attempt, setAttempt] = useState(0);
-  // The answer carries the question it belongs to, so a render between two
-  // treks shows "loading" and never the last trek's weather.
-  const key = [lat, lng, elevationM, today, attempt].join();
+  // The answer carries the place it belongs to, so a render between two treks
+  // shows "loading" and never the last trek's weather.
+  const place = [lat, lng, elevationM].join();
   const [answer, setAnswer] = useState<{
-    key: string;
+    place: string;
     status: WeatherStatus;
     weather?: WeatherNow;
+    /** The last request failed, whatever is still shown. */
+    lost?: boolean;
   }>();
+
+  const retry = useCallback(() => {
+    setAnswer((a) => (a?.weather ? a : undefined));
+    setAttempt((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -56,11 +72,17 @@ export function useWeather(lat: number, lng: number, elevationM?: number): Weath
       .then((weather) => {
         if (!active) return;
         setAnswer(
-          hasForecast(weather) ? { key, status: "ready", weather } : { key, status: "unavailable" },
+          hasForecast(weather)
+            ? { place, status: "ready", weather }
+            : { place, status: "unavailable" },
         );
       })
       .catch(() => {
-        if (active) setAnswer({ key, status: navigator.onLine === false ? "offline" : "failed" });
+        if (!active) return;
+        const status = navigator.onLine === false ? "offline" : "failed";
+        setAnswer((a) =>
+          a?.place === place && a.weather ? { ...a, lost: true } : { place, status, lost: true },
+        );
       })
       .finally(() => clearTimeout(timer));
     return () => {
@@ -68,23 +90,37 @@ export function useWeather(lat: number, lng: number, elevationM?: number): Weath
       clearTimeout(timer);
       request.abort();
     };
-  }, [key, lat, lng, elevationM]);
+  }, [place, today, attempt, lat, lng, elevationM]);
 
-  const current = answer?.key === key ? answer : undefined;
-  const status = current?.status ?? "loading";
+  const current = answer?.place === place ? answer : undefined;
 
-  // Ask again when the connection returns, but only if there is nothing to show.
-  const unanswered = status === "offline" || status === "failed";
+  // Each answer is asked for again once: when an hour old and on screen, or,
+  // if the request failed, when the connection returns.
   useEffect(() => {
-    if (!unanswered) return;
-    const retry = () => setAttempt((n) => n + 1);
-    window.addEventListener("online", retry);
-    return () => window.removeEventListener("online", retry);
-  }, [unanswered]);
+    if (!current) return;
+    const due = Date.now() + REFRESH_MS;
+    const stop = () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("online", again);
+    };
+    const again = () => {
+      stop();
+      retry();
+    };
+    const check = () => {
+      if (!document.hidden && Date.now() >= due) again();
+    };
+    // A second late, so a timer that fires early still finds it due.
+    const timer = setTimeout(check, REFRESH_MS + 1000);
+    document.addEventListener("visibilitychange", check);
+    if (current.lost) window.addEventListener("online", again);
+    return stop;
+  }, [current, retry]);
 
   const weather = current?.weather && {
     ...current.weather,
     days: current.weather.days.filter((d) => d.date >= today),
   };
-  return { status, weather, today };
+  return { status: current?.status ?? "loading", weather, today, retry };
 }

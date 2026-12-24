@@ -3,6 +3,7 @@ import {
   dayLabel,
   getWeather,
   hasForecast,
+  headingFor,
   istDate,
   parseWeather,
   rainText,
@@ -30,6 +31,7 @@ describe("parseWeather (pure, against a captured reply)", () => {
     const w = parseWeather(captured.reply);
     expect(w.tempC).toBe(14.9);
     expect(w.summary).toBe("Overcast");
+    expect(w.asOf).toBe("2026-12-24T23:45");
     expect(w.days).toHaveLength(8);
     expect(w.days[6]).toEqual({
       date: "2026-12-30",
@@ -49,6 +51,8 @@ describe("parseWeather (pure, against a captured reply)", () => {
       daily: { time: ["2026-12-24"], temperature_2m_max: [null], precipitation_sum: [2] },
     });
     expect(w.summary).toBeUndefined();
+    expect(w.asOf).toBeUndefined();
+    expect(parseWeather({ current: { temperature_2m: null } }).tempC).toBeUndefined();
     expect(w.days[0]).toEqual({ date: "2026-12-24", rainMm: 2 });
   });
 
@@ -75,6 +79,20 @@ describe("days in India time", () => {
     // A week on is the same weekday: the date tells them apart.
     expect(dayLabel("2026-12-31", today)).toBe("Thu 31");
     expect(dayLabel("2027-01-01", "2026-12-31")).toBe("Tomorrow");
+  });
+});
+
+describe("headingFor", () => {
+  const w = { tempC: 15, days: [] };
+  it('gives the time the conditions are for, never "now"', () => {
+    const at = { ...w, asOf: "2026-12-24T23:45" };
+    expect(headingFor(at, "2026-12-24")).toBe("Weather at 23:45 IST");
+    expect(headingFor(at, "2026-12-25")).toBe("Weather at 23:45 IST, Thu 24");
+    expect(headingFor(w, "2026-12-24")).toBe("Weather");
+  });
+
+  it("names only the days when there are no current conditions", () => {
+    expect(headingFor({ asOf: "2026-12-24T23:45", days: [] }, "2026-12-24")).toBe("Forecast");
   });
 });
 

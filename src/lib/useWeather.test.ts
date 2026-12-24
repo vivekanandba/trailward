@@ -119,6 +119,62 @@ describe("useWeather (spec 06)", () => {
     expect(calls).toHaveLength(2);
   });
 
+  it("asks again after an hour, and shows the old answer with its own time meanwhile", async () => {
+    vi.setSystemTime(new Date("2026-12-24T06:00:00Z")); // 11:30 IST
+    const { result } = renderHook(() => useWeather(10, 77));
+    await calls[0].answer(replyAt(1));
+    await act(async () => vi.advanceTimersByTime(59 * 60_000));
+    expect(calls).toHaveLength(1);
+    await act(async () => vi.advanceTimersByTime(2 * 60_000));
+    expect(calls).toHaveLength(2);
+    expect(result.current).toMatchObject({ status: "ready", weather: { tempC: 1 } });
+    // A refresh that fails keeps what there was, and an hour later asks again.
+    await calls[1].fail();
+    expect(result.current).toMatchObject({ status: "ready", weather: { tempC: 1 } });
+    await act(async () => vi.advanceTimersByTime(61 * 60_000));
+    await calls[2].answer(replyAt(3));
+    expect(result.current.weather?.tempC).toBe(3);
+  });
+
+  it("asks nothing while hidden, and once when shown with an old answer", async () => {
+    vi.setSystemTime(new Date("2026-12-24T06:00:00Z"));
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const show = () => act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    renderHook(() => useWeather(10, 77));
+    await calls[0].answer(captured.reply);
+    show(); // a fresh answer is not asked for again
+    expect(calls).toHaveLength(1);
+    hidden.mockReturnValue(true);
+    await act(async () => vi.advanceTimersByTime(5 * 3_600_000));
+    expect(calls).toHaveLength(1);
+    hidden.mockReturnValue(false);
+    show();
+    show();
+    expect(calls).toHaveLength(2);
+  });
+
+  it("asks again when a person says so, and says it is loading", async () => {
+    const { result } = renderHook(() => useWeather(10, 77));
+    await calls[0].fail();
+    act(() => result.current.retry());
+    expect(result.current.status).toBe("loading");
+    await calls[1].answer(captured.reply);
+    expect(result.current.status).toBe("ready");
+  });
+
+  it("ignores a late failure from the trek before", async () => {
+    const rejects: ((e: Error) => void)[] = [];
+    vi.stubGlobal("fetch", () => new Promise((_, r) => rejects.push(r)));
+    const { result, rerender } = renderHook(({ lat }) => useWeather(lat, 77), {
+      initialProps: { lat: 10 },
+    });
+    rerender({ lat: 11 });
+    rerender({ lat: 10 });
+    // The first request for 10 fails late; the second is still being waited for.
+    await act(async () => rejects[0](new Error("late")));
+    expect(result.current.status).toBe("loading");
+  });
+
   it("drops yesterday and asks again when midnight passes in India", async () => {
     const { result } = renderHook(() => useWeather(10, 77));
     await calls[0].answer(captured.reply);

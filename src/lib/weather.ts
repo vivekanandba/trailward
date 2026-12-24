@@ -9,12 +9,15 @@ export interface DayForecast {
   maxC?: number;
   minC?: number;
   rainMm?: number;
-  /** Highest chance of rain in the day, per cent. */
+  /** The day's highest hourly chance of rain, per cent. */
   rainChance?: number;
+  /** 10 m above open ground in the grid cell, not at a summit. */
   windKmh?: number;
 }
 
 export interface WeatherNow {
+  /** The time in India `tempC` and `summary` are for, "2026-12-24T23:45". */
+  asOf?: string;
   tempC?: number;
   summary?: string;
   days: DayForecast[];
@@ -53,6 +56,15 @@ export function dayLabel(date: string, today: string): string {
   return `${weekday} ${day.getUTCDate()}`;
 }
 
+/** What the current conditions are for: their own time, so an old answer never
+ *  passes for "now". "Forecast" when there are only days to show. */
+export function headingFor({ asOf, tempC, summary }: WeatherNow, today: string): string {
+  if (tempC === undefined && summary === undefined) return "Forecast";
+  if (!asOf) return "Weather";
+  const [date, time] = asOf.split("T");
+  return `Weather at ${time} IST${date === today ? "" : `, ${dayLabel(date, today)}`}`;
+}
+
 /** "57%, 1.5 mm", or whichever half is known. */
 export function rainText({ rainChance, rainMm }: DayForecast): string {
   const parts: string[] = [];
@@ -89,7 +101,9 @@ export function parseWeather(json: unknown): WeatherNow {
     )
     .filter((d) => Object.values(d).filter((v) => v !== undefined).length > 1);
 
+  const asOf = data?.current?.time;
   return {
+    asOf: typeof asOf === "string" ? asOf : undefined,
     tempC: num(data?.current?.temperature_2m),
     summary: sky(data?.current?.weather_code),
     days,
