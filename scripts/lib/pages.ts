@@ -9,6 +9,7 @@
  * coverage geographically instead of clustering it all on Bengaluru.
  */
 import type { Trek } from "../../src/lib/trek";
+import { NO_SEASON, seasonOf, seasonWithheld } from "../../src/lib/altitude";
 
 /** A name folded to its URL form: "Kumāra Parvatha" → "kumara-parvatha"; "" if no Latin letters. */
 export function foldName(name: string): string {
@@ -131,7 +132,7 @@ export function contentSlugs(contentFiles: string[]): string[] {
 const PRINTED: Record<string, (t: Trek) => string | undefined> = {
   name: (t) => t.name,
   type: (t) => t.type?.join(", "),
-  bestSeason: (t) => t.bestSeason,
+  season: (t) => (seasonWithheld(t) ? NO_SEASON : seasonOf(t)),
   nearestTown: (t) => t.nearestTown,
   landCover: (t) => t.landCover,
   highlights: (t) => t.highlights,
