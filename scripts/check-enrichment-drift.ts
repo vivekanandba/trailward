@@ -13,7 +13,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, resolve } from "node:path";
 import type { Trek } from "../src/lib/trek";
-import { DISCOVERY_CARRIED, photoCarries } from "./lib/carryover";
+import { carries, DISCOVERY_CARRIED, photoCarries, samePlace } from "./lib/carryover";
 import { qualifies, qualifyingTreks } from "./lib/pages";
 
 const FIELDS = [
@@ -28,6 +28,9 @@ const FIELDS = [
   // means the carry broke: 21 photos went in one refresh before it existed.
   "image",
   "highlights",
+  // Same rule (spec 14): 14 of 39 trails went in the 2026-11-30 refresh.
+  "trail",
+  "pois",
 ] as const;
 
 const TOLERANCE = 0.02; // fraction each count may drop before this fails
@@ -49,8 +52,9 @@ export function fieldCounts(treks: Trek[]): Record<string, number> {
  * route-service hiccup drops them outright) and the photo (carried unless the
  * seed moves more than 120 m or cites other sources, both reviewed edits, not
  * refresh events; six were once lost to a source that changed shape). Spec 10.
+ * A trail and its POIs likewise, unless the seed moved (spec 14).
  */
-const CURATED_KEPT = ["distanceKm", "driveTimeMin", "image"] as const;
+const CURATED_KEPT = ["distanceKm", "driveTimeMin", "image", "trail", "pois"] as const;
 
 /**
  * One line per curated field that the committed record had and this one
@@ -67,7 +71,11 @@ export function curatedLosses(head: Trek[], now: Trek[]): string[] {
     if (t.tier !== "curated" || prev?.tier !== "curated") continue;
     // A photo the fold dropped on purpose (the seed moved, or cites other
     // sources) is the fold's own rule, not a loss.
-    const kept = CURATED_KEPT.filter((f) => f !== "image" || photoCarries(prev, t));
+    const kept = CURATED_KEPT.filter((f) => {
+      if (f === "image") return photoCarries(prev, t);
+      if (f === "trail" || f === "pois") return samePlace(prev, t);
+      return true;
+    });
     const lost = kept.filter((f) => prev[f] !== undefined && t[f] === undefined);
     if (lost.length > 0) out.push(`${t.id}: lost ${lost.join(" and ")}`);
   }
@@ -89,7 +97,9 @@ export function carriedLosses(head: Trek[], now: Trek[]): string[] {
   for (const t of head) {
     const n = nowById.get(t.id);
     if (!n || t.tier === "curated" || n.tier === "curated") continue; // curated: curatedLosses
-    const lost = DISCOVERY_CARRIED.filter((f) => t[f] !== undefined && n[f] === undefined);
+    const lost = DISCOVERY_CARRIED.filter(
+      (f) => t[f] !== undefined && n[f] === undefined && carries(f, t, n),
+    );
     if (lost.length > 0) out.push(`${t.id} (${t.name}): lost ${lost.join(", ")}`);
   }
   return out;

@@ -487,6 +487,96 @@ describe("preserveEnrichment (spec 25 — cron must not wipe hand-baked fields)"
   });
 });
 
+describe("trails and trailhead POIs across refreshes (spec 14)", () => {
+  const base: Trek = {
+    id: "osm-4",
+    name: "Kodachadri",
+    lat: 13.861,
+    lng: 74.875,
+    tier: "discovery",
+    sources: ["https://www.openstreetmap.org/node/4"],
+    verified: false,
+  };
+  const trail: NonNullable<Trek["trail"]> = {
+    coords: [
+      [13.861, 74.875],
+      [13.865, 74.879],
+    ],
+    lengthKm: 0.62,
+    gainM: 120,
+    profile: [1200, 1320],
+    seenOn: "2026-11-09",
+  };
+  const pois: NonNullable<Trek["pois"]> = [
+    { kind: "parking", lat: 13.86, lng: 74.87, distM: 550, seenOn: "2026-11-09" },
+  ];
+  const prev: Trek = { ...base, trail, pois };
+
+  it("keeps the previous trail and POIs, with the date they were last seen", () => {
+    const [out] = preserveEnrichment([base], [prev]);
+    expect(out.trail).toEqual(trail);
+    expect(out.pois).toEqual(pois);
+  });
+
+  it("lets a freshly fetched trail and POIs win", () => {
+    const fresh = {
+      trail: { ...trail, coords: [...trail.coords].reverse(), seenOn: "2026-12-21" },
+      pois: [{ ...pois[0], distM: 90, seenOn: "2026-12-21" }],
+    };
+    const [out] = preserveEnrichment([{ ...base, ...fresh }], [prev]);
+    expect(out.trail).toEqual(fresh.trail);
+    expect(out.pois).toEqual(fresh.pois);
+  });
+
+  it("drops both when the same id now points at another place", () => {
+    const moved = { ...base, lat: base.lat + 0.005 }; // ~550 m
+    const [out] = preserveEnrichment([moved], [{ ...prev, nearestTown: "Nagara" }]);
+    expect(out.trail).toBeUndefined();
+    expect(out.pois).toBeUndefined();
+    expect(out.nearestTown).toBe("Nagara"); // the other fields still go by id
+  });
+
+  it("keeps the climb of a path refetched unchanged while the DEM was down", () => {
+    const unmeasured = { coords: trail.coords, lengthKm: 0.62, gainM: 0, seenOn: "2026-12-21" };
+    const [same] = preserveEnrichment([{ ...base, trail: unmeasured }], [prev]);
+    expect(same.trail).toEqual({ ...trail, seenOn: "2026-12-21" });
+    // A path that changed was never climbed by the old profile.
+    const redrawn = { ...unmeasured, coords: [...trail.coords].reverse() };
+    const [other] = preserveEnrichment([{ ...base, trail: redrawn }], [prev]);
+    expect(other.trail).toEqual(redrawn);
+  });
+
+  it("carries both across a regenerated id", () => {
+    const rescanned = { ...base, id: "d12-1-2-3-4", lat: base.lat + 0.0004 };
+    const [out] = preserveEnrichmentByLocation([rescanned], [prev]);
+    expect(out.trail).toEqual(trail);
+    expect(out.pois).toEqual(pois);
+  });
+
+  it("keeps what one region fetched when an overlapping region did not ask", async () => {
+    // The same summit through two regions, the second of which gets no trail.
+    const answers = [{ trail, pois }];
+    const live = fetchers({ trailAndPois: async () => answers.shift() ?? {} });
+    const { records } = await recomputeRegions([PUNE, { ...PUNE, name: "Nashik" }], [], live);
+    expect(records.filter((t) => t.trail && t.pois)).toHaveLength(1);
+  });
+
+  it("reports how many lookups found a path, answered without one, or failed", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const answers = [{ trail }, { failed: true }];
+    await precomputeRegion(
+      PUNE,
+      fetchers({ trailAndPois: async () => answers.shift() ?? {} }),
+      CFG,
+    );
+    const lines = log.mock.calls.map((c) => String(c[0]));
+    log.mockRestore();
+    expect(lines).toContain(
+      "[discover] Pune: trail lookups: 1 found, 0 answered with none, 1 failed.",
+    );
+  });
+});
+
 describe("terrain-detected summits (spec 27)", () => {
   const det = {
     id: "d12-2931-1892-10-20",

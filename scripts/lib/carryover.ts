@@ -14,6 +14,11 @@ export const CARRYOVER_KM = 0.12; // ~3 z12 pixels
 // "different", not crash before validation can name the record.
 const sourcesOf = (t: Trek): string[] => (Array.isArray(t.sources) ? [...t.sources].sort() : []);
 
+/** Whether two records describe the same summit's position (spec 10, spec 27). */
+export function samePlace(prev: Trek, next: Trek): boolean {
+  return distanceFrom(prev, next) <= CARRYOVER_KM;
+}
+
 /**
  * Whether a curated record's photo carries from `prev` to `next` (spec 10):
  * the same place and the same cited sources. When it does not, the fold drops
@@ -21,8 +26,7 @@ const sourcesOf = (t: Trek): string[] => (Array.isArray(t.sources) ? [...t.sourc
  */
 export function photoCarries(prev: Trek, next: Trek): boolean {
   return (
-    distanceFrom(prev, next) <= CARRYOVER_KM &&
-    JSON.stringify(sourcesOf(prev)) === JSON.stringify(sourcesOf(next))
+    samePlace(prev, next) && JSON.stringify(sourcesOf(prev)) === JSON.stringify(sourcesOf(next))
   );
 }
 
@@ -47,4 +51,32 @@ export const DISCOVERY_CARRIED = [
   "gallery",
   "highlights",
   "nearestTown",
+  // Asked only for each region's top-ranked peaks, so a peak that slips a rank
+  // is not asked at all; and one empty answer is not evidence a path is gone.
+  // Each says when OSM last returned it, `seenOn` (spec 14).
+  "trail",
+  "pois",
 ] as const;
+
+type Carried = (typeof DISCOVERY_CARRIED)[number];
+
+/**
+ * Whether discovery carries `field` from `prev` to `next`. A path and the
+ * parking beside it are geometry measured from the summit, so an id that now
+ * points somewhere else does not carry them; the rest go by id as before. The
+ * carry and the drift guard share this, so they cannot disagree.
+ */
+export function carries(field: Carried, prev: Trek, next: Trek): boolean {
+  return (field !== "trail" && field !== "pois") || samePlace(prev, next);
+}
+
+/**
+ * `fresh`, with the climb measured before when this run got the same path but
+ * no elevations for it. A path that changed keeps nothing: the old profile is
+ * of other ground.
+ */
+export function withKnownClimb(fresh: Trek["trail"], prev: Trek["trail"]): Trek["trail"] {
+  if (!fresh || fresh.profile || !prev?.profile) return fresh;
+  if (JSON.stringify(fresh.coords) !== JSON.stringify(prev.coords)) return fresh;
+  return { ...fresh, gainM: prev.gainM, profile: prev.profile };
+}

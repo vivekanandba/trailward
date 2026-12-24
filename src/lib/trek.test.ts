@@ -115,6 +115,17 @@ describe("validateTrek — rejection", () => {
       "trail with negative length",
       { ...curated, trail: { coords: [[1, 2]], lengthKm: -1, gainM: 1 } },
     ],
+    [
+      "trail last seen on an impossible day",
+      {
+        ...curated,
+        trail: { coords: [[1, 2]], lengthKm: 1, gainM: 1, seenOn: "2026-02-30" },
+      },
+    ],
+    [
+      "poi last seen on something that is not a day",
+      { ...curated, pois: [{ kind: "water", lat: 1, lng: 2, distM: 3, seenOn: "last week" }] },
+    ],
     ["trail with bad coord pair", { ...curated, trail: { coords: [[1]], lengthKm: 1, gainM: 1 } }],
   ];
 
