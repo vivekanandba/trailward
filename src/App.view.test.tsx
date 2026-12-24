@@ -1,0 +1,108 @@
+// The App's own wiring under slow, partial and hostile conditions: a location
+// that arrives late, map cells that fail, a browser that refuses URL writes.
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import App from "./App";
+import { loadCellsReport } from "./lib/cells";
+
+vi.mock("./components/TrekMap", () => ({
+  default: () => <div data-testid="trek-map" />,
+}));
+vi.mock("./lib/cells", () => ({ loadCellsReport: vi.fn() }));
+
+const loader = vi.mocked(loadCellsReport);
+const peak = (id: string, name: string) => ({
+  id,
+  name,
+  lat: 13.0,
+  lng: 77.6,
+  tier: "curated" as const,
+  sources: ["https://example.org"],
+  verified: true,
+});
+const TREKS = [peak("a", "Alpha Hill"), peak("b", "Beta Hill")];
+
+beforeEach(() => {
+  localStorage.clear();
+  window.history.replaceState(null, "", "/");
+  loader.mockReset();
+  loader.mockResolvedValue({ treks: TREKS, wanted: 1, missing: 0 });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+const setRadius = (km: number) =>
+  fireEvent.change(screen.getByLabelText("Search radius in kilometres"), {
+    target: { value: String(km) },
+  });
+const originBox = () => screen.getByLabelText("Search for an origin place");
+
+describe("a location that arrives late (spec 34)", () => {
+  /** A device that answers only when told to. */
+  function slowDevice(permission: "granted" | "prompt") {
+    let answer!: () => void;
+    const getCurrentPosition = vi.fn((ok: PositionCallback) => {
+      answer = () => ok({ coords: { latitude: 15.85, longitude: 74.5 } } as GeolocationPosition);
+    });
+    for (const [key, value] of Object.entries({
+      permissions: { query: async () => ({ state: permission }) },
+      geolocation: { getCurrentPosition },
+    })) {
+      Object.defineProperty(navigator, key, { value, configurable: true });
+    }
+    return {
+      asked: () => waitFor(() => expect(getCurrentPosition).toHaveBeenCalled()),
+      answer: () => act(async () => answer()),
+    };
+  }
+
+  afterEach(() => {
+    // jsdom has neither, so taking the stubs away restores it.
+    Reflect.deleteProperty(navigator, "permissions");
+    Reflect.deleteProperty(navigator, "geolocation");
+  });
+
+  it("moves the origin when nothing was picked meanwhile", async () => {
+    const device = slowDevice("granted");
+    render(<App />);
+    await device.asked();
+    await device.answer();
+    expect(originBox()).toHaveAttribute("placeholder", expect.stringContaining("My location"));
+  });
+
+  it.each(["Pune", "Bengaluru"])(
+    "does not replace %s, picked while it was awaited",
+    async (city) => {
+      const device = slowDevice("granted");
+      render(<App />);
+      await device.asked();
+      // Bengaluru is already the origin: choosing it is still a choice.
+      fireEvent.click(screen.getByRole("button", { name: city }));
+      await device.answer();
+      expect(originBox()).toHaveAttribute("placeholder", expect.stringContaining(city));
+    },
+  );
+
+  it("does not close a peak opened while it was awaited", async () => {
+    const device = slowDevice("granted");
+    render(<App />);
+    await device.asked();
+    fireEvent.click(await screen.findByText("Alpha Hill"));
+    await device.answer();
+    expect(screen.getByRole("heading", { name: "Alpha Hill" })).toBeInTheDocument();
+    expect(originBox()).toHaveAttribute("placeholder", expect.stringContaining("Bengaluru"));
+  });
+
+  it.each([0, 1])("a later pick also wins over 'Use my location' (button %i)", async (i) => {
+    const device = slowDevice("prompt"); // 0 = the header pin, 1 = the nudge
+    render(<App />);
+    await screen.findByText(/Seeing treks near/);
+    fireEvent.click(screen.getAllByRole("button", { name: "Use my location" })[i]);
+    await device.asked();
+    fireEvent.click(screen.getByRole("button", { name: "Pune" }));
+    await device.answer();
+    expect(originBox()).toHaveAttribute("placeholder", expect.stringContaining("Pune"));
+  });
+});

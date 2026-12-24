@@ -133,6 +133,13 @@ export default function App() {
   // native permission flow.
   const [locationNudge, setLocationNudge] = useState(false);
   const [nudgeError, setNudgeError] = useState<string | null>(null);
+  // A fix can take ten seconds. Places picked and peaks opened meanwhile are
+  // the later choice, so the answer that arrives late gives way to them.
+  const placePicks = useRef(0);
+  const openPeak = useRef(selectedId);
+  useEffect(() => {
+    openPeak.current = selectedId;
+  }, [selectedId]);
   useEffect(() => {
     if (initial.origin || initial.selectedId) return; // deep link wins
     let active = true;
@@ -140,8 +147,9 @@ export default function App() {
       if (!active) return;
       if (granted) {
         try {
+          const before = placePicks.current;
           const here = await locateMe();
-          if (active) pickOrigin(here);
+          if (active && placePicks.current === before && !openPeak.current) pickOrigin(here);
         } catch {
           // Silent path stays silent: keep the persisted origin.
         }
@@ -158,7 +166,9 @@ export default function App() {
   const locateFromNudge = async () => {
     try {
       setNudgeError(null);
+      const before = placePicks.current;
       const here = await locateMe(); // user-initiated → native prompt is fine
+      if (placePicks.current !== before) return;
       pickOrigin(here);
       setLocationNudge(false);
     } catch (err) {
@@ -219,6 +229,7 @@ export default function App() {
   useEffect(() => {
     const onPop = () => {
       poppingRef.current = true;
+      placePicks.current++; // Back to a place is choosing it
       const s = decodeState(new URLSearchParams(window.location.search));
       if (s.origin) setOrigin(s.origin);
       setFilters(s.filters);
@@ -317,6 +328,7 @@ export default function App() {
   );
 
   const pickOrigin = (o: typeof origin) => {
+    placePicks.current++;
     setOrigin(o);
     saveOrigin(o);
     setSelectedId(undefined);

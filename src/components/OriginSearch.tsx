@@ -83,11 +83,18 @@ export default function OriginSearch({ origin, onPick }: OriginSearchProps) {
   // path (live discovery); handles denial/unsupported/timeout inline.
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
+  // The origin as it is now, not as it was when the fix was asked for.
+  const originNow = useRef(origin);
+  useEffect(() => {
+    originNow.current = origin;
+  }, [origin]);
   const locateAndPick = async () => {
     setLocating(true);
     setGeoError(null);
     try {
-      onPick(await locateMe());
+      const here = await locateMe();
+      if (originNow.current !== origin) return; // a place picked meanwhile wins (spec 34)
+      onPick(here);
       setQuery("");
       setOpen(false);
     } catch (err) {
