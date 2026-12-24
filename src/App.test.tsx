@@ -180,6 +180,21 @@ describe("choosing a peak in the palette (spec 38)", () => {
     expect(window.location.search).not.toContain("d=Moderate");
   });
 
+  // The button must reveal the peak, so the exception ends when the view moves.
+  it("stops holding a peak open once you have looked somewhere else", async () => {
+    render(<App />);
+    await choose("Nandi Hills");
+    await screen.findByRole("dialog", { name: "Nandi Hills" });
+    fireEvent.click(screen.getByRole("button", { name: "Bengaluru" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Nandi Hills/ }));
+    await screen.findByRole("dialog", { name: "Nandi Hills" });
+    fireEvent.change(screen.getByLabelText("Search radius in kilometres"), {
+      target: { value: "10" },
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Nandi Hills" })).toBeNull());
+    expect(screen.queryByText(/your filters hide/i)).toBeNull();
+  });
+
   it("says nothing about filters when the peak is in the list", async () => {
     render(<App />);
     await choose("Skandagiri");

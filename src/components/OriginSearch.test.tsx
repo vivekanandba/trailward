@@ -128,6 +128,25 @@ describe("OriginSearch — geocode results and keyboard navigation (spec 03)", (
     expect(screen.queryAllByRole("option")).toHaveLength(0);
   });
 
+  it("announces the count from the same element that said it was searching", async () => {
+    geocode.mockResolvedValue(RESULTS);
+    render(<OriginSearch origin={origin} onPick={vi.fn()} />);
+    const status = screen.getByRole("status");
+    ask("manali");
+    expect(status).toHaveTextContent("Searching…");
+    await screen.findAllByRole("option");
+    expect(status).toHaveTextContent("2 results");
+    expect(status).toBeInTheDocument();
+  });
+
+  it("does not search on the Enter that ends an input method's word", () => {
+    render(<OriginSearch origin={origin} onPick={vi.fn()} />);
+    const input = screen.getByRole("combobox");
+    fireEvent.change(input, { target: { value: "manali" } });
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    expect(geocode).not.toHaveBeenCalled();
+  });
+
   it("tells a failed search from a place that does not exist", async () => {
     render(<OriginSearch origin={origin} onPick={vi.fn()} />);
     geocode.mockRejectedValueOnce(new Error("Couldn't reach place search"));

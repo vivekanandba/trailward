@@ -110,6 +110,73 @@ describe("CommandPalette (spec 38)", () => {
     expect(input).toHaveAttribute("aria-activedescendant", options[1].id);
   });
 
+  it("follows a pointer that moves, not rows that move under a resting one", async () => {
+    setup();
+    const input = await screen.findByRole("combobox");
+    fireEvent.change(input, { target: { value: "i" } });
+    const rows = await screen.findAllByRole("option");
+    const at = { clientX: 50, clientY: 300 };
+    // What a browser reports when rows appear or scroll under a still mouse.
+    fireEvent.mouseOver(rows[2], at);
+    fireEvent.mouseMove(rows[2], at);
+    expect(rows[0]).toHaveAttribute("aria-selected", "true");
+    fireEvent.mouseMove(rows[1], at);
+    expect(rows[0]).toHaveAttribute("aria-selected", "true");
+    fireEvent.mouseMove(rows[1].querySelector("button")!, { clientX: 50, clientY: 301 });
+    expect(rows[1]).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("leaves Enter and the arrows to an input method while it is composing", async () => {
+    const { onChoose } = setup();
+    const input = await screen.findByRole("combobox");
+    fireEvent.change(input, { target: { value: "i" } });
+    const rows = await screen.findAllByRole("option");
+    fireEvent.keyDown(input, { key: "ArrowDown", isComposing: true });
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    expect(onChoose).not.toHaveBeenCalled();
+    expect(rows[0]).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("scrolls the active row into view", async () => {
+    const scrolled: string[] = [];
+    Element.prototype.scrollIntoView = function () {
+      scrolled.push(this.id);
+    };
+    try {
+      setup();
+      const input = await screen.findByRole("combobox");
+      fireEvent.change(input, { target: { value: "i" } });
+      const rows = await screen.findAllByRole("option");
+      fireEvent.keyDown(input, { key: "ArrowDown" });
+      expect(scrolled).toEqual([rows[1].id]);
+    } finally {
+      // jsdom has none of its own to put back.
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
+  });
+
+  it("an arrow pressed before the names load still leaves the first one active", async () => {
+    let load: (i: IndexEntry[]) => void = () => {};
+    setup({ loadIndex: () => new Promise((done) => (load = done)) });
+    const input = await screen.findByRole("combobox");
+    fireEvent.change(input, { target: { value: "i" } });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    load(INDEX);
+    expect((await screen.findAllByRole("option"))[0]).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("announces how many results there are, from an element already on the page", async () => {
+    setup();
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("");
+    const input = screen.getByRole("combobox");
+    fireEvent.change(input, { target: { value: "kumara" } });
+    await waitFor(() => expect(status).toHaveTextContent("1 result"));
+    fireEvent.change(input, { target: { value: "i" } });
+    expect(status).toHaveTextContent("3 results");
+    expect(status).toBeInTheDocument(); // updated, not replaced
+  });
+
   it("says so when the index cannot be loaded, instead of looking broken", async () => {
     setup({ loadIndex: async () => Promise.reject(new Error("offline")) });
     fireEvent.change(await screen.findByRole("combobox"), { target: { value: "kumara" } });

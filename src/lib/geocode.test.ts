@@ -136,8 +136,29 @@ describe("geocode (fetch wrapper)", () => {
     const dropped = new AbortController();
     const waiting = geocode("Salem", dropped.signal).catch(() => "dropped");
     dropped.abort();
-    await vi.advanceTimersByTimeAsync(2000);
-    expect(await waiting).toBe("dropped");
+    // Nor does it hold a turn: the search that replaced it goes at one second.
+    void geocode("Manali");
+    await vi.advanceTimersByTimeAsync(999);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await waiting).toBe("dropped");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][0]).toContain("Manali");
+  });
+
+  it("gives up on a service that never answers, and says so", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise((_, fail) =>
+            init.signal!.addEventListener("abort", () => fail(new Error("aborted"))),
+          ),
+      ),
+    );
+    const said = geocode("Pune").catch((e: Error) => e.message);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await said).toMatch(/isn't answering/i);
   });
 });
