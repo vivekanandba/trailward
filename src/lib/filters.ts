@@ -1,5 +1,6 @@
 // Pure, framework-free filtering core (spec 05). The map, list, and count all
 // derive from applyFilters so they can never disagree.
+import { gradedDifficulty, gradeOf } from "./altitude";
 import { tripDistance } from "./distance";
 import type { Difficulty, Origin, Trek, TrekType } from "./trek";
 
@@ -122,7 +123,8 @@ export function applyFilters(
     if (f.difficulties.length > 0) {
       // Discovery peaks carry a terrain-derived estimatedDifficulty rather than a
       // curated difficulty; fall back to it so the filter still works for them.
-      const diff = t.difficulty ?? t.estimatedDifficulty;
+      // A high summit has neither (spec 46): `ungradedHidden` counts those.
+      const diff = gradedDifficulty(t);
       if (!diff || !f.difficulties.includes(diff)) return false;
     }
 
@@ -164,6 +166,22 @@ export function applyFilters(
 
     return true;
   });
+}
+
+/**
+ * How many summits a difficulty filter leaves out only because they are too
+ * high to grade (spec 46), so the list can say so; 0 when none is active.
+ */
+export function ungradedHidden(
+  treks: Trek[],
+  origin: Origin,
+  f: FilterState,
+  climbed: ReadonlySet<string> = new Set(),
+): number {
+  if (f.difficulties.length === 0) return 0;
+  return applyFilters(treks, origin, { ...f, difficulties: [] }, climbed).filter(
+    (t) => gradeOf(t).kind === "high-altitude",
+  ).length;
 }
 
 /** Tally treks by difficulty; treks without a difficulty are not counted. */
