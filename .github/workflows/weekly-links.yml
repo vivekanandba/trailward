@@ -17,8 +17,15 @@ concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
 
+env:
+  DEAD_LINKS_TITLE: "Dead links in the data"
+  GH_REPO: ${{ github.repository }}
+
 jobs:
   links:
+    permissions:
+      contents: read
+      issues: read # what the open issue lists, to know when it may close
     # Runs take about 170 min (2026-10 runs: 168-171); the default is 6 hours.
     timeout-minutes: 240
     runs-on: ubuntu-latest
@@ -36,9 +43,12 @@ jobs:
       # see it — an advisory step that merely goes green is useless.
       - id: check
         run: npm run check:links -- --all
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   # The same three dead links were in every summary for weeks and nobody read
-  # one, so they get an issue: updated weekly, closed when none is left (spec 37).
+  # one, so they get an issue: updated weekly, closed when each is seen alive
+  # or gone from the data (spec 37).
   # A crashed check skips this; report-failure files the crash.
   report-dead-links:
     needs: links
@@ -50,12 +60,11 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@v6
-      - run: bash scripts/report-finding.sh "Dead links in the data" "$RESULT"
+      - run: bash scripts/report-finding.sh "$DEAD_LINKS_TITLE" "$RESULT"
         env:
           RESULT: ${{ needs.links.outputs.result }}
           MESSAGE: ${{ needs.links.outputs.message }}
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
   # A red scheduled run emails only whoever last edited the cron (spec 10):

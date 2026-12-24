@@ -431,7 +431,7 @@ describe("dead links reach a person (spec 37)", () => {
     // No always(): a crashed check has no verdict, and report-failure files that.
     expect(report.if).toBe("github.ref == 'refs/heads/main'");
     const step = report.steps?.find((s) => /report-finding\.sh/.test(s.run ?? ""));
-    expect(step?.run).toBe('bash scripts/report-finding.sh "Dead links in the data" "$RESULT"');
+    expect(step?.run).toBe('bash scripts/report-finding.sh "$DEAD_LINKS_TITLE" "$RESULT"');
     expect(step?.env).toMatchObject({
       RESULT: "${{ needs.links.outputs.result }}",
       MESSAGE: "${{ needs.links.outputs.message }}",
@@ -441,7 +441,15 @@ describe("dead links reach a person (spec 37)", () => {
   it("only that job may write issues, and its own failure is reported", () => {
     // The hours-long job runs npm ci and reads the open web: no write token.
     expect(permissions).toEqual({ contents: "read" });
-    expect(all.links.permissions).toBeUndefined();
+    // It reads the issue, to know which links must be seen alive before it closes.
+    expect(all.links.permissions).toEqual({ contents: "read", issues: "read" });
+    const check = all.links.steps?.find((s) => s.id === "check");
+    expect(check?.env).toEqual({ GH_TOKEN: "${{ github.token }}" });
+    const text = readFileSync(resolve(dir, "weekly-links.yml"), "utf8");
+    expect((load(text) as { env: unknown }).env).toEqual({
+      DEAD_LINKS_TITLE: "Dead links in the data",
+      GH_REPO: "${{ github.repository }}",
+    });
     expect(all["report-dead-links"].permissions).toEqual({ contents: "read", issues: "write" });
     expect(all["report-failure"].needs).toEqual(["links", "report-dead-links"]);
     expect(all["report-failure"].with?.result).toBe(
@@ -488,6 +496,17 @@ describe("workflow hygiene", () => {
       );
       expect(new Set(used), action).toEqual(new Set([`${action}@v6`]));
     }
+  });
+
+  it("the spec gate is given the PR's base, and a clone that holds it (spec 37)", () => {
+    // `origin/main` was not in the shallow clone, and the gate skipped on every PR.
+    const steps = workflow("ci.yml").jobs.quality.steps ?? [];
+    const run = steps.find((s) => /check-spec-discipline/.test(s.run ?? ""))?.run;
+    expect(run).toBe("bash scripts/check-spec-discipline.sh HEAD^1");
+    const checkout = steps.find((s) => s.uses?.startsWith("actions/checkout@"));
+    expect(checkout?.with?.["fetch-depth"]).toBe(2);
+    // HEAD^1 is the base only on a pull_request run's merge commit.
+    expect(Object.keys(workflow("ci.yml").on)).toEqual(["pull_request"]);
   });
 
   it("CI runs on every pull request, whatever its base (CON-PROC-014)", () => {

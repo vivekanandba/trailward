@@ -61,9 +61,15 @@ describe("report-finding.sh", () => {
   });
 
   it("closes it when nothing is found any more", () => {
-    expect(run([{ number: 5, title: TITLE, user: bot }], "success").calls).toMatch(
-      /^issue close 5 --comment .*https:\/\/run\/1\n$/,
+    const open = [
+      { number: 3, title: TITLE, user: { type: "User" } },
+      { number: 5, title: TITLE, user: bot },
+    ];
+    // With what the run could not check, which "recovered" alone would hide.
+    expect(run(open, "success", "None. 9 behind a bot wall.").calls).toBe(
+      "issue close 5 --comment None. 9 behind a bot wall.\n\nRun: https://run/1\n",
     );
+    expect(run([], "success").status).toBe(0);
   });
 
   it("changes nothing on a run that could not tell", () => {

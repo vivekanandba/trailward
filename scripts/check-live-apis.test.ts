@@ -210,18 +210,25 @@ describe("alertDeps — the real issue writer (spec 42 §A)", () => {
     expect(Object.keys(alertDeps(env)).sort()).toEqual(["closeIssue", "fileIssue"]);
   });
 
-  it("closes the drift issue a bot filed, by its exact title, through report-failure.sh", () => {
+  it("comments on and closes only the issue a bot filed under its exact title", () => {
     const dir = mkdtempSync(join(tmpdir(), "live-alert-"));
+    const open = [
+      { number: 7, title: DRIFT_ISSUE_TITLE, user: { type: "User" } },
+      { number: 109, title: DRIFT_ISSUE_TITLE, user: { type: "Bot" } },
+    ];
     try {
+      writeFileSync(join(dir, "issues"), JSON.stringify(open));
       writeFileSync(
         join(dir, "gh"),
-        `#!/bin/bash\n[ "$1" = api ] && { echo 109; exit 0; }\nprintf '%s\\n' "$*" >> "${dir}/calls"\n`,
+        `#!/bin/bash\n[ "$1" = api ] && { jq -r "$5" "${dir}/issues"; exit; }\nprintf '%s\\n' "$*" >> "${dir}/calls"\n`,
       );
       chmodSync(join(dir, "gh"), 0o755);
       const deps = alertDeps({ ...env, PATH: `${dir}:${process.env.PATH}` }, "https://run/1");
+      deps.fileIssue?.(DRIFT_ISSUE_TITLE, "drift, in run 1");
       deps.closeIssue?.(DRIFT_ISSUE_TITLE);
-      expect(readFileSync(join(dir, "calls"), "utf8")).toMatch(
-        /^issue close 109 --comment Recovered: .*https:\/\/run\/1\n$/,
+      expect(readFileSync(join(dir, "calls"), "utf8")).toBe(
+        "issue comment 109 --body drift, in run 1\n" +
+          "issue close 109 --comment Recovered: this run succeeded: https://run/1\n",
       );
     } finally {
       rmSync(dir, { recursive: true, force: true });

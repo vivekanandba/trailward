@@ -12,6 +12,7 @@
  *   npm run check:links -- --all   # every distinct URL (slow)
  */
 import { randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { nodeIO, type BuildIO } from "./lib/buildIO";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -20,6 +21,7 @@ import type { Trek } from "../src/lib/trek";
 import {
   classifyLink,
   deadLinkVerdict,
+  listedDead,
   summarise,
   type DeadLinkVerdict,
   type Result,
@@ -102,8 +104,40 @@ export interface LinkCheckDeps {
   probe: (url: string) => Promise<Result>;
   /** Appends the run's report to the CI step summary, when there is one. */
   writeSummary?: (text: string) => void;
+  /** The links the open dead-link issue lists; null when it cannot be told (lib/linkcheck). */
+  listedBefore?: () => string[] | null;
   /** Hands the dead-link issue its verdict. Full runs only: a sample can miss the dead one. */
   writeVerdict?: (verdict: DeadLinkVerdict) => void;
+}
+
+/**
+ * What the bot's open issue lists, [] when none is open. A read that fails
+ * throws: "could not tell" would otherwise close the issue. Bot only, as in
+ * report-failure.sh: anyone may comment on a public issue.
+ */
+export function readListed(env: NodeJS.ProcessEnv): string[] | null {
+  const { DEAD_LINKS_TITLE: title, GH_REPO: repo } = env;
+  if (!title || !repo) throw new Error("DEAD_LINKS_TITLE and GH_REPO are required on main");
+  const gh = (path: string, jq: string) =>
+    execFileSync("gh", ["api", "--paginate", `repos/${repo}/${path}`, "--jq", jq], {
+      encoding: "utf8",
+      env: { ...env, TITLE: title },
+    })
+      .split("\n")
+      .filter(Boolean)
+      .map((l) => JSON.parse(l) as { number: number; body: string });
+  const issues = gh(
+    "issues?state=open&per_page=100",
+    '.[] | select(.pull_request == null and .title == env.TITLE and .user.type == "Bot") | {number, body: (.body // "")} | tojson',
+  );
+  const lists = issues.map(({ number, body }) => {
+    const comments = gh(
+      `issues/${number}/comments?per_page=100`,
+      '.[] | select(.user.type == "Bot") | {number: 0, body: (.body // "")} | tojson',
+    );
+    return listedDead([body, ...comments.map((c) => c.body)]);
+  });
+  return lists.some((l) => l === null) ? null : lists.flatMap((l) => l ?? []);
 }
 
 /** $GITHUB_OUTPUT's multi-line form; the delimiter must not occur in the message. */
@@ -134,6 +168,9 @@ export async function runCheckLinks(
   const targets = all ? urls : sampleByHost(urls, 8);
   io.log(`[links] ${urls.length} distinct URL(s); checking ${targets.length}…`);
 
+  // Before the hours of probing, so a failed read is red at once.
+  const before = all ? deps.listedBefore?.() : [];
+
   const results: Result[] = [];
   for (let i = 0; i < targets.length; i += CONCURRENCY) {
     results.push(
@@ -144,7 +181,7 @@ export async function runCheckLinks(
   const report = summarise(results);
   io.log(report.text);
   deps.writeSummary?.(report.text);
-  if (all) deps.writeVerdict?.(deadLinkVerdict(results));
+  if (all) deps.writeVerdict?.(deadLinkVerdict(results, before));
   return {
     urls: urls.length,
     checked: targets.length,
@@ -171,6 +208,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
           );
         }
       },
+      // Only main's runs file, so only they need to know (weekly-links.yml).
+      ...(process.env.GITHUB_REF === "refs/heads/main" && {
+        listedBefore: () => readListed(process.env),
+      }),
       writeVerdict: (verdict) => {
         const outputFile = process.env.GITHUB_OUTPUT;
         if (outputFile) appendFileSync(outputFile, githubOutput(verdict, randomUUID()), "utf8");

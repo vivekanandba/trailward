@@ -56,8 +56,8 @@ test that asserts it would fail for the wrong reason forever.
 Fetched with cache-busting and a **bounded retry**, because the CDN takes a moment to turn
 over and almost every "wrong sha" seen in that window is really "not yet". Distinguishing the
 two up front turned out to be impossible in practice: `workflow_dispatch` carries no previous
-sha, and a run cancelled by the concurrency group leaves the live site older than the one it
-would name. So any non-matching sha is retried to the budget and then fails. A malformed or
+sha, and a run that failed, or was dropped while queued, leaves the live site older than the one
+it would name. So any non-matching sha is retried to the budget and then fails. A malformed or
 sha-less `version.json`, and a transport error, are retried on the same budget and likewise
 fail — each reporting _its own_ reason, never a generic one.
 

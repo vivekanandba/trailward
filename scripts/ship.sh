@@ -145,16 +145,17 @@ cmd_merge() {
   local num; num="$(pr_number "${1:-}")"
   local unresolved; unresolved="$(cmd_unresolved "$num")"
   [ "$unresolved" = "0" ] || die "refusing to merge: $unresolved unresolved review thread(s)"
-  # Gate on CI. `gh pr checks` exits 0 only when every check has passed; it is
-  # non-zero for failing OR still-pending checks, and for a PR with none at all:
-  # every PR runs CI here, so an empty list means CI never started, not a pass.
-  local checks rc
-  checks="$(gh pr checks "$num" 2>&1)" && rc=0 || rc=$?
-  if [ "$rc" -ne 0 ]; then
-    grep -qiE "no checks (reported|found)" <<< "$checks" \
-      && die "refusing to merge: no check has reported on PR #$num, so nothing was tested:"$'\n'"$checks"
-    die "refusing to merge: CI is not green (failing or pending):"$'\n'"$checks"
-  fi
+  # Gate on CI: every check must be in the "pass" bucket, and there must be one.
+  # gh's exit code is not that gate. It is non-zero only for a failed or pending
+  # check, so a run whose checks were all cancelled or skipped exits 0. A skipped
+  # check is refused too: no CI job here is conditional, so a skip means something
+  # was not tested. gh's own error goes to stderr, above ours.
+  local checks bad
+  checks="$(gh pr checks "$num" --json bucket,name --jq '.[] | "\(.bucket)\t\(.name)"')" \
+    || die "refusing to merge: could not read a check result for PR #$num (none reported, or gh failed)"
+  [ -n "$checks" ] || die "refusing to merge: no check has reported on PR #$num, so nothing was tested"
+  bad="$(awk -F'\t' '$1 != "pass"' <<< "$checks")"
+  [ -z "$bad" ] || die "refusing to merge: these checks did not pass:"$'\n'"$bad"
   gh pr merge "$num" --squash --delete-branch
   echo "merged PR #$num"
 }

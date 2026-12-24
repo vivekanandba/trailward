@@ -58,12 +58,28 @@ export interface DeadLinkVerdict {
 const MAX_LISTED = 100;
 
 /**
+ * The links the open issue still holds as dead, from the text of its body and
+ * comments in order: the last fenced list, because each list carries forward
+ * what the one before it could not clear. null when that cannot be told (the
+ * list was cut short, or is not in this form).
+ */
+export function listedDead(texts: string[]): string[] | null {
+  const lists = texts.flatMap((t) => [...t.matchAll(/^```\r?\n([\s\S]*?)\r?\n```$/gm)]);
+  const lines = lists.at(-1)?.[1].split(/\r?\n/);
+  if (!lines?.every((l) => l.startsWith("https://"))) return null;
+  return lines.map((l) => l.split(" ")[0]);
+}
+
+/**
  * Dead means the site answered that the page is not there (4xx). A 5xx, a 408 or
  * no answer is an outage: those came and went between weekly runs, while the
- * three 404s of late 2026 were there every week. With no dead link but some
- * unanswered, the dead one may be among them, so that is no verdict.
+ * three 404s of late 2026 were there every week.
+ *
+ * `before` is what the open issue lists. The issue closes only when each of those
+ * was seen alive or has left the data: a bot wall is not a recovery, and 3,000 to
+ * 6,000 links stand behind one every week. null = the issue's list is unknown.
  */
-export function deadLinkVerdict(results: Result[]): DeadLinkVerdict {
+export function deadLinkVerdict(results: Result[], before: string[] | null = []): DeadLinkVerdict {
   const failed = results.filter((r) => r.outcome === "failed");
   const dead = failed.filter((r) => {
     const status = r.status ?? 0;
@@ -73,9 +89,19 @@ export function deadLinkVerdict(results: Result[]): DeadLinkVerdict {
   const walled = results.filter((r) => r.outcome === "unverified").length;
   const rest = `${unanswered} more could not be checked (an error or no answer), ${walled} behind a bot wall.`;
 
+  const listed = new Set(before);
+  const uncleared = results.filter(
+    (r) => listed.has(r.url) && r.outcome !== "ok" && r.outcome !== "moved" && !dead.includes(r),
+  );
+
   if (dead.length > 0) {
-    const lines = dead.slice(0, MAX_LISTED).map((r) => `${r.url} (${r.status})`);
-    if (dead.length > MAX_LISTED) lines.push(`… and ${dead.length - MAX_LISTED} more in the run`);
+    const lines = [
+      ...dead.map((r) => `${r.url} (${r.status})`),
+      ...uncleared.map((r) => `${r.url} (dead before; ${r.status || "no answer"} this time)`),
+    ];
+    const cut = lines.splice(MAX_LISTED).length;
+    if (cut > 0) lines.push(`… and ${cut} more in the run`);
+    if (before === null) lines.push("… and any listed earlier that this run could not read");
     return {
       result: "failure",
       // Fenced, so nothing in a URL is read as markup or a mention.
@@ -91,8 +117,9 @@ export function deadLinkVerdict(results: Result[]): DeadLinkVerdict {
     };
   }
   const answered = results.length - failed.length - walled;
+  const cleared = before === null ? unanswered + walled === 0 : uncleared.length === 0;
   return {
-    result: unanswered > 0 || answered === 0 ? "skipped" : "success",
+    result: answered > 0 && cleared ? "success" : "skipped",
     message: `No dead link found. ${rest}`,
   };
 }

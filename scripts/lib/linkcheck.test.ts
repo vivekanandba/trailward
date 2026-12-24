@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { classifyLink, deadLinkVerdict, sameTarget, summarise } from "./linkcheck";
+import { classifyLink, deadLinkVerdict, listedDead, sameTarget, summarise } from "./linkcheck";
 
 describe("classifyLink (spec 37)", () => {
   it("treats 2xx as ok", () => {
@@ -87,16 +87,53 @@ describe("deadLinkVerdict — what the dead-link issue is told (spec 37)", () =>
     expect(v.message).toContain("2 more could not be checked");
   });
 
-  it("neither files nor closes when links only failed to answer", () => {
-    // The dead one may be among them: "could not tell" is not "fixed".
-    expect(deadLinkVerdict([ok, down]).result).toBe("skipped");
-    expect(deadLinkVerdict([ok, silent]).result).toBe("skipped");
+  it("closes only when each link it listed was seen alive or has left the data", () => {
+    const before = [gone.url];
+    const now = (r: object) => deadLinkVerdict([ok, { ...gone, ...r }], before).result;
+    expect(now({ outcome: "ok", status: 200 })).toBe("success");
+    expect(now({ outcome: "moved", status: 200 })).toBe("success");
+    expect(deadLinkVerdict([ok], before).result).toBe("success");
+    // A bot wall, an outage or silence on that link is not a recovery.
+    expect(now({ outcome: "unverified", status: 429 })).toBe("skipped");
+    expect(now({ outcome: "unverified", status: 403 })).toBe("skipped");
+    expect(now({ outcome: "failed", status: 503 })).toBe("skipped");
+    expect(now({ outcome: "failed", status: 0 })).toBe("skipped");
   });
 
-  it("closes when every link answered, saying how many stood behind a bot wall", () => {
-    const v = deadLinkVerdict([ok, walled]);
+  it("is not held open by other links it could not check, but counts them", () => {
+    // Thousands sit behind GeoNames' bot wall every week; none was ever listed.
+    const v = deadLinkVerdict([ok, walled, down], [ok.url]);
     expect(v.result).toBe("success");
+    expect(v.message).toContain("1 more could not be checked");
     expect(v.message).toContain("1 behind a bot wall");
+  });
+
+  it("carries an uncleared link forward, so a later run cannot forget it", () => {
+    // Week 1 lists both; week 2 sees one walled; week 3 clears only the other.
+    const other = { ...gone, url: "https://a/other" };
+    const week1 = deadLinkVerdict([gone, other]).message;
+    const wall = { ...other, outcome: "unverified", status: 429 } as const;
+    const week2 = deadLinkVerdict([gone, wall], listedDead([week1]));
+    expect(week2.message).toContain("https://a/other (dead before; 429 this time)");
+    const listed = listedDead([week1, week2.message]);
+    expect(listed).toEqual([gone.url, other.url]);
+    expect(deadLinkVerdict([{ ...gone, outcome: "ok" }, wall], listed).result).toBe("skipped");
+  });
+
+  it("with the listed links unknown, closes only when every link was verified", () => {
+    expect(deadLinkVerdict([ok], null).result).toBe("success");
+    expect(deadLinkVerdict([ok, walled], null).result).toBe("skipped");
+    expect(deadLinkVerdict([ok, down], null).result).toBe("skipped");
+    // and the unknown is not forgotten by the next list
+    expect(listedDead([deadLinkVerdict([gone], null).message])).toBeNull();
+  });
+
+  it("does not know the list when it was cut short, missing or edited", () => {
+    const many = Array.from({ length: 101 }, (_, i) => ({ ...gone, url: `https://a/${i}` }));
+    expect(listedDead([deadLinkVerdict(many).message])).toBeNull();
+    expect(listedDead(["no list here"])).toBeNull();
+    expect(listedDead(["```\nsomething else\n```"])).toBeNull();
+    expect(listedDead([])).toBeNull();
   });
 
   it("never reads a run that verified nothing as clear", () => {

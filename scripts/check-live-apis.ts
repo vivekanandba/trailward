@@ -116,52 +116,6 @@ async function fetchOne(probe: Probe): Promise<string | Buffer> {
 }
 
 /**
- * Open the drift issue, or update the one that is already open. Searching by
- * the stable title is what keeps a persistent outage to one thread instead of
- * a new issue every Tuesday.
- */
-function fileIssue(title: string, body: string): void {
-  const repo = process.env.GITHUB_REPOSITORY;
-  if (!repo) throw new Error("GITHUB_REPOSITORY is not set");
-  const found = execFileSync(
-    "gh",
-    [
-      "issue",
-      "list",
-      "--repo",
-      repo,
-      "--state",
-      "open",
-      // Scoped to the title and paged generously: a free-text search over
-      // bodies, capped at gh's default 30, can miss the real thread and file
-      // a duplicate — which breaks the "one outage, one thread" guarantee.
-      "--search",
-      `in:title "${title}"`,
-      "--limit",
-      "100",
-      "--json",
-      "number,title",
-    ],
-    { encoding: "utf8" },
-  );
-  const open = (JSON.parse(found) as { number: number; title: string }[]).find(
-    (i) => i.title === title,
-  );
-  if (open) {
-    execFileSync("gh", ["issue", "comment", String(open.number), "--repo", repo, "--body", body], {
-      stdio: "inherit",
-    });
-    return;
-  }
-  // No --label: gh resolves a label name to an id BEFORE creating, so naming
-  // one the repo does not have makes the whole call throw — and the first
-  // real drift would have filed nothing at all.
-  execFileSync("gh", ["issue", "create", "--repo", repo, "--title", title, "--body", body], {
-    stdio: "inherit",
-  });
-}
-
-/**
  * The real issue writers, or none. Only main's runs speak for production, so a
  * dispatch on a branch neither files nor closes (spec 10).
  */
@@ -170,15 +124,17 @@ export function alertDeps(
   runUrl?: string,
 ): Pick<LiveCheckDeps, "fileIssue" | "closeIssue"> {
   if (!env.GITHUB_TOKEN || env.GITHUB_REF !== "refs/heads/main") return {};
+  // Both touch only an issue a bot filed under exactly this title.
+  const report = (script: string, title: string, result: string, extra: NodeJS.ProcessEnv) =>
+    void execFileSync("bash", [resolve(here, script), title, result], {
+      stdio: "inherit",
+      env: { ...env, GH_REPO: env.GITHUB_REPOSITORY, ...extra },
+    });
   return {
-    fileIssue,
-    closeIssue: (title) => {
-      // It closes only an issue a bot filed under exactly this title.
-      execFileSync("bash", [resolve(here, "report-failure.sh"), title, "success"], {
-        stdio: "inherit",
-        env: { ...env, GH_REPO: env.GITHUB_REPOSITORY, RUN_URL: runUrl },
-      });
-    },
+    // The body already links the run.
+    fileIssue: (title, MESSAGE) =>
+      report("report-finding.sh", title, "failure", { MESSAGE, RUN_URL: "" }),
+    closeIssue: (title) => report("report-failure.sh", title, "success", { RUN_URL: runUrl }),
   };
 }
 
@@ -220,4 +176,4 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     });
 }
 
-export { fetchOne, fileIssue, here as scriptDir, resolve as resolvePath };
+export { fetchOne, here as scriptDir, resolve as resolvePath };

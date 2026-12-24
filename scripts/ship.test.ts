@@ -33,7 +33,10 @@ const FAKE_GH = `#!/bin/bash
 log="$FAKE_LOG"
 case "$1 $2" in
   "repo view") echo vivekanandba/trailward; exit 0 ;;
-  "pr checks") echo "\${FAKE_CHECKS:-}"; exit "\${FAKE_CHECKS_RC:-0}" ;;
+  "pr checks")
+    [ -n "\${FAKE_CHECKS_ERR:-}" ] && { echo "$FAKE_CHECKS_ERR" >&2; exit 1; }
+    while [ $# -gt 0 ]; do [ "$1" = --jq ] && filter="$2"; shift; done
+    jq -r "$filter" <<< "$FAKE_CHECKS"; exit ;;
   "pr view") echo "PR #79  mergeable=MERGEABLE"; exit 0 ;;
   "pr merge") echo merge >> "$log"; exit 0 ;;
 esac
@@ -74,6 +77,12 @@ function lastThreadOpen(): { pages: Page[]; id: string } {
   return { pages, id: nodes[nodes.length - 1].id };
 }
 
+// The shape of `gh pr checks 113 --json bucket,name` (gh 2.76.2, 2026-12-24); the
+// bucket names are the five `gh pr checks --help` lists. With --json gh exits 0
+// whatever the buckets say.
+const checks = (...buckets: string[]) =>
+  JSON.stringify(buckets.map((bucket, i) => ({ bucket, name: `job-${i}` })));
+
 function ship(args: string[], extraEnv: Record<string, string> = {}) {
   const r = spawnSync("bash", [script, ...args], {
     env: {
@@ -81,6 +90,7 @@ function ship(args: string[], extraEnv: Record<string, string> = {}) {
       PATH: `${join(dir, "bin")}:${process.env.PATH}`,
       FAKE_LOG: log,
       FAKE_PAGES: join(dir, "pages.jsonl"),
+      FAKE_CHECKS: checks("pass", "pass"),
       ...extraEnv,
     },
     encoding: "utf8",
@@ -138,25 +148,38 @@ describe("ship.sh review threads", () => {
     expect(logged()).toBe("merge\n");
   });
 
-  // gh's own words and exit code, captured from `gh pr checks 2` on 2026-12-24.
-  it("refuses to merge a PR on which no check has reported", () => {
-    serve(captured);
-    const r = ship(["merge", "79"], {
-      FAKE_CHECKS: "no checks reported on the 'feat/core-lib' branch",
-      FAKE_CHECKS_RC: "1",
+  for (const bucket of ["fail", "pending", "cancel", "skipping"]) {
+    it(`refuses to merge when one check is "${bucket}", naming it`, () => {
+      serve(captured);
+      const r = ship(["merge", "79"], { FAKE_CHECKS: checks("pass", bucket) });
+      expect(r.status).not.toBe(0);
+      expect(r.stderr).toMatch(new RegExp(`did not pass:\\n${bucket}\\tjob-1`));
+      expect(logged()).toBe("");
     });
-    expect(r.status).not.toBe(0);
-    expect(r.stderr).toMatch(/refusing to merge: no check has reported/);
+  }
+
+  it("refuses to merge when every check was skipped, or none is listed", () => {
+    serve(captured);
+    for (const FAKE_CHECKS of [checks("skipping", "skipping"), "[]"]) {
+      expect(ship(["merge", "79"], { FAKE_CHECKS }).status).not.toBe(0);
+    }
     expect(logged()).toBe("");
   });
 
-  it("refuses to merge while a check is failing or pending", () => {
-    serve(captured);
-    const r = ship(["merge", "79"], { FAKE_CHECKS: "e2e\tpending", FAKE_CHECKS_RC: "8" });
-    expect(r.status).not.toBe(0);
-    expect(r.stderr).toMatch(/refusing to merge: CI is not green/);
-    expect(logged()).toBe("");
-  });
+  // gh's own words, captured from `gh pr checks 2` on 2026-12-24; and an outage.
+  for (const FAKE_CHECKS_ERR of [
+    "no checks reported on the 'feat/core-lib' branch",
+    "HTTP 502: Bad Gateway",
+  ]) {
+    it(`refuses to merge when gh says "${FAKE_CHECKS_ERR}"`, () => {
+      serve(captured);
+      const r = ship(["merge", "79"], { FAKE_CHECKS_ERR });
+      expect(r.status).not.toBe(0);
+      expect(r.stderr).toContain(FAKE_CHECKS_ERR);
+      expect(r.stderr).toMatch(/refusing to merge: could not read/);
+      expect(logged()).toBe("");
+    });
+  }
 
   // bash switches errexit off inside $(…): every command that reads the count
   // through a substitution must still stop, not carry on with "0".

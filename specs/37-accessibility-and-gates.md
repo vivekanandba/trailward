@@ -48,8 +48,11 @@ solved and this one had not.
   the gap the sibling project left open.
   The summary alone reached nobody: the same three Wikipedia 404s were in it every week of late 2026. So a full run on `main` also keeps **one issue**, "Dead links in the data"
   (`scripts/report-finding.sh`): opened or commented on with the list while any link answers 4xx,
-  closed by the first run in which every link answered and none is dead. A 5xx or no answer is an
-  outage, not a dead link: it is counted, never listed, and on its own neither files nor closes.
+  closed by the first run that finds none dead and saw each link it had listed alive, or gone from
+  the data. A 403 or 429 on a listed link is not a recovery: it is carried into the next list, and
+  the closing comment says how many links could not be checked (3,146 to 6,266 stood behind a bot
+  wall in each run of December 2026). A 5xx or no answer is an outage: counted, and never the
+  reason a link is listed.
   A link whose whole host vanished therefore shows only in the run summary.
 - **Per-directory coverage floors.** The global floor is diluted by data-heavy files; a new
   untested module in `src/lib` or `src/components` can land at 0% without moving it. Add
@@ -58,6 +61,9 @@ solved and this one had not.
   honoured by the agent, not enforced. A CI step fails a PR that changes `src/lib/trek.ts`
   (the data contract) or adds a `scripts/build-*.ts` without touching `specs/`. A validator
   can check the specs that exist; only this can catch the one that is missing.
+  It compares the PR's merge commit with its first parent, so a stacked PR is judged against its
+  own base, and it **fails** when it cannot compare: until 2026-12-24 CI's shallow clone held no
+  `origin/main`, and it skipped, green, on every PR (`check-spec-discipline.test.ts`).
 
 ## Edge cases & error states
 
@@ -74,7 +80,8 @@ solved and this one had not.
   500 and a thrown network error; fragment-only differences are not "moved".
 - `linkReport` summarises counts and exits 0 even with failures (advisory).
 - `deadLinkVerdict`: a 404 is filed by name; an outage is not; an outage alone, or a run that
-  verified nothing, is no verdict; 5,000 dead links still fit an issue body. A sampled run gives
+  verified nothing, is no verdict; a listed link that is walled or silent keeps the issue open and
+  is carried forward; an unreadable list closes only on a fully verified run; 5,000 dead links still fit an issue body. A sampled run gives
   no verdict (`check-links.test.ts`).
 - `scripts/report-finding.test.ts`: opens, comments on the bot's own issue only, closes, changes
   nothing when it could not tell, refuses an empty finding. `workflows.test.ts` → "dead links
