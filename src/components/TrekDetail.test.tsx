@@ -9,9 +9,10 @@ const sunSentenceFor = (lat: number, lng: number, y: number, m: number, d: numbe
   sunSentence(sunTimes(lat, lng, y, m, d));
 
 // Weather is a network call; stub it so the detail panel renders offline.
+const { weather } = vi.hoisted(() => ({ weather: vi.fn() }));
 vi.mock("../lib/weather", async () => {
   const actual = await vi.importActual<typeof import("../lib/weather")>("../lib/weather");
-  return { ...actual, getWeather: () => Promise.resolve(null) };
+  return { ...actual, getWeather: weather };
 });
 
 // Lazy enrichment is a network call (spec 19); stub it so tests stay offline.
@@ -19,7 +20,10 @@ vi.mock("../lib/weather", async () => {
 const { liveEnrich } = vi.hoisted(() => ({ liveEnrich: vi.fn() }));
 vi.mock("../lib/enrich", () => ({ fetchLiveEnrichment: liveEnrich }));
 
-beforeEach(() => liveEnrich.mockReset().mockResolvedValue({}));
+beforeEach(() => {
+  liveEnrich.mockReset().mockResolvedValue({});
+  weather.mockReset().mockResolvedValue(null);
+});
 afterEach(cleanup);
 
 const origin: Origin = { id: "bangalore", name: "Bengaluru", lat: 12.97, lng: 77.59 };
@@ -531,5 +535,51 @@ describe("TrekDetail been there (spec 44 R16)", () => {
   it("offers no toggle where nothing can keep it", () => {
     render(<TrekDetail trek={baseTrek} origin={origin} onClose={vi.fn()} />);
     expect(screen.queryByRole("button", { name: "Been there" })).not.toBeInTheDocument();
+  });
+});
+
+describe("TrekDetail section titles (spec 37)", () => {
+  it("are headings one level under the peak's name, so a screen reader can jump between them", async () => {
+    weather.mockResolvedValue({ tempC: 24, code: 1, summary: "Clear", windKmh: 5, next3d: [] });
+    liveEnrich.mockResolvedValue({
+      wildlife: { records: 12, species: [{ name: "Painted Stork" }] },
+      voyage: { title: "Nandi Hills", url: "https://en.wikivoyage.org/wiki/Nandi_Hills" },
+    });
+    render(
+      <TrekDetail
+        trek={{
+          ...baseTrek,
+          id: "section-titles", // live data is cached per id for the session
+          tier: "discovery",
+          reliefM: 300,
+          historicalNote: { text: "A fort.", source: "Gazetteer", year: 1908 },
+          trail: {
+            coords: [
+              [13.5, 77.69],
+              [13.51, 77.69],
+            ],
+            lengthKm: 1.1,
+            gainM: 90,
+            profile: [900, 990],
+          },
+          pois: [{ kind: "parking", lat: 13.5, lng: 77.69, distM: 300 }],
+        }}
+        origin={origin}
+        onClose={vi.fn()}
+      />,
+    );
+    await screen.findByText("Weather now");
+    await screen.findByText("Wildlife nearby");
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Skandagiri");
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+      "Rainfall",
+      "Wildlife nearby",
+      "Travel guide",
+      "Historical note",
+      "Terrain",
+      "Trail",
+      "Nearby",
+      "Weather now",
+    ]);
   });
 });

@@ -664,9 +664,7 @@ export default function TrekDetail({
         {monthlyRain && (
           <div className="mt-4 rounded-lg bg-trail-50 p-3 dark:bg-slate-800">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-sm font-medium text-trail-800 dark:text-slate-100">
-                Rainfall
-              </span>
+              <h3 className="text-sm font-medium text-trail-800 dark:text-slate-100">Rainfall</h3>
               {wettest && (
                 <span className="text-xs text-trail-600 dark:text-slate-400">
                   wettest {wettest.month} ~{wettest.mm} mm
@@ -688,9 +686,9 @@ export default function TrekDetail({
         {live.wildlife && live.wildlife.species.length > 0 && (
           <div className="mt-4 rounded-lg bg-trail-50 p-3 dark:bg-slate-800">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-sm font-medium text-trail-800 dark:text-slate-100">
+              <h3 className="text-sm font-medium text-trail-800 dark:text-slate-100">
                 Wildlife nearby
-              </span>
+              </h3>
               <span className="text-xs text-trail-600 dark:text-slate-400">
                 {live.wildlife.records.toLocaleString()} observations
               </span>
@@ -727,9 +725,7 @@ export default function TrekDetail({
             one, so it appears rarely but is worth a lot when it does. */}
         {live.voyage && (
           <div className="mt-4 rounded-lg bg-trail-50 p-3 dark:bg-slate-800">
-            <span className="text-sm font-medium text-trail-800 dark:text-slate-100">
-              Travel guide
-            </span>
+            <h3 className="text-sm font-medium text-trail-800 dark:text-slate-100">Travel guide</h3>
             {live.voyage.summary && (
               <p className="mt-1 text-sm text-trail-700 dark:text-slate-300">
                 {live.voyage.summary}
@@ -751,9 +747,9 @@ export default function TrekDetail({
             it describes the place as it was, not as it is. */}
         {trek.historicalNote && (
           <div className="mt-4 rounded-lg border border-trail-100 p-3 dark:border-slate-700">
-            <span className="text-sm font-medium text-trail-800 dark:text-slate-100">
+            <h3 className="text-sm font-medium text-trail-800 dark:text-slate-100">
               Historical note
-            </span>
+            </h3>
             <p className="mt-1 text-sm text-trail-700 dark:text-slate-300">
               {trek.historicalNote.text}
             </p>
@@ -779,9 +775,7 @@ export default function TrekDetail({
         {trek.reliefM !== undefined && (
           <div className="mt-4 rounded-lg bg-trail-50 p-3 dark:bg-slate-800">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-trail-800 dark:text-slate-100">
-                Terrain
-              </span>
+              <h3 className="text-sm font-medium text-trail-800 dark:text-slate-100">Terrain</h3>
               {trek.discoveryScore !== undefined && (
                 <span className="text-xs text-trail-600 dark:text-slate-400">
                   hidden-gem score {Math.round(trek.discoveryScore * 100)}/100
@@ -812,7 +806,7 @@ export default function TrekDetail({
         {trek.trail && (
           <div className="mt-4 rounded-lg bg-trail-50 p-3 dark:bg-slate-800">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-trail-800 dark:text-slate-100">Trail</span>
+              <h3 className="text-sm font-medium text-trail-800 dark:text-slate-100">Trail</h3>
               <span className="text-xs text-trail-600 dark:text-slate-400">
                 nearest mapped path
               </span>
@@ -831,7 +825,7 @@ export default function TrekDetail({
         {/* Nearby trailhead POIs (spec 15). */}
         {trek.pois && trek.pois.length > 0 && (
           <div className="mt-4 rounded-lg bg-trail-50 p-3 dark:bg-slate-800">
-            <span className="text-sm font-medium text-trail-800 dark:text-slate-100">Nearby</span>
+            <h3 className="text-sm font-medium text-trail-800 dark:text-slate-100">Nearby</h3>
             <dl className="mt-1 divide-y divide-trail-100 dark:divide-slate-700">
               {trek.pois.map((p) => (
                 <Fact
@@ -851,9 +845,9 @@ export default function TrekDetail({
         {weather && (
           <div className="mt-4 rounded-lg bg-trail-50 dark:bg-slate-800 p-3">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-trail-800 dark:text-slate-100">
+              <h3 className="text-sm font-medium text-trail-800 dark:text-slate-100">
                 Weather now
-              </span>
+              </h3>
               <span className="text-sm text-trail-700 dark:text-slate-300">
                 {Math.round(weather.tempC)}°C · {weather.summary}
               </span>
