@@ -7,6 +7,7 @@ import type { Trek } from "../lib/trek";
 import { gradeLabel, UNGRADED_FROM_M } from "../lib/altitude";
 import { suggestTrekUrl } from "../lib/github";
 import { MountainIcon } from "./icons";
+import Photo from "./Photo";
 
 interface TrekListProps {
   treks: Trek[]; // capped, ranked rows
@@ -142,10 +143,12 @@ export default function TrekList({
                 }`}
               >
                 {t.image && (
-                  <img
-                    src={t.image.url}
+                  <Photo
+                    url={t.image.url}
                     alt=""
-                    loading="lazy"
+                    widths={[120]}
+                    width={40}
+                    height={40}
                     className="h-10 w-10 flex-none rounded object-cover"
                   />
                 )}

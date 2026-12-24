@@ -136,7 +136,8 @@ but the PNGs (CON-SEC-003: a build-tree dependency, audited as one).
   `404.html` redirect never sees them.
 - Records are scrubbed between builds (spec 33): pages for records that no longer exist are
   removed by cleaning the output directory, so the sitemap can never advertise a dead URL.
-- No JavaScript: a trek page is fully readable; the map link is a plain `<a>`.
+- No JavaScript: a trek page is fully readable; the map link is a plain `<a>`. The one inline
+  handler swaps in the original if a photo rendition fails (→ 06).
 
 ## Test cases (TDD checklist)
 

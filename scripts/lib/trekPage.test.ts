@@ -65,6 +65,29 @@ describe("renderTrekPage (spec 35 — readable without JavaScript)", () => {
     expect((ld.geo as unknown as Record<string, number>).latitude).toBe(13.5021);
   });
 
+  it("serves renditions, reserves their space, and falls back to the original (spec 06)", () => {
+    const out = html();
+    const tag = /<img [^>]+>/.exec(out)![0];
+    const thumb = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a8/Skandagiri.jpg/";
+    expect(tag).toContain(` src="${thumb}960px-Skandagiri.jpg"`);
+    expect(tag).toContain(`${thumb}500px-Skandagiri.jpg 500w`);
+    expect(tag).toContain('loading="lazy"');
+    expect(tag).toContain(`data-original="${full.image!.url}"`);
+    // The handler is a constant: no record's text ever reaches script.
+    expect(tag).toContain("this.src=this.dataset.original");
+    expect(out).toMatch(/figure img\{aspect-ratio:auto 4\/3\}/);
+  });
+
+  it("adds no fallback to a photo that has no rendition", () => {
+    const out = renderTrekPage(
+      { ...full, image: { url: "https://example.org/a.jpg", attribution: "X" } },
+      "skandagiri",
+    );
+    const tag = /<img [^>]+>/.exec(out)![0];
+    expect(tag).toContain('src="https://example.org/a.jpg"');
+    expect(tag).not.toMatch(/srcset|onerror/);
+  });
+
   it("shows the photo WITH its required attribution, never bare", () => {
     const out = html();
     expect(out).toContain("Skandagiri.jpg");

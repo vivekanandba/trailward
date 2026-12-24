@@ -46,12 +46,30 @@ describe("TrekDetail image", () => {
     };
     render(<TrekDetail trek={trek} origin={origin} onClose={vi.fn()} />);
     const img = screen.getByRole("img", { name: "Skandagiri" });
-    expect(img).toHaveAttribute("src", trek.image!.url);
+    // A rendition, never the 1.5 MB original (spec 06).
+    expect(img.getAttribute("src")).toContain("/thumb/a/a8/Skandagiri.jpg/500px-");
+    expect(img.getAttribute("srcset")).toMatch(/500px-\S+ 500w, \S+960px-\S+ 960w$/);
     const credit = screen.getByRole("link", { name: "source" });
     expect(credit).toHaveAttribute(
       "href",
       "https://commons.wikimedia.org/wiki/File:Skandagiri.jpg",
     );
+  });
+
+  it("shows gallery thumbs as small renditions, each linking to its source (spec 06)", () => {
+    const trek: Trek = {
+      ...baseTrek,
+      gallery: [
+        {
+          url: "https://upload.wikimedia.org/wikipedia/commons/b/b2/Ranipuram.jpg",
+          attribution: "A. Person — https://commons.wikimedia.org/wiki/File:Ranipuram.jpg",
+        },
+      ],
+    };
+    render(<TrekDetail trek={trek} origin={origin} onClose={vi.fn()} />);
+    const link = screen.getByTitle("A. Person");
+    expect(link).toHaveAttribute("href", "https://commons.wikimedia.org/wiki/File:Ranipuram.jpg");
+    expect(link.querySelector("img")!.getAttribute("src")).toContain("/250px-Ranipuram.jpg");
   });
 
   it("renders no image when the trek has none", () => {

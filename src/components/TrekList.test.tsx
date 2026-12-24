@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import TrekList from "./TrekList";
+import type { Trek } from "../lib/trek";
 
 const props = {
   treks: [],
@@ -60,6 +61,30 @@ describe("TrekList empty state (spec 44 R11)", () => {
     expect(onRetry).toHaveBeenCalled();
     // Widening would load MORE of what is failing; it is not offered here.
     expect(screen.queryByRole("button", { name: /^Widen to/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("TrekList photos (spec 06 — photo renditions)", () => {
+  it("asks for a 120px rendition for the 40px thumb, in a box sized before it loads", () => {
+    const trek: Trek = {
+      id: "skandagiri",
+      name: "Skandagiri",
+      lat: 13.5,
+      lng: 77.69,
+      tier: "curated",
+      sources: ["https://en.wikipedia.org/wiki/Skandagiri"],
+      verified: true,
+      image: {
+        url: "https://upload.wikimedia.org/wikipedia/commons/a/a8/Skandagiri.jpg",
+        attribution: "Wikimedia Commons",
+      },
+    };
+    const { container } = render(<TrekList {...props} treks={[trek]} loading={false} />);
+    const img = container.querySelector("img")!;
+    expect(img.getAttribute("src")).toContain("/120px-Skandagiri.jpg");
+    expect(img).toHaveAttribute("width", "40");
+    expect(img).toHaveAttribute("height", "40");
+    expect(img).toHaveAttribute("loading", "lazy");
   });
 });
 
