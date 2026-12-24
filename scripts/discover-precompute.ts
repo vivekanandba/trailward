@@ -622,10 +622,14 @@ export function reportRegions(
   }
 }
 
-async function main(): Promise<void> {
+export async function main(): Promise<void> {
   const here = dirname(fileURLToPath(import.meta.url));
   const file = resolve(here, "../src/data/treks.json");
   const existing = JSON.parse(readFileSync(file, "utf8")) as Trek[];
+  // Read first: a damaged snapshot throws, and after the regions it would throw
+  // away 3-5 h of work (spec 10).
+  const summits = [...geonamesSummitsAll(), ...extraSummitsAll()];
+  const terrainSummits = detectedSummitsAll();
   const fetchers = liveFetchers();
 
   // Attach terrain to the curated treks (Bengaluru) — best-effort.
@@ -649,9 +653,9 @@ async function main(): Promise<void> {
   // sweep (OSM nationwide, Wikidata), then every detected summit, deduped
   // against everything already placed. Named pins always win — an extra summit
   // within 400 m of a detected pin replaces it, naming the "Unnamed peak".
-  const listed = toListedTreks([...geonamesSummitsAll(), ...extraSummitsAll()], scored);
+  const listed = toListedTreks(summits, scored);
   console.log(`[discover] +${listed.length} listed summits (GeoNames + extra, nationwide).`);
-  const detected = toDetectedTreks(detectedSummitsAll(), [...scored, ...listed]);
+  const detected = toDetectedTreks(terrainSummits, [...scored, ...listed]);
   console.log(`[discover] +${detected.length} terrain-detected summits (nationwide).`);
 
   // Carry hand-baked enrichment (climate/gazetteer/hillfeatures) onto the
