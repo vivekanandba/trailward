@@ -1,5 +1,17 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync, symlinkSync, existsSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { nodeIO, memoryIO, type BuildIO } from "./buildIO";
@@ -157,6 +169,36 @@ describe("BuildIO conformance — memoryIO must not be kinder than the disk", ()
       io.removeDir(path("repo/dist/t"), path("repo"));
       expect(io.exists(path("repo/dist/t/p.html")), name).toBe(false);
     }
+  });
+});
+
+describe("nodeIO.writeFile replaces a file whole or not at all (spec 40)", () => {
+  it("never truncates the old file: a reader that has it open still reads all of it", () => {
+    const file = join(root, "treks.json");
+    writeFileSync(file, "the old dataset", "utf8");
+    const fd = openSync(file, "r");
+    try {
+      nodeIO.writeFile(file, "new");
+      expect(readFileSync(fd, "utf8")).toBe("the old dataset");
+    } finally {
+      closeSync(fd);
+    }
+    expect(readFileSync(file, "utf8")).toBe("new");
+    expect(readdirSync(root)).toEqual(["treks.json"]);
+  });
+
+  it("leaves no temporary file behind when the write fails", () => {
+    mkdirSync(join(root, "taken", "x"), { recursive: true });
+    expect(() => nodeIO.writeFile(join(root, "taken"), "body")).toThrow();
+    expect(readdirSync(root)).toEqual(["taken"]);
+  });
+
+  it("writes through a symlinked file rather than replacing the link", () => {
+    writeFileSync(join(root, "real.json"), "old", "utf8");
+    symlinkSync(join(root, "real.json"), join(root, "link.json"));
+    nodeIO.writeFile(join(root, "link.json"), "new");
+    expect(lstatSync(join(root, "link.json")).isSymbolicLink()).toBe(true);
+    expect(readFileSync(join(root, "real.json"), "utf8")).toBe("new");
   });
 });
 

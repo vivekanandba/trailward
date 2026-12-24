@@ -8,9 +8,9 @@
  * (CC0). This module is the pure part — parsers and the committed-snapshot
  * reader; the fetch/score/write shell lives in scripts/build-summits-extra.ts.
  */
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
+import { readSnapshot } from "../lib/snapshot";
 import type { GeonamesSummit } from "./geonames";
 
 /** GeonamesSummit-shaped so `toListedTreks` consumes it unchanged, plus the
@@ -89,12 +89,7 @@ let cache: ExtraSummit[] | null = null;
 export function extraSummitsAll(): ExtraSummit[] {
   if (!cache) {
     const here = dirname(fileURLToPath(import.meta.url));
-    const file = resolve(here, "../extra/india-extra-summits.json");
-    try {
-      cache = JSON.parse(readFileSync(file, "utf8")) as ExtraSummit[];
-    } catch {
-      cache = []; // snapshot not built yet → no extra summits
-    }
+    cache = readSnapshot<ExtraSummit>(resolve(here, "../extra/india-extra-summits.json"));
   }
   return cache;
 }
