@@ -79,6 +79,7 @@ Verification section whose claims exist as tests.
 | [43-pwa](./43-pwa.md)                                                 | Manifest and service worker: provable, installable, offline-honest |
 | [44-delight](./44-delight.md)                                         | Delight: five rules, a surface register; R1 structured-data url    |
 | [45-answer-first](./45-answer-first.md)                               | Answer first, then draw the numbers: the hill, the year, the day   |
+| [46-high-altitude](./46-high-altitude.md)                             | No computed grade or season above sourced altitude cut-offs        |
 
 ## Glossary
 
