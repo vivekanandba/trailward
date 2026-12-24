@@ -14,5 +14,7 @@ test-results
 # Build-tool caches (GeoNames dump, DEM tiles) — never committed.
 scripts/**/.cache/
 scripts/.cache/
+# What a killed run leaves of an atomic write (scripts/lib/buildIO.ts)
+.*.tmp
 # personal values the house-gates hook refuses to commit; never tracked
 .house-gates.denylist

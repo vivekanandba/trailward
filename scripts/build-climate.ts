@@ -62,10 +62,15 @@ export async function runBuildClimate(
   // after a rate-limit window makes progress and a complete re-run does none.
   let existing: Record<string, MonthlyRain> = {};
   if (io.exists(paths.climate)) {
+    // Unreadable is not empty: resuming from {} would overwrite every banked
+    // sample with whatever this run manages to fetch (spec 31).
     try {
       existing = JSON.parse(io.readFile(paths.climate)) as Record<string, MonthlyRain>;
-    } catch {
-      existing = {};
+    } catch (err) {
+      throw new Error(`[climate] cannot read ${paths.climate}: ${(err as Error).message}`);
+    }
+    if (typeof existing !== "object" || existing === null || Array.isArray(existing)) {
+      throw new Error(`[climate] ${paths.climate} is not a JSON object of rainfall by cell`);
     }
   }
   const cells = allCells.filter((c) => !existing[c.key]);
