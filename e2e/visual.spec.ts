@@ -15,6 +15,7 @@ import {
   deterministicPage,
   mapSettled,
   photosDrawn,
+  tilesDrawn,
   resultsLoaded,
   sheetAt,
 } from "./helpers/deterministic";
@@ -30,6 +31,7 @@ async function settled(page: Page, url: string, markers = true): Promise<void> {
   await page.goto(url);
   await resultsLoaded(page);
   await mapSettled(page, { markers });
+  await tilesDrawn(page);
   await photosDrawn(page);
 }
 

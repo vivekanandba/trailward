@@ -75,7 +75,8 @@ gate failed on three images though no code had changed; the sunrise line and the
 also drifted with the calendar. Every app screenshot now renders fixtures in
 `e2e/fixtures/visual`: the six cells around Bengaluru, a cut of the search index and of the
 rainfall grid, copied by `capture.sh` from the commit `captured.json` names, plus a real
-Open-Meteo answer and a clock fixed to noon in India on 24 December 2026. `stubData()` fails the
+Open-Meteo answer and a clock that starts at noon in India on 24 December 2026 (it ticks: a frozen one leaves
+Leaflet's tiles at opacity 0, so every app screenshot also waits for opaque tiles). `stubData()` fails the
 test by name when the app asks for a data file with no fixture. The trek page is rendered from
 the captured record by the build's own `renderTrekPage`. Photos are one flat image that loads,
 so the photo's place in the layout is captured. Every other e2e test still reads the live data.

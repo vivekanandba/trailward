@@ -383,7 +383,7 @@ describe("the suite cannot hide a flake (spec 42 §E, CON-VER-008)", () => {
     const setup = read("helpers/deterministic.ts").match(
       /export async function deterministicPage[\s\S]*?\n\}/,
     )![0];
-    for (const call of ["clock.setFixedTime(", "stubApis(", "stubPhotos(", "stubData("]) {
+    for (const call of ["clock.install(", "stubApis(", "stubPhotos(", "stubData("]) {
       expect(setup).toContain(`await ${call.startsWith("clock") ? "page." : ""}${call}`);
     }
   });

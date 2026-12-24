@@ -119,11 +119,24 @@ export async function stubApis(page: Page): Promise<void> {
 
 /** Everything the visual suite needs before goto(). */
 export async function deterministicPage(page: Page): Promise<void> {
-  await page.clock.setFixedTime(NOON);
+  // Starts at noon and ticks. A frozen Date (setFixedTime) also freezes Leaflet's
+  // tile fade at opacity 0, and the screenshots lose the map (see tilesDrawn).
+  await page.clock.install({ time: NOON });
   await stubTiles(page);
   await stubApis(page);
   await stubPhotos(page); // after stubApis: the last route wins, and it aborts wikimedia.org
   await stubData(page);
+}
+
+/** Wait until the map's tiles are there and have faded in completely. */
+export async function tilesDrawn(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const tiles = [...document.querySelectorAll<HTMLImageElement>("img.leaflet-tile")];
+    return (
+      tiles.length > 0 &&
+      tiles.every((t) => t.complete && t.naturalWidth > 0 && getComputedStyle(t).opacity === "1")
+    );
+  });
 }
 
 /** Wait until every photo on screen has been drawn, not merely requested. */
