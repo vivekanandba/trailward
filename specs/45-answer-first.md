@@ -46,9 +46,10 @@ missing or malformed input returns nothing, or drops its mark and its clause tog
   - **Every drier month (spec 20) is bracketed and named,** not only the longest run. Where there
     are several runs the text lists them, then says which is the longest, or that no one is. One
     dry run reads "Drier stretch"; eleven dry months read "every month but Jul is drier".
-  - A hand-entered season is bracketed separately. Where it and the rainfall name different months
-    the text says which (CON-DATA-003). A season derived from the same rainfall is not shown as a
-    second opinion.
+  - A hand-entered season is bracketed separately. One that is not a single run of months ("June",
+    "May–Jun, Sep") is given in words, which say it is not marked. Where a bracketed one
+    and the rainfall name different months the text says which (CON-DATA-003). A season derived from
+    the same rainfall is not shown as a second opinion.
   - **Where snow decides the season, no month is called drier** (spec 46). The function takes the
     record and asks `altitude.ts` itself, so a caller cannot forget or get it wrong. The rain stays,
     with a sentence saying it is not a season to go. A season a person entered is still shown
@@ -85,7 +86,19 @@ What a phase has to deal with, found while writing the drawings:
 - **Curated treks have the wrong terrain for R1.** Their relief is sampled at the trailhead or
   town, not the hill (issue #110): twelve of the 16 fall below the confidence floor, six of them at confidence 0.
   The panel must not draw a hill for a curated record until #110 lands.
-- A dry month's cell is filled at 0.1 opacity, so each cell needs an outline of its own to be seen.
+
+**What the trek panel must check on screen,** in light and dark at phone width. No unit test here
+can see any of it:
+
+- A dry month's cell is filled at 0.1 opacity, so each cell needs an outline of its own. Both
+  bracket rows must be readable.
+- The 50 m lines on a low hill can be told apart, and its dashed outline can be told from them.
+- The hill's full 320-unit width is shown, neither cropped nor stretched. Otherwise the "km across"
+  in its text is false.
+- The texts are not too long for the panel, and a screen reader gets each one once.
+- No hill is drawn for a curated trek until #110 lands.
+- The season line and rainfall chart caption already in the panel do not contradict the new words.
+- "Leave by" names the date it is for.
 
 ## Decisions
 
@@ -149,3 +162,4 @@ No drawing has been seen on a screen yet: nothing renders them until the trek pa
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
 | 2026-12-24 | Written with R1–R4 and the decisions above. The code was written before the spec.                                                                                                 | `drawings.test.ts` |
 | 2026-12-24 | Review of the PR: every drier month bracketed, not one run; the record passed in, so altitude decides the season; scale in words; no top drawn where no lower ground was sampled. | `drawings.test.ts` |
+| 2026-12-24 | Second review: an entered season that is not one run of months is given in words; what the trek panel must check on screen is listed.                                             | `drawings.test.ts` |

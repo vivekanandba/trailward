@@ -78,6 +78,8 @@ describe("hillDrawing", () => {
     );
     const full = hillDrawing({ reliefM: 100, meanSlopeDeg: 6.1, terrainConfidence: 1 });
     expect(full?.kind === "drawn" && full.dashed).toBe(false);
+    // 100 m is one whole 100 m step, so it needs no closer lines.
+    expect(full?.kind === "drawn" && [full.gridStepM, full.gridYs]).toEqual([100, [80]]);
     expect(full?.text).not.toMatch(/Dashed/);
   });
 
@@ -254,9 +256,32 @@ describe("yearDrawing", () => {
       expect(y?.guide).toEqual([]);
       expect(y?.text).not.toMatch(/Guide season/);
     }
-    for (const malformed of ["", "Oct-Feb", "Oct–Foo", "winter", "Oct–Oct"]) {
-      expect(yearDrawing(SKANDAGIRI_RAIN, { ...LOW, bestSeason: malformed })?.guide).toEqual([]);
+    for (const blank of ["", " "]) {
+      const y = yearDrawing(SKANDAGIRI_RAIN, { ...LOW, bestSeason: blank });
+      expect(y?.guide).toEqual([]);
+      expect(y?.text).not.toMatch(/Guide season/);
     }
+  });
+
+  it("gives an entered season it cannot bracket in words", () => {
+    for (const odd of ["June", "May–Jun, Sep", "Oct-Feb", "Oct–Foo", "winter", "Oct–Oct"]) {
+      for (const place of [LOW, HIGH]) {
+        const y = yearDrawing(SKANDAGIRI_RAIN, { ...place, bestSeason: odd });
+        expect(y?.guide).toEqual([]);
+        expect(y?.text).toContain(`Guide season: ${odd} (not marked on the drawing).`);
+        // Its months are not known, so nothing is claimed about how they differ.
+        expect(y?.text).not.toMatch(/the guide season/);
+      }
+    }
+  });
+
+  it("compares a guide season with eleven drier months, and takes an unknown height as high", () => {
+    const rain = [0, 0, 0, 0, 0, 0, 400, 0, 0, 0, 0, 0];
+    const y = yearDrawing(rain, { ...LOW, bestSeason: "Jun–Jul" });
+    expect(y?.text).toMatch(/Jul is in the guide season but not among the drier months\./);
+    const unknown = yearDrawing(rain, { ...HIGH, elevationM: undefined });
+    expect(unknown?.drier).toEqual([]);
+    expect(unknown?.text).toMatch(/not a season to go/);
   });
 
   it("handles a place with no dry month, and one that is dry all year", () => {

@@ -9,7 +9,7 @@
  * missing input drops its mark and its clause together (D1).
  */
 import { seasonOf, seasonWithheld } from "./altitude";
-import { MONTHS, dryMonths, type MonthlyRain } from "./climate";
+import { MONTHS, dryMonths, isDerivedSeason, type MonthlyRain } from "./climate";
 import { ROAD_ORIGIN, formatMinutes, type TripDistance } from "./distance";
 import type { SunTimes } from "./sun";
 import { list } from "./voice";
@@ -164,13 +164,15 @@ export interface YearDrawing {
    * decides the season (spec 46).
    */
   drier: MonthSpan[];
-  /** A hand-entered season, bracketed below them; empty when there is none. */
+  /**
+   * A hand-entered season, bracketed below them. Empty when there is none, and
+   * when it is not one run of months; the text then says it is not marked.
+   */
   guide: MonthSpan[];
   text: string;
 }
 
-// The longest run of months a record's `bestSeason` can name by hand:
-// "Oct–Feb". A derived season reads "Dec–Apr (driest)" and does not match.
+// The one shape of a hand-entered season that can be bracketed: "Oct–Feb".
 const GUIDE_SEASON = /^([A-Z][a-z]{2})–([A-Z][a-z]{2})$/;
 
 function guideMonths(season: string | undefined): number[] {
@@ -235,9 +237,10 @@ const are = (months: number[]): string => (months.length === 1 ? "is" : "are");
 
 /**
  * The year as twelve cells shaded by mean rainfall. Of the record's season
- * only a hand-entered one ("Oct–Feb") is bracketed, and where it and the
+ * only a hand-entered one ("Oct–Feb") is shown, and where it and the
  * rainfall name different months the text says which (CON-DATA-003). Returns
- * nothing for rainfall that is not twelve amounts.
+ * nothing for rainfall that is not twelve amounts. An entered season in any
+ * other shape ("June") is given in words only.
  *
  * It takes the record, not a flag, so no caller can get the season wrong. On
  * high ground a dry month can be deep in snow (spec 46): the rain stays and no
@@ -263,7 +266,8 @@ export function yearDrawing(
   // does not make rainfall a guide to when to go.
   const snow = seasonWithheld({ ...trek, bestSeason: undefined });
   const dry = snow ? [] : dryMonths(monthly);
-  const season = seasonOf(trek);
+  const shown = seasonOf(trek)?.trim();
+  const season = shown && !isDerivedSeason(shown) ? shown : undefined;
   const guide = guideMonths(season);
   const now = MONTHS[month0 ?? -1] === undefined ? undefined : month0;
 
@@ -276,7 +280,9 @@ export function yearDrawing(
       : drierWords(dry),
   );
 
-  if (guide.length > 0) {
+  if (season && guide.length === 0) {
+    text.push(`Guide season: ${season} (not marked on the drawing).`);
+  } else if (season) {
     text.push(`Guide season: ${season}.`);
     if (dry.length > 0 && dry.length < 12) {
       const guideOnly = guide.filter((i) => !dry.includes(i));
