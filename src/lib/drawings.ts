@@ -8,8 +8,8 @@
  * both come from one call so the picture and the words cannot disagree. A
  * missing input drops its mark and its clause together (D1).
  */
-import { MONTHS, bestSeasonFrom, driestMonths, type MonthlyRain } from "./climate";
-import { formatMinutes } from "./distance";
+import { MONTHS, driestMonths, type MonthlyRain } from "./climate";
+import { ROAD_ORIGIN, formatMinutes, type TripDistance } from "./distance";
 import type { SunTimes } from "./sun";
 import { list } from "./voice";
 
@@ -30,6 +30,9 @@ export const HILL_MIN_CONFIDENCE = 0.5;
 // On 2026-12-05 the tallest record (1,663 m of relief) needed 40.
 const HILL_SCALES_M = [10, 20, 40, 80];
 const HILL_PAD = 2;
+// Relief and slope are read at a point and a ring this far out: the one
+// geometry every scorer in scripts/ uses (spec 11).
+const TERRAIN_RING_M = 450;
 
 export interface HillInput {
   reliefM?: number;
@@ -65,11 +68,19 @@ export function hillDrawing(t: HillInput): HillDrawing | undefined {
   if (terrainConfidence < 0 || terrainConfidence > 1) return undefined;
 
   if (terrainConfidence < HILL_MIN_CONFIDENCE) {
+    // 0 m is also what `computeTerrain` stores when it had no reading.
+    if (reliefM === 0) {
+      return {
+        kind: "omitted",
+        text: "Not drawn: the elevation model shows no relief around this point, or had no reading here.",
+      };
+    }
     return {
       kind: "omitted",
       text: `Not drawn: the elevation model finds only ${reliefM} m of relief around this point, too little to draw a shape from.`,
     };
   }
+  // Confident and flat at once is a contradiction, not a hill to describe.
   if (reliefM === 0) return undefined;
   if (meanSlopeDeg === 0) {
     return {
@@ -87,7 +98,7 @@ export function hillDrawing(t: HillInput): HillDrawing | undefined {
   if (metresPerUnit === undefined) {
     return {
       kind: "omitted",
-      text: `Not drawn: ${reliefM} m of relief at a mean slope of ${meanSlopeDeg}° is more than this drawing's scales hold.`,
+      text: `Not drawn: ${reliefM} m of relief at a mean slope of ${meanSlopeDeg}° is too tall or too wide for this drawing's scales.`,
     };
   }
 
@@ -102,14 +113,16 @@ export function hillDrawing(t: HillInput): HillDrawing | undefined {
     `C${p(cx - 0.45 * hw, base)} ${p(cx - 0.4 * hw, top)} ${p(cx, top)} ` +
     `C${p(cx + 0.4 * hw, top)} ${p(cx + 0.45 * hw, base)} ${p(cx + hw, base)} Z`;
 
-  const gridStepM = metresPerUnit <= 20 ? 100 : 500;
+  // Every 100 m would crowd a tall hill at a coarse scale; a low one that is
+  // only wide keeps them, or nothing in the picture would show its scale.
+  const gridStepM = metresPerUnit <= 20 || reliefM < 500 ? 100 : 500;
   const gridYs: number[] = [];
   for (let m = gridStepM; m <= reliefM; m += gridStepM) gridYs.push(round1(base - m * unitsPerM));
 
   const dashed = terrainConfidence < 1;
   const text = [
-    `Local relief ${reliefM} m, mean slope ${meanSlopeDeg}°, by the elevation model.`,
-    "The outline is drawn from those two numbers and is not this hill's real profile; heights are drawn at twice their scale.",
+    `By the elevation model, the ground within ${TERRAIN_RING_M} m of this point has ${reliefM} m of relief and a mean slope of ${meanSlopeDeg}°.`,
+    "The outline is made from those two numbers and is not this hill's real height, width or profile; heights are drawn at twice their scale.",
     gridYs.length > 0 ? `Lines mark every ${gridStepM} m.` : "",
     dashed ? `Dashed: ${reliefM} m is near the least relief the elevation model resolves.` : "",
   ]
@@ -132,7 +145,10 @@ export interface YearDrawing {
   cells: { month: string; mm: number; opacity: number }[];
   /** The month to outline, when the caller knows what month it is. */
   now?: number;
-  /** The drier stretch by rainfall (spec 20), bracketed above the cells. */
+  /**
+   * The drier stretch by rainfall (spec 20), bracketed above the cells. Empty
+   * where there is none, and where the season is unknown.
+   */
   drier: MonthSpan[];
   /** A hand-entered season, bracketed below them; empty when there is none. */
   guide: MonthSpan[];
@@ -169,6 +185,8 @@ function spans(months: number[]): MonthSpan[] {
 }
 
 const named = (months: number[]): string => list(months.map((i) => MONTHS[i]));
+const stretchName = (run: number[]): string =>
+  run.length === 1 ? MONTHS[run[0]] : `${MONTHS[run[0]]}–${MONTHS[run[run.length - 1]]}`;
 const are = (months: number[]): string => (months.length === 1 ? "is" : "are");
 
 /**
@@ -176,22 +194,28 @@ const are = (months: number[]): string => (months.length === 1 ? "is" : "are");
  * record's `bestSeason`; only a hand-entered one ("Oct–Feb") is bracketed,
  * and where it and the rainfall name different months the text says which
  * (CON-DATA-003). Returns nothing for rainfall that is not twelve amounts.
+ *
+ * `season` is required so no caller can forget it. On high ground a dry month
+ * can be deep in snow, so rainfall says nothing about when to go (spec 46);
+ * "unknown" keeps the rain and drops the drier stretch, bracket and words.
  */
 export function yearDrawing(
   monthly: MonthlyRain | undefined,
-  opts: { month0?: number; guideSeason?: string } = {},
+  opts: { season: "rainfall" | "unknown"; month0?: number; guideSeason?: string },
 ): YearDrawing | undefined {
   if (!monthly || monthly.length !== 12 || monthly.some((m) => !isNum(m) || m < 0)) {
     return undefined;
   }
   const max = Math.max(...monthly);
+  const wettest = Math.round(max); // 0 for a trace too small to print
   const cells = monthly.map((mm, i) => ({
     month: MONTHS[i],
     mm: Math.round(mm),
-    opacity: max > 0 ? Math.round((0.1 + (0.9 * mm) / max) * 100) / 100 : 0.1,
+    opacity: wettest > 0 ? Math.round((0.1 + (0.9 * mm) / max) * 100) / 100 : 0.1,
   }));
 
-  const dry = driestMonths(monthly);
+  const known = opts.season === "rainfall";
+  const dry = known ? driestMonths(monthly) : [];
   const guide = guideMonths(opts.guideSeason);
   const now =
     Number.isInteger(opts.month0) && opts.month0! >= 0 && opts.month0! <= 11
@@ -199,10 +223,17 @@ export function yearDrawing(
       : undefined;
 
   const text = [`Mean rain by month, Jan to Dec, in mm: ${cells.map((c) => c.mm).join(", ")}.`];
-  const stretch = dry.length > 0 && dry.length < 11;
-  if (dry.length === 0) text.push("By rainfall no month is markedly drier than the rest.");
+  if (wettest > 0) text.push(`Each month is shaded against the wettest here, ${wettest} mm.`);
+  // Twelve dry months are each under 25 mm; eleven can sit beside a downpour.
+  const stretch = dry.length > 0 && dry.length < 12;
+  if (!known) {
+    text.push(
+      "The season to go is not known here: these are rainfall figures, " +
+        "and a dry month is not necessarily a safe one.",
+    );
+  } else if (dry.length === 0) text.push("By rainfall no month is markedly drier than the rest.");
   else if (!stretch) text.push("Little rain all year.");
-  else text.push(`Drier stretch by rainfall: ${bestSeasonFrom(monthly)?.replace(/ \(.*$/, "")}.`);
+  else text.push(`Drier stretch by rainfall: ${stretchName(dry)}.`);
 
   if (guide.length > 0) {
     text.push(`Guide season: ${opts.guideSeason}.`);
@@ -253,32 +284,30 @@ function clock(minutes: number): string {
 }
 
 /**
- * The day as a 24-hour bar with daylight marked. `drive` is a measured drive
- * from a named place (spec 05's `tripDistance`); with one, the bar also marks
- * when to leave to reach the foot of the hill by sunrise. That counts the
- * drive and nothing else: no record holds how long the walk up takes (spec 44,
- * out of scope), so the text says the walk is not counted.
+ * The day as a 24-hour bar with daylight marked. `trip` is `tripDistance`'s
+ * answer (spec 05): only a road distance carries a drive time, and it was
+ * always measured from `ROAD_ORIGIN`, so that is the place the text names.
+ * With one, the bar also marks when to leave to finish the drive by sunrise.
+ * That counts the drive and nothing else: no record holds how long the walk up
+ * takes (spec 44, out of scope), so the text says the walk is not counted. The
+ * times are for whatever date `sun` was worked out for; the caller names it.
  */
-export function dayDrawing(
-  sun: SunTimes,
-  drive?: { minutes: number; from: string },
-): DayDrawing | undefined {
+export function dayDrawing(sun: SunTimes, trip?: TripDistance): DayDrawing | undefined {
   if (sun.kind !== "normal") return undefined;
   const rise = istMinutes(sun.rise);
   const set = istMinutes(sun.set);
-  if (set <= rise) return undefined;
+  // Not `set <= rise`: an invalid date is NaN, which would pass that.
+  if (!(set > rise)) return undefined;
 
   let text = `Daylight from ${clock(rise)} to ${clock(set)} IST, ${formatMinutes(set - rise)}.`;
   let leave: number | undefined;
-  if (drive && isNum(drive.minutes) && drive.minutes > 0 && drive.from !== "") {
-    const at = rise - Math.round(drive.minutes);
-    if (at >= 0) {
-      leave = at;
-      text +=
-        ` To be at the foot of the hill for sunrise, leave ${drive.from} by ${clock(at)}: ` +
-        `the drive is ${formatMinutes(drive.minutes)} by the route planner's estimate, ` +
-        "and the walk up is not counted.";
-    }
+  const driveMin = trip?.byRoad && isNum(trip.driveMin) ? Math.round(trip.driveMin) : 0;
+  if (driveMin > 0 && driveMin <= rise) {
+    leave = rise - driveMin;
+    text +=
+      ` To finish the drive by sunrise, leave ${ROAD_ORIGIN.name} by ${clock(leave)}: ` +
+      `it is ${formatMinutes(driveMin)} by the route planner's estimate, ` +
+      "and the walk up is not counted.";
   }
 
   return {

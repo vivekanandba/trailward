@@ -11,7 +11,7 @@ import {
   yearDrawing,
   type HillInput,
 } from "./drawings";
-import type { SunTimes } from "./sun";
+import { sunTimes, type SunTimes } from "./sun";
 
 // Spec 45 R1–R4. Each drawing is arithmetic on fields a record holds, and its
 // text says what the picture shows (spec 44 D1, D4).
@@ -40,9 +40,10 @@ describe("hillDrawing", () => {
     expect(d.gridStepM).toBe(100);
     expect(d.gridYs).toEqual([80, 60, 40]);
     expect(d.text).toBe(
-      "Local relief 318 m, mean slope 13.4°, by the elevation model. " +
-        "The outline is drawn from those two numbers and is not this hill's real profile; " +
-        "heights are drawn at twice their scale. Lines mark every 100 m.",
+      "By the elevation model, the ground within 450 m of this point has 318 m of relief " +
+        "and a mean slope of 13.4°. The outline is made from those two numbers and is not this " +
+        "hill's real height, width or profile; heights are drawn at twice their scale. " +
+        "Lines mark every 100 m.",
     );
   });
 
@@ -93,6 +94,23 @@ describe("hillDrawing", () => {
     expect(broad.metresPerUnit).toBe(20);
   });
 
+  it("keeps its lines on a low hill that is only wide, so the coarse scale still shows", () => {
+    // 400 m at 3° needs 80 m a unit for its width; lines every 500 m would be none.
+    const wide = hillDrawing({ reliefM: 400, meanSlopeDeg: 3, terrainConfidence: 1 });
+    if (wide?.kind !== "drawn") throw new Error("expected a drawing");
+    expect(wide.metresPerUnit).toBe(80);
+    expect(wide.gridStepM).toBe(100);
+    expect(wide.gridYs).toHaveLength(4);
+  });
+
+  it("does not report a missing reading as flat ground", () => {
+    // `computeTerrain` stores 0 m at confidence 0 for both (spec 11).
+    expect(hillDrawing({ reliefM: 0, meanSlopeDeg: 0, terrainConfidence: 0 })).toEqual({
+      kind: "omitted",
+      text: "Not drawn: the elevation model shows no relief around this point, or had no reading here.",
+    });
+  });
+
   it("stays inside its box at every scale", () => {
     for (const reliefM of [60, 153, 318, 517, 742, 1663, 3000]) {
       for (const meanSlopeDeg of [1.4, 4.1, 12.7, 22.8, 35, 47.2, 60]) {
@@ -117,7 +135,7 @@ describe("hillDrawing", () => {
     });
     expect(hillDrawing({ reliefM: 9000, meanSlopeDeg: 60, terrainConfidence: 1 })).toEqual({
       kind: "omitted",
-      text: "Not drawn: 9000 m of relief at a mean slope of 60° is more than this drawing's scales hold.",
+      text: "Not drawn: 9000 m of relief at a mean slope of 60° is too tall or too wide for this drawing's scales.",
     });
   });
 
@@ -137,7 +155,7 @@ describe("hillDrawing", () => {
 
 describe("yearDrawing", () => {
   it("shades each month by its share of the wettest, one hue", () => {
-    const y = yearDrawing(SKANDAGIRI_RAIN);
+    const y = yearDrawing(SKANDAGIRI_RAIN, { season: "rainfall" });
     if (!y) throw new Error("expected a drawing");
     expect(y.cells.map((c) => c.month)).toEqual([
       "Jan",
@@ -160,19 +178,24 @@ describe("yearDrawing", () => {
   });
 
   it("brackets the drier stretch from rainfall, split where it wraps the new year", () => {
-    const y = yearDrawing(SKANDAGIRI_RAIN);
+    const y = yearDrawing(SKANDAGIRI_RAIN, { season: "rainfall" });
     expect(y?.drier).toEqual([
       { from: 0, to: 3 },
       { from: 11, to: 11 },
     ]);
     expect(y?.text).toBe(
       "Mean rain by month, Jan to Dec, in mm: 6, 6, 6, 27, 114, 106, 195, 127, 138, 140, 186, 33. " +
+        "Each month is shaded against the wettest here, 195 mm. " +
         "Drier stretch by rainfall: Dec–Apr.",
     );
   });
 
   it("brackets a guide season separately and states where the two disagree", () => {
-    const y = yearDrawing(SKANDAGIRI_RAIN, { guideSeason: "Oct–Feb", month0: 10 });
+    const y = yearDrawing(SKANDAGIRI_RAIN, {
+      season: "rainfall",
+      guideSeason: "Oct–Feb",
+      month0: 10,
+    });
     if (!y) throw new Error("expected a drawing");
     expect(y.guide).toEqual([
       { from: 0, to: 1 },
@@ -181,6 +204,7 @@ describe("yearDrawing", () => {
     expect(y.now).toBe(10);
     expect(y.text).toBe(
       "Mean rain by month, Jan to Dec, in mm: 6, 6, 6, 27, 114, 106, 195, 127, 138, 140, 186, 33. " +
+        "Each month is shaded against the wettest here, 195 mm. " +
         "Drier stretch by rainfall: Dec–Apr. Guide season: Oct–Feb. " +
         "Oct and Nov are in the guide season but outside the drier stretch. " +
         "Mar and Apr are in the drier stretch but outside the guide season. " +
@@ -189,9 +213,10 @@ describe("yearDrawing", () => {
   });
 
   it("says nothing of disagreement when the two agree", () => {
-    const y = yearDrawing(SKANDAGIRI_RAIN, { guideSeason: "Dec–Apr" });
+    const y = yearDrawing(SKANDAGIRI_RAIN, { season: "rainfall", guideSeason: "Dec–Apr" });
     expect(y?.text).toBe(
       "Mean rain by month, Jan to Dec, in mm: 6, 6, 6, 27, 114, 106, 195, 127, 138, 140, 186, 33. " +
+        "Each month is shaded against the wettest here, 195 mm. " +
         "Drier stretch by rainfall: Dec–Apr. Guide season: Dec–Apr.",
     );
   });
@@ -200,42 +225,83 @@ describe("yearDrawing", () => {
     // A discovery record's season is derived from this same rainfall
     // (`bestSeasonFrom`), so bracketing it would show one fact as two.
     for (const derived of ["Dec–Apr (driest)", "Mar (driest)", "Year-round (little rain)"]) {
-      const y = yearDrawing(SKANDAGIRI_RAIN, { guideSeason: derived });
+      const y = yearDrawing(SKANDAGIRI_RAIN, { season: "rainfall", guideSeason: derived });
       expect(y?.guide).toEqual([]);
       expect(y?.text).not.toMatch(/Guide season/);
     }
     for (const malformed of ["", "Oct-Feb", "Oct–Foo", "winter", "Oct–Oct"]) {
-      expect(yearDrawing(SKANDAGIRI_RAIN, { guideSeason: malformed })?.guide).toEqual([]);
+      expect(
+        yearDrawing(SKANDAGIRI_RAIN, { season: "rainfall", guideSeason: malformed })?.guide,
+      ).toEqual([]);
     }
   });
 
   it("handles a place with no dry month, and one that is dry all year", () => {
-    const even = yearDrawing(Array(12).fill(120), { guideSeason: "Oct–Feb" });
+    const even = yearDrawing(Array(12).fill(120), { season: "rainfall", guideSeason: "Oct–Feb" });
     expect(even?.drier).toEqual([]);
     expect(even?.text).toBe(
       "Mean rain by month, Jan to Dec, in mm: 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120. " +
+        "Each month is shaded against the wettest here, 120 mm. " +
         "By rainfall no month is markedly drier than the rest. Guide season: Oct–Feb.",
     );
-    const arid = yearDrawing(Array(12).fill(3));
+    const arid = yearDrawing(Array(12).fill(3), { season: "rainfall" });
     expect(arid?.drier).toEqual([{ from: 0, to: 11 }]);
     expect(arid?.text).toMatch(/Little rain all year\.$/);
-    const none = yearDrawing(Array(12).fill(0));
+    const none = yearDrawing(Array(12).fill(0), { season: "rainfall" });
     expect(none?.cells.every((c) => c.opacity === 0.1)).toBe(true);
+    expect(none?.text).not.toMatch(/shaded/);
+    // Under half a millimetre prints as 0 mm, so it is not shaded as a wettest.
+    const trace = yearDrawing([...Array(11).fill(0), 0.4], { season: "rainfall" });
+    expect(trace?.cells.every((c) => c.opacity === 0.1)).toBe(true);
+  });
+
+  it("does not call a year with one very wet month dry all year", () => {
+    const y = yearDrawing([0, 0, 0, 0, 0, 0, 400, 0, 0, 0, 0, 0], { season: "rainfall" });
+    expect(y?.text).toMatch(/Drier stretch by rainfall: Aug–Jun\.$/);
+    expect(y?.text).not.toMatch(/Little rain/);
+  });
+
+  it("names a one-month stretch as one month", () => {
+    const y = yearDrawing([5, ...Array(11).fill(100)], { season: "rainfall" });
+    expect(y?.text).toMatch(/Drier stretch by rainfall: Jan\.$/);
+  });
+
+  it("brackets no stretch and names none where the season is unknown", () => {
+    // High ground: a dry month can still be deep in snow (spec 46).
+    const y = yearDrawing(SKANDAGIRI_RAIN, { season: "unknown", month0: 0 });
+    expect(y?.drier).toEqual([]);
+    expect(y?.cells).toHaveLength(12);
+    expect(y?.text).toBe(
+      "Mean rain by month, Jan to Dec, in mm: 6, 6, 6, 27, 114, 106, 195, 127, 138, 140, 186, 33. " +
+        "Each month is shaded against the wettest here, 195 mm. " +
+        "The season to go is not known here: these are rainfall figures, and a dry month is not " +
+        "necessarily a safe one. This month, Jan, averages 6 mm.",
+    );
+    // A season a person entered is theirs to state, and is still shown.
+    const guided = yearDrawing(SKANDAGIRI_RAIN, { season: "unknown", guideSeason: "May–Jun" });
+    expect(guided?.guide).toEqual([{ from: 4, to: 5 }]);
+    expect(guided?.drier).toEqual([]);
+    expect(guided?.text).toMatch(/Guide season: May–Jun\.$/);
+    expect(guided?.text).not.toMatch(/drier stretch/i);
   });
 
   it("ignores a month that is not one", () => {
     for (const month0 of [-1, 12, 1.5, NaN]) {
-      const y = yearDrawing(SKANDAGIRI_RAIN, { month0 });
+      const y = yearDrawing(SKANDAGIRI_RAIN, { season: "rainfall", month0 });
       expect(y?.now).toBeUndefined();
       expect(y?.text).not.toMatch(/This month/);
     }
   });
 
   it("returns nothing for rainfall it cannot read", () => {
-    expect(yearDrawing(undefined)).toBeUndefined();
-    expect(yearDrawing([1, 2, 3])).toBeUndefined();
-    expect(yearDrawing([...SKANDAGIRI_RAIN.slice(0, 11), NaN])).toBeUndefined();
-    expect(yearDrawing([...SKANDAGIRI_RAIN.slice(0, 11), -1])).toBeUndefined();
+    expect(yearDrawing(undefined, { season: "rainfall" })).toBeUndefined();
+    expect(yearDrawing([1, 2, 3], { season: "rainfall" })).toBeUndefined();
+    expect(
+      yearDrawing([...SKANDAGIRI_RAIN.slice(0, 11), NaN], { season: "rainfall" }),
+    ).toBeUndefined();
+    expect(
+      yearDrawing([...SKANDAGIRI_RAIN.slice(0, 11), -1], { season: "rainfall" }),
+    ).toBeUndefined();
   });
 });
 
@@ -259,28 +325,31 @@ describe("dayDrawing", () => {
   });
 
   it("marks when to leave only from a measured drive, and counts only the drive", () => {
-    const d = dayDrawing(SUN, { minutes: 77, from: "Bengaluru" });
+    const d = dayDrawing(SUN, { km: 67.6, byRoad: true, driveMin: 77 });
     if (!d) throw new Error("expected a drawing");
     expect(d.leave).toBeCloseTo((5 * 60 + 7) / 1440, 6);
     expect(d.text).toBe(
       "Daylight from 06:24 to 17:49 IST, 11 h 25 min. " +
-        "To be at the foot of the hill for sunrise, leave Bengaluru by 05:07: " +
-        "the drive is 1 h 17 min by the route planner's estimate, and the walk up is not counted.",
+        "To finish the drive by sunrise, leave Bengaluru by 05:07: " +
+        "it is 1 h 17 min by the route planner's estimate, and the walk up is not counted.",
     );
   });
 
   it("drops the leave-by mark rather than guess", () => {
     const plain = "Daylight from 06:24 to 17:49 IST, 11 h 25 min.";
-    for (const drive of [
-      { minutes: NaN, from: "Bengaluru" },
-      { minutes: 0, from: "Bengaluru" },
-      { minutes: -10, from: "Bengaluru" },
-      { minutes: 77, from: "" },
+    for (const trip of [
+      { km: 67.6, byRoad: true },
+      { km: 67.6, byRoad: true, driveMin: NaN },
+      { km: 67.6, byRoad: true, driveMin: 0 },
+      { km: 67.6, byRoad: true, driveMin: 0.4 },
+      { km: 67.6, byRoad: true, driveMin: -10 },
+      // A straight line is not a drive, whatever time it claims.
+      { km: 176, byRoad: false, driveMin: 77 },
       // A drive longer than the night before sunrise starts the day before,
       // which a one-day bar cannot show.
-      { minutes: 400, from: "Bengaluru" },
+      { km: 400, byRoad: true, driveMin: 400 },
     ]) {
-      const d = dayDrawing(SUN, drive);
+      const d = dayDrawing(SUN, trip);
       expect(d?.leave).toBeUndefined();
       expect(d?.text).toBe(plain);
     }
@@ -299,6 +368,25 @@ describe("dayDrawing", () => {
       set: new Date("2026-06-21T23:00:00Z"),
     };
     expect(dayDrawing(wrapped)).toBeUndefined();
+  });
+
+  it("returns nothing for a time that is not one", () => {
+    expect(dayDrawing(sunTimes(NaN, 77.6, 2026, 11, 27))).toBeUndefined();
+    expect(dayDrawing({ ...SUN, set: new Date(NaN) })).toBeUndefined();
+  });
+
+  it("is in order and in range for every latitude and month in India, and near the pole", () => {
+    for (let lat = -90; lat <= 90; lat += 5) {
+      for (let m = 1; m <= 12; m++) {
+        const d = dayDrawing(sunTimes(lat, 78, 2026, m, 21));
+        if (Math.abs(lat) <= 40) expect(d).toBeDefined();
+        if (!d) continue;
+        expect(d.rise).toBeGreaterThanOrEqual(0);
+        expect(d.set).toBeGreaterThan(d.rise);
+        expect(d.set).toBeLessThan(1);
+        expect(d.text).not.toMatch(BAD);
+      }
+    }
   });
 });
 
@@ -331,6 +419,7 @@ describe("sparse and odd records (D1)", () => {
         Array.from({ length: rand() < 0.1 ? 11 : 12 }, () => odd(rand() * 300)),
       );
       const year = yearDrawing(monthly, {
+        season: rand() < 0.5 ? "rainfall" : "unknown",
         month0: maybe(Math.floor(rand() * 14) - 1),
         guideSeason: maybe(["Oct–Feb", "Sep–Feb", "Jun–Sep", "Dec–Apr (driest)", ""][i % 5]),
       });
@@ -365,6 +454,11 @@ describe("the committed dataset", () => {
     let drawn = 0;
     for (const t of treks) {
       const hill = hillDrawing(t);
+      // The words for a dashed or missing hill blame low relief, so confidence
+      // must be a measure of relief and nothing else (`computeTerrain`).
+      if (t.reliefM !== undefined && t.reliefM >= 100 && t.terrainConfidence !== 1) {
+        wrong.push(`${t.id}: relief ${t.reliefM} at confidence ${t.terrainConfidence}`);
+      }
       if (hill && BAD.test(hill.text)) wrong.push(`${t.id}: ${hill.text}`);
       if (hill?.kind === "drawn") {
         drawn++;
@@ -374,6 +468,7 @@ describe("the committed dataset", () => {
         if (n.length !== 14 || !inside) wrong.push(`${t.id}: ${hill.path}`);
       }
       const year = yearDrawing(climate[climateCellKey(t.lat, t.lng)], {
+        season: "rainfall",
         month0: 11,
         guideSeason: t.bestSeason,
       });
