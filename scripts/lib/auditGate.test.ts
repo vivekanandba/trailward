@@ -45,6 +45,12 @@ describe("advisoriesIn (spec 42 §F)", () => {
     expect(() => advisoriesIn({ error: { code: "ENOLOCK", summary: "no lockfile" } })).toThrow(
       /ENOLOCK/,
     );
+    // Captured from npm 10.9.8 against an unreachable registry, 2026-12-24.
+    const down = {
+      message: "request to http://127.0.0.1:9/ failed, reason: connect ECONNREFUSED 127.0.0.1:9",
+      error: { summary: "", detail: "" },
+    };
+    expect(() => advisoriesIn(down)).toThrow(/ECONNREFUSED/);
     expect(() => advisoriesIn({ message: "503" })).toThrow(/no vulnerabilities field/);
     expect(() => advisoriesIn(null)).toThrow(/no vulnerabilities field/);
   });

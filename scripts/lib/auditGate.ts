@@ -38,10 +38,15 @@ const DAY_MS = 86_400_000;
 /** The advisories in a report, once each. Throws when the audit did not happen. */
 export function advisoriesIn(report: unknown): Advisory[] {
   const r = report as {
+    message?: string;
     error?: { code?: string; summary?: string };
     vulnerabilities?: Record<string, { via?: unknown[] }>;
   } | null;
-  if (r?.error) throw new Error(`npm audit failed: ${r.error.code ?? ""} ${r.error.summary ?? ""}`);
+  if (r?.error) {
+    // An unreachable registry leaves `error` blank and explains itself in `message`.
+    const why = [r.error.code, r.error.summary, r.message].filter(Boolean).join(" ");
+    throw new Error(`npm audit failed: ${why || "no reason given"}`);
+  }
   if (!r?.vulnerabilities) throw new Error("npm audit returned no vulnerabilities field");
   const found = new Map<string, Advisory>();
   for (const { via } of Object.values(r.vulnerabilities)) {

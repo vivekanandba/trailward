@@ -12,9 +12,10 @@ const file = (name: string) => readFileSync(resolve(__dirname, "../..", name), "
 const trek = {
   id: "a",
   name: "A",
-  coords: { lat: 13, lng: 77 },
+  lat: 13,
+  lng: 77,
   sources: ["https://example.org/a"],
-} as unknown as Trek;
+} as Trek;
 
 describe("referrer policy (spec 09)", () => {
   it.each([
