@@ -12,16 +12,16 @@
  */
 export const WIKIMEDIA_WIDTHS = [20, 40, 60, 120, 250, 330, 500, 960, 1280, 1920, 3840] as const;
 
-/** What Wikimedia wraps round `<width>px-<file>` for each kind of original. */
-const RENDITION_NAME: Record<string, (width: number, file: string) => string> = {
-  jpg: (w, f) => `${w}px-${f}`,
-  jpeg: (w, f) => `${w}px-${f}`,
-  png: (w, f) => `${w}px-${f}`,
-  gif: (w, f) => `${w}px-${f}`,
-  webp: (w, f) => `${w}px-${f}`,
-  svg: (w, f) => `${w}px-${f}.png`,
-  tif: (w, f) => `lossy-page1-${w}px-${f}.jpg`,
-  tiff: (w, f) => `lossy-page1-${w}px-${f}.jpg`,
+/** What Wikimedia puts before and after `<width>px-<file>`, by kind of original. */
+const RENDITION_AFFIXES: Record<string, readonly [before: string, after: string]> = {
+  jpg: ["", ""],
+  jpeg: ["", ""],
+  png: ["", ""],
+  gif: ["", ""],
+  webp: ["", ""],
+  svg: ["", ".png"],
+  tif: ["lossy-page1-", ".jpg"],
+  tiff: ["lossy-page1-", ".jpg"],
 };
 
 /**
@@ -59,7 +59,8 @@ export function photoUrl(url: string, width: number): string {
     // long file name) and change only the width.
     if (/^(?:[a-z0-9-]+-)?\d+px-/.test(rendition)) name = rendition.replace(/\d+px-/, `${w}px-`);
   } else {
-    name = RENDITION_NAME[file.split(".").pop()!.toLowerCase()]?.(w, file);
+    const affixes = RENDITION_AFFIXES[file.split(".").pop()!.toLowerCase()];
+    if (affixes) name = `${affixes[0]}${w}px-${file}${affixes[1]}`;
   }
   return name ? `https://${u.hostname}${wiki}/thumb/${hash}/${file}/${name}` : url;
 }

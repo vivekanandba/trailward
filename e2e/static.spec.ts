@@ -163,7 +163,14 @@ test("visual: a generated trek page", async ({ page }) => {
   const photo = page.locator("main img").first();
   await photo.scrollIntoViewIfNeeded();
   await expect(photo).toHaveJSProperty("complete", true);
-  await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(256);
+  // The rendition itself, not the fallback (spec 06); a broken image is 0 wide.
+  await expect(photo).toHaveJSProperty(
+    "currentSrc",
+    "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a8/Skandagiri.jpg/960px-Skandagiri.jpg",
+  );
+  await expect
+    .poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(page).toHaveScreenshot("trek-page.png");
 });
