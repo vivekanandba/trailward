@@ -106,6 +106,24 @@ describe("build-climate run (spec 41)", () => {
     expect(io.files.get(P.treks)).toBe(before);
   });
 
+  it.each(['{"13:77":[1,2', "[]", "null"])(
+    "REFUSES an unreadable climate.json (%s) and leaves it alone (spec 31)",
+    async (body) => {
+      const io = seeded();
+      io.writeFile(P.climate, body);
+      let called = 0;
+      const run = runBuildClimate(io, ROOT, {
+        fetchRain: async (c) => {
+          called++;
+          return new Map(c.map((x) => [x.key, MONSOON]));
+        },
+      });
+      await expect(run).rejects.toThrow(P.climate);
+      expect(called).toBe(0);
+      expect(io.files.get(P.climate)).toBe(body);
+    },
+  );
+
   it("still writes when the fetch fails but earlier samples exist", async () => {
     const all = Object.fromEntries(cellsFor(TREKS).map((c) => [c.key, MONSOON]));
     // Drop one so there is work to do, and have it come back empty.

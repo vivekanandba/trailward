@@ -71,12 +71,15 @@ Every network source module must satisfy, WITH TESTS:
 4. **Sweeps prove completeness** — a build tool that pages or bands a source
    runs the cheap count query first and fails below 95% fetched
    (`assertSweepComplete`; the Wikidata page-1-of-3 bug class).
-5. **A committed input that cannot be read stops the build** — a missing, truncated or empty
+5. **A summit snapshot or the climate cache that cannot be read stops the build** — a missing, truncated or empty
    summit snapshot (`india-summits.json`, `india-extra-summits.json`, `india-detected.json`)
    throws, naming the file (`scripts/lib/snapshot.ts`). All three readers used to turn any error
    into "no summits", which drops the whole tier from the rebuilt dataset and leaves only the
-   drift guard's count to notice. `human-names.json` may be absent, because no name has been
+   drift guard's count to notice. A record with no position, or an implausible detected one,
+   is dropped and counted in the log; a file with no usable record left throws. `human-names.json` may be absent, because no name has been
    accepted yet; present and unreadable, it throws too.
+   `build-climate` likewise refuses a `climate.json` it cannot read, instead of resuming from
+   nothing and overwriting every banked sample. Other readers are not covered by this rule.
 
 ## Verification
 
@@ -84,5 +87,7 @@ Unit: Overpass/SPARQL parsers (elevation sanity, WKT lng-first order, label-less
 dropped), extras dedupe, `toListedTreks` id/source override + occupancy, village namer rule
 (hill-word gate, 1 km radius, loses to on-hill features), location carryover (40 m id-shift
 carries, 550 m doesn't), drift-guard counting + tolerance; snapshot readers refuse a missing, truncated, empty or
-mis-shaped file by name (`scripts/lib/snapshot.test.ts`). Data: rebake counts diffed via the
+mis-shaped file by name (`scripts/lib/snapshot.test.ts`), and each
+reader discovery uses does so itself (`scripts/sources/snapshotReaders.test.ts`); an unreadable
+`climate.json` is left alone (`scripts/build-climate.test.ts`). Data: rebake counts diffed via the
 drift guard itself. E2E: "Named pins only" hides unnamed rows.

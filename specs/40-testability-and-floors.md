@@ -45,7 +45,8 @@ still advertised them.
 beside the target and renames it over, so a run killed mid-write (a timeout, a full disk) leaves
 the previous dataset rather than half of a new one; a failed write removes its temporary file,
 and a symlinked target stays a symlink (`buildIO.test.ts`). Tools that call `writeFileSync`
-themselves do not get this until they move onto the seam.
+themselves, `discover-precompute` with `treks.json` among them, do not get this until they
+move onto the seam. A killed run can leave `.<name>.<pid>.tmp`, which `.gitignore` covers.
 
 ## B. What every build tool must be shown to do
 

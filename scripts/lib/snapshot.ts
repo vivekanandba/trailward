@@ -6,13 +6,27 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 
-/** A committed summit file: a non-empty JSON array, or an error naming the file. */
-export function readSnapshot<T>(file: string): T[] {
+/**
+ * The usable records of a committed summit file. Dropped ones are counted out
+ * loud, and a file with none left is an error naming it.
+ */
+export function readSnapshot<T extends { lat: number; lng: number }>(
+  file: string,
+  usable: (record: T) => boolean = () => true,
+): T[] {
   const records = parse(file);
-  if (!Array.isArray(records) || records.length === 0) {
-    throw new Error(`[snapshot] ${file} holds no summits: expected a non-empty JSON array`);
+  if (!Array.isArray(records)) throw new Error(`[snapshot] ${file} is not a JSON array`);
+  const kept = (records as T[]).filter(
+    (r) => Number.isFinite(r?.lat) && Number.isFinite(r?.lng) && usable(r),
+  );
+  if (kept.length === 0) {
+    throw new Error(`[snapshot] ${file}: none of its ${records.length} records is a usable summit`);
   }
-  return records as T[];
+  if (kept.length < records.length) {
+    const dropped = records.length - kept.length;
+    console.warn(`[snapshot] ${file}: dropped ${dropped} of ${records.length} records as unusable`);
+  }
+  return kept;
 }
 
 export type AcceptedNames = Record<string, { name: string; issue: number }>;

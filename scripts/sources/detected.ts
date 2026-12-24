@@ -29,7 +29,7 @@ function all(): DetectedSummit[] {
     const file = resolve(here, "../detected/india-detected.json");
     // Plausibility gate at LOAD (spec 33): even if the committed snapshot
     // carries corrupt records, the pipeline never bakes them again.
-    cache = readSnapshot<DetectedSummit>(file).filter(isPlausibleSummit);
+    cache = readSnapshot<DetectedSummit>(file, isPlausibleSummit);
   }
   return cache;
 }

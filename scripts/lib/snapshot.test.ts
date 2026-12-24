@@ -16,8 +16,8 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 describe("readSnapshot (spec 31)", () => {
   it("returns the committed records", () => {
-    writeFileSync(file, '[{"id":"1"}]');
-    expect(readSnapshot(file)).toEqual([{ id: "1" }]);
+    writeFileSync(file, '[{"id":"1","lat":13,"lng":77}]');
+    expect(readSnapshot(file)).toEqual([{ id: "1", lat: 13, lng: 77 }]);
   });
 
   it.each([
