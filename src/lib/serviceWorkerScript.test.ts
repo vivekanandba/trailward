@@ -70,6 +70,8 @@ interface Harness {
   skipWaitingCalls: number;
   claimCalls: number;
   fetched: string[];
+  /** The cache mode of each fetch that named one, by pathname. */
+  modes: Map<string, string>;
   /** Responses the network will give, by pathname. */
   network: Map<string, ReturnType<typeof fakeResponse>>;
 }
@@ -85,6 +87,7 @@ function loadWorker(): Harness {
     skipWaitingCalls: 0,
     claimCalls: 0,
     fetched: [],
+    modes: new Map(),
     network: new Map(),
   };
 
@@ -114,10 +117,11 @@ function loadWorker(): Harness {
     match: async (req: string | { url: string }) => cache.match(req),
   };
 
-  const fetchImpl = async (req: string | { url: string }) => {
+  const fetchImpl = async (req: string | { url: string }, init?: { cache?: string }) => {
     const url = typeof req === "string" ? req : req.url;
     const path = url.startsWith("http") ? new URL(url).pathname : url;
     h.fetched.push(path);
+    if (init?.cache) h.modes.set(path, init.cache);
     const res = h.network.get(path);
     if (!res) throw new Error(`offline: ${path}`);
     return res;
@@ -127,11 +131,13 @@ function loadWorker(): Harness {
   // what the browser does, and what makes a broken precache visible.
   const wire = (c: FakeCache) => {
     c.addAll = async (urls: string[]) => {
-      for (const u of urls) {
+      // All or nothing, like the real one.
+      const found = urls.map((u) => {
         const res = h.network.get(u);
-        if (!res) throw new Error(`addAll failed: ${u}`);
-        c.store.set(u, { body: res._body, type: res._type });
-      }
+        if (!res?.ok) throw new Error(`addAll failed: ${u}`);
+        return [u, { body: res._body, type: res._type }] as const;
+      });
+      for (const [u, entry] of found) c.store.set(u, entry);
     };
     return c;
   };
@@ -156,7 +162,9 @@ async function fire(h: Harness, type: string, event: Record<string, unknown> = {
   };
   for (const fn of h.listeners[type] ?? []) fn(e);
   await Promise.all(waits);
-  return responded ? await responded : undefined;
+  const response = responded ? await responded : undefined;
+  await Promise.all(waits); // a handler may add work once it has responded
+  return response;
 }
 
 const request = (path: string, mode = "cors") => ({
@@ -262,6 +270,64 @@ describe("sw.js install/activate (spec 43 §B)", () => {
     );
     await fire(h, "install");
     expect(h.cache.store.has(BASE + "data/cells/index.json")).toBe(false);
+  });
+});
+
+describe("sw.js never holds a shell without its assets (spec 43 §B)", () => {
+  // The cache is shared: the worker being installed writes where the one in
+  // charge reads. A shell stored ahead of its assets is a blank app offline.
+  const script = (build: string) => `<script src="${BASE}assets/${build}.js"></script>`;
+  let h: Harness;
+  beforeEach(() => {
+    h = loadWorker();
+    h.cache.store.set(BASE, { body: script("A"), type: "text/html" });
+    h.cache.store.set(BASE + "assets/A.js", { body: "", type: "text/javascript" });
+    h.network.set(BASE, fakeResponse(script("B")));
+    h.network.set(BASE + "manifest.webmanifest", fakeResponse("{}", 200, "application/json"));
+    h.network.set(BASE + "icon.svg", fakeResponse("<svg/>", 200, "image/svg+xml"));
+  });
+  const publishB = () =>
+    h.network.set(BASE + "assets/B.js", fakeResponse("", 200, "text/javascript"));
+
+  it("an install that loses the signal half way leaves the old app opening offline", async () => {
+    await expect(fire(h, "install")).rejects.toThrow(); // B's script never arrives
+    h.network.clear();
+    const res = (await fire(h, "fetch", { request: request(BASE, "navigate") })) as {
+      text(): Promise<string>;
+    };
+    expect(await res.text()).toBe(script("A"));
+    expect(h.cache.store.has(BASE + "assets/A.js")).toBe(true);
+  });
+
+  it("an install that completes stores the new shell and its assets", async () => {
+    publishB();
+    await fire(h, "install");
+    expect(h.cache.store.get(BASE)?.body).toBe(script("B"));
+    expect(h.cache.store.has(BASE + "assets/B.js")).toBe(true);
+  });
+
+  it("an install fails on an error page rather than storing it as the shell", async () => {
+    h.network.set(BASE, fakeResponse("<html>500</html>", 500));
+    await expect(fire(h, "install")).rejects.toThrow();
+    expect(h.cache.store.get(BASE)?.body).toBe(script("A"));
+  });
+
+  it("an install reads the shell past the HTTP cache", async () => {
+    // Pages lets it be reused for ten minutes, so the new worker could store
+    // the shell of the build before.
+    publishB();
+    await fire(h, "install");
+    expect(h.modes.get(BASE)).toBe("reload");
+  });
+
+  it("a visit after a deploy keeps the old shell until the new assets are held", async () => {
+    const visit = () => fire(h, "fetch", { request: request(BASE, "navigate") });
+    await visit();
+    expect(h.cache.store.get(BASE)?.body).toBe(script("A"));
+    publishB();
+    await visit();
+    expect(h.cache.store.get(BASE)?.body).toBe(script("B"));
+    expect(h.cache.store.has(BASE + "assets/B.js")).toBe(true);
   });
 });
 

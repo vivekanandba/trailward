@@ -12,6 +12,7 @@ function fakeRegistration(): Registration & {
   fireStateChange(state: string): void;
   posted: string[];
   setWaiting(present: boolean): void;
+  update(): Promise<unknown>;
 } {
   const posted: string[] = [];
   let updateFound: (() => void) | undefined;
@@ -27,6 +28,8 @@ function fakeRegistration(): Registration & {
     // An older worker is in charge, unless a test says this is a first visit.
     active: {} as Registration["active"],
     waiting: null as Registration["waiting"],
+    // The live site has nothing newer, unless a test says it does.
+    update: async (): Promise<unknown> => undefined,
     addEventListener: (_t: "updatefound", fn: () => void) => {
       updateFound = fn;
     },
@@ -47,8 +50,10 @@ function env(over: Partial<SwEnvironment> = {}): SwEnvironment & {
   updates: Array<() => void>;
   reloads: number;
   controllerChange?: () => void;
+  banner: boolean;
 } {
   const updates: Array<() => void> = [];
+  let banner = false;
   let reloads = 0;
   let controllerChange: (() => void) | undefined;
   return {
@@ -58,7 +63,10 @@ function env(over: Partial<SwEnvironment> = {}): SwEnvironment & {
     register: async () => fakeRegistration(),
     pageBuild: undefined,
     buildOf: async () => undefined,
-    onUpdateReady: (apply) => updates.push(apply),
+    onUpdateReady: (apply) => {
+      banner = Boolean(apply);
+      if (apply) updates.push(apply);
+    },
     onControllerChange: (fn) => {
       controllerChange = fn;
     },
@@ -72,11 +80,15 @@ function env(over: Partial<SwEnvironment> = {}): SwEnvironment & {
     get controllerChange() {
       return controllerChange;
     },
+    get banner() {
+      return banner;
+    },
     ...over,
   } as SwEnvironment & {
     updates: Array<() => void>;
     reloads: number;
     controllerChange?: () => void;
+    banner: boolean;
   };
 }
 
@@ -201,6 +213,81 @@ describe("registerServiceWorker (spec 43 §B)", () => {
     await settle();
     expect(buildOf).toHaveBeenCalledWith(reg.waiting);
     expect(e.updates).toHaveLength(1);
+  });
+
+  /** Page on build C, with the worker of B, a deploy it skipped, still waiting. */
+  function olderUpdateWaiting() {
+    const reg = fakeRegistration();
+    const installing = reg.installing;
+    reg.installing = null;
+    reg.setWaiting(true);
+    let build = "B";
+    const e = env({ register: async () => reg, pageBuild: "C", buildOf: async () => build });
+    const startInstall = () => {
+      reg.installing = installing;
+      reg.fireUpdateFound();
+    };
+    const finishInstall = () => {
+      build = "C";
+      reg.installing = null;
+      reg.setWaiting(true);
+      reg.fireStateChange("installed");
+    };
+    return { reg, e, startInstall, finishInstall };
+  }
+
+  it("does NOT offer an older update to a page that is already past it", async () => {
+    // Refresh after B, refresh after C: the page is C while B still waits.
+    // Different is not the same as newer.
+    const { reg, e, startInstall, finishInstall } = olderUpdateWaiting();
+    reg.update = async () => startInstall();
+    await registerServiceWorker(e, "/sw.js");
+    await settle();
+    expect(e.updates).toHaveLength(0);
+    finishInstall();
+    await settle();
+    expect(e.updates).toHaveLength(0);
+  });
+
+  it("does NOT offer one replaced while we were asking", async () => {
+    const { reg, e, startInstall, finishInstall } = olderUpdateWaiting();
+    reg.update = async () => {
+      startInstall();
+      finishInstall();
+    };
+    await registerServiceWorker(e, "/sw.js");
+    await settle();
+    expect(e.updates).toHaveLength(0);
+  });
+
+  it("stays quiet when it cannot check for a newer version", async () => {
+    // No signal. A reload would bring nothing, and the next visit asks again.
+    const { reg, e } = olderUpdateWaiting();
+    reg.update = async () => {
+      throw new TypeError("Failed to fetch");
+    };
+    await registerServiceWorker(e, "/sw.js");
+    await settle();
+    expect(e.updates).toHaveLength(0);
+  });
+
+  it("offers when another tab applies the update while we were asking", async () => {
+    const { reg, e } = olderUpdateWaiting();
+    reg.update = async () => reg.setWaiting(false);
+    await registerServiceWorker(e, "/sw.js");
+    await settle();
+    expect(e.updates).toHaveLength(1);
+  });
+
+  it("withdraws a banner once this page turns out to be the newest", async () => {
+    const { e, startInstall, finishInstall } = olderUpdateWaiting();
+    await registerServiceWorker(e, "/sw.js"); // sw.js still answered with B
+    await settle();
+    expect(e.banner).toBe(true);
+    startInstall();
+    finishInstall();
+    await settle();
+    expect(e.banner).toBe(false);
   });
 
   it("offers the update when the worker does not say which build it is", async () => {
