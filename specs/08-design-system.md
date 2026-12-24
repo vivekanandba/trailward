@@ -21,8 +21,9 @@ polish phase must satisfy.
   filters/detail collapse into accessible panels/sheets (no horizontal scroll, tap targets ≥ 44px).
 - **Given** interactive elements, **when** focused/hovered, **then** there are clear focus rings
   and hover states; color contrast meets WCAG AA for text.
-- **Given** difficulty, **then** Easy/Moderate/Hard map to a fixed, colorblind-friendly trio used
-  everywhere.
+- **Given** difficulty, **then** Easy/Moderate/Hard map to a fixed trio of colors used
+  everywhere. Color is never the only cue: the trio is not separable under red-green color
+  blindness (issue #111), so each use also carries the word or, on the map, a shape (→ 04).
 
 ## Interfaces & data contracts
 

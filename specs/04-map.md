@@ -8,7 +8,7 @@ difficulty-coded markers, and clustering, as the spatial heart of the app.
 ## User stories
 
 - As a **visitor**, I want to see at a glance where treks are relative to my origin and how far.
-- As a **visitor**, I want to tell difficulty apart without clicking (color), and not be
+- As a **visitor**, I want to tell difficulty apart without clicking (color and shape), and not be
   overwhelmed by overlapping pins when zoomed out.
 
 ## Acceptance criteria
@@ -17,8 +17,10 @@ difficulty-coded markers, and clustering, as the spatial heart of the app.
   origin with a marker for the origin and one marker per visible trek.
 - **Given** the radius is R km, **when** rendered, **then** a circle of radius R is drawn from the
   origin and the initial zoom roughly fits that circle.
-- **Given** trek difficulty, **when** markers render, **then** color encodes difficulty
-  (Easy/Moderate/Hard) and discovery-tier pins are visually distinct (e.g. hollow/grey).
+- **Given** trek difficulty, **when** markers render, **then** both color and
+  shape encode difficulty: Easy a circle, Moderate a square, Hard a triangle. A peak with no
+  difficulty gets its own neutral mark, a slate disc with a white dot (issue #111). The legend
+  draws the same marks.
 - **Given** many markers at low zoom, **when** rendered, **then** nearby markers cluster; zooming
   in expands them.
 - **Given** a marker is clicked, **then** it selects that trek (opens detail, → 06) and a popup
@@ -37,9 +39,13 @@ interface TrekMapProps {
   selectedId?: string;
   onSelect(id: string): void;
 }
-// src/lib/icons.ts
-markerIcon(difficulty?: Difficulty, tier?: Tier): L.Icon | L.DivIcon;
+// src/lib/markers.ts — the shapes, shared by the map and its legend
+difficultyMark(difficulty?: Difficulty): Mark; // "circle" | "square" | "triangle" | "dot"
+markPath(mark: Mark, x: number, y: number, r: number): string; // SVG path data
 ```
+
+- A pin stays one SVG `<path>`: the map's renderer swaps the disc's path for the mark's, so
+  thousands of pins cost what plain discs cost.
 
 - Tiles: **CARTO Voyager** (free, no token), with required attribution shown.
 - Clustering via `leaflet.markercluster` (or `react-leaflet-cluster`).
@@ -53,7 +59,7 @@ markerIcon(difficulty?: Difficulty, tier?: Tier): L.Icon | L.DivIcon;
 ## Test cases (TDD checklist)
 
 - Renders origin marker + N trek markers for an N-item fixture (RTL + mocked Leaflet or jsdom).
-- `markerIcon` returns distinct icons per difficulty and a distinct style for `discovery`.
+- Every difficulty, and no difficulty, has its own shape (`src/lib/markers.test.ts`).
 - Clicking a marker calls `onSelect` with the right id.
 - Radius prop change updates the circle radius.
 - E2E (Playwright): default load shows the ring and clustered pins; zoom-in declusters.

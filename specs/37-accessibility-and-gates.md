@@ -16,6 +16,15 @@ solved and this one had not.
   controls forever.
 - **Landmarks.** `<header>` carries `role="banner"` implicitly; the rail/sheet becomes a
   `<nav aria-label>`-free but labelled region; `<main>` already exists. Each is reachable.
+- **The map from the keyboard.** Every pin and cluster in view is a tab stop with a name
+  ("Skandagiri, Moderate, ~62 km"; "12 treks, zoom in") and answers Enter and Space as it does a
+  click. Those drawn just outside the view are not tab stops, so focus never lands off screen.
+  When a pressed cluster zooms away, focus moves to the map rather than being lost. The map
+  itself is a named region.
+- **Sheet handle.** A real button: Enter or Space opens the sheet one step, and from the top
+  returns it to the lowest. The arrow keys still move one step either way.
+- **Section titles are headings.** The titles in the detail panel are level-3 headings under
+  the peak's name, so a screen reader can jump between them.
 - **Live result count.** Changing a filter changes the result count with no announcement
   today. The count becomes an `aria-live="polite"` region so a screen-reader user learns that
   their filter did something.
@@ -73,6 +82,10 @@ solved and this one had not.
   fails the helper (proving the gate enforces).
 - Skip link: present, first in tab order, hidden until focused, moves focus to the results.
 - Result count is inside an `aria-live="polite"` region.
+- Sheet handle: Enter, Space and the arrows (`src/components/ui/Sheet.test.tsx`).
+- Detail section titles are headings (`src/components/TrekDetail.test.tsx`).
+- Map keyboard access: names, Enter and Space on pins and clusters, focus after a zoom, and no
+  tab stop outside the view (`e2e/smoke.spec.ts`).
 
 ## Out of scope
 

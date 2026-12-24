@@ -98,6 +98,21 @@
 .trek-pin {
   filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.5));
 }
+/* A focused pin (spec 37): the tap ring, otherwise invisible, is drawn. Dark
+   over a white glow, so it reads on every basemap; CSS beats the path's own
+   stroke="none". */
+.trek-hit:focus-visible {
+  outline: none;
+  stroke: #1c3927; /* trail-900 */
+  stroke-width: 3;
+  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff);
+}
+.trek-cluster:focus-visible,
+.dark .trek-cluster:focus-visible {
+  outline: 3px solid #1c3927;
+  outline-offset: 0;
+  box-shadow: 0 0 0 5px #fff;
+}
 /* Cluster badge (spec 33): a counted disc, visually distinct from single pins
    (dark brand fill, no difficulty colour) with a full 44px hit area. */
 .trek-cluster {
