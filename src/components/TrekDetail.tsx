@@ -110,6 +110,7 @@ const HILL_FEATURE_LABELS: Record<HillFeature, string> = {
 // reopening a pin (or clicking between pins and back) is instant and doesn't
 // re-hit the APIs.
 const liveEnrichCache = new Map<string, LiveEnrichment>();
+const NOTHING_LIVE: LiveEnrichment = { failed: [] };
 
 // Safe hostname for a source link; falls back to the raw string if the URL is
 // malformed, so one bad source never blanks the panel (spec 00).
@@ -255,8 +256,17 @@ function SunCompass({ times, label }: { times: SunTimes; label: string }) {
 // bars, so colouring them would hide exactly what we want to point at. The
 // season is also stated in text above and the full series sits in the
 // aria-label, so nothing depends on colour alone.
-function RainfallProfile({ monthly, now }: { monthly: number[]; now?: number }) {
-  const dry = driestMonths(monthly);
+// `noSeason` drops the band: up high it would read as a season (spec 46 R2).
+function RainfallProfile({
+  monthly,
+  now,
+  noSeason,
+}: {
+  monthly: number[];
+  now?: number;
+  noSeason: boolean;
+}) {
+  const dry = noSeason ? [] : driestMonths(monthly);
   const drySet = new Set(dry);
   const max = Math.max(...monthly, 1);
   const W = 300;
@@ -289,6 +299,7 @@ function RainfallProfile({ monthly, now }: { monthly: number[]; now?: number }) 
       {spans.map(([a, b]) => (
         <rect
           key={`band-${a}`}
+          data-dry-band
           x={a * slot}
           y={0}
           width={(b - a + 1) * slot}
@@ -372,7 +383,7 @@ export default function TrekDetail({
   const [imageFailed, setImageFailed] = useState(false);
   // Live, on-open enrichment (spec 19) for discovery pins that ship without a
   // baked photo / summary / town — most of the GeoNames set.
-  const [live, setLive] = useState<LiveEnrichment>({});
+  const [live, setLive] = useState<LiveEnrichment>(NOTHING_LIVE);
   const [enriching, setEnriching] = useState(false);
 
   useEffect(() => {
@@ -393,8 +404,9 @@ export default function TrekDetail({
     // fully-baked discovery pin still benefits (wildlife is never baked), but
     // curated treks skip the network entirely.
     const needs = trek.tier === "discovery";
+    setEnriching(false); // the last pin's lookup, if any, no longer counts
     if (!needs) {
-      setLive({});
+      setLive(NOTHING_LIVE);
       return;
     }
     const cached = liveEnrichCache.get(trek.id);
@@ -403,17 +415,21 @@ export default function TrekDetail({
       return;
     }
     let active = true;
-    setLive({});
+    setLive(NOTHING_LIVE);
     setEnriching(true);
-    fetchLiveEnrichment(trek.lat, trek.lng)
+    const left = new AbortController();
+    const show = (e: LiveEnrichment) => active && setLive(e);
+    fetchLiveEnrichment(trek.lat, trek.lng, { onPart: show, signal: left.signal })
       .then((e) => {
-        liveEnrichCache.set(trek.id, e);
-        if (active) setLive(e);
+        // A failed source is asked again next time, not remembered as "none".
+        if (e.failed.length === 0) liveEnrichCache.set(trek.id, e);
+        show(e);
       })
       .catch(() => {})
       .finally(() => active && setEnriching(false));
     return () => {
       active = false;
+      left.abort();
     };
   }, [trek.id, trek.lat, trek.lng, trek.tier]);
 
@@ -560,7 +576,7 @@ export default function TrekDetail({
           <figure className="mb-3">
             <img
               src={image.url}
-              alt={`${trek.name}`}
+              alt={trek.image ? trek.name : `Photo taken near ${trek.name}`}
               loading="lazy"
               onError={() => setImageFailed(true)}
               className="h-44 w-full rounded-lg object-cover"
@@ -635,6 +651,11 @@ export default function TrekDetail({
             Looking for nearby photos & notes…
           </p>
         )}
+        {!image && live.failed.includes("photo") && (
+          <p className="text-xs italic text-trail-500 dark:text-slate-400" role="status">
+            Couldn't check for nearby photos. Reopen to try again.
+          </p>
+        )}
 
         {grade.kind === "high-altitude" && (
           <p className="mt-2 text-sm text-trail-800 dark:text-slate-100">
@@ -689,18 +710,19 @@ export default function TrekDetail({
                 </span>
               )}
             </div>
-            <RainfallProfile monthly={monthlyRain} now={today.m - 1} />
+            <RainfallProfile monthly={monthlyRain} now={today.m - 1} noSeason={noSeason} />
             {seasonLine && (
               <p className="mt-1 text-xs text-trail-700 dark:text-slate-300">{seasonLine}</p>
             )}
             {noSeason && (
               <p className="mt-1 text-xs text-trail-700 dark:text-slate-300">
-                This is rainfall only, not a season to go. Snow and cold matter this high, and we
+                This is rainfall only, not a season to go. Snow and cold can matter here, and we
                 have no data on either.
               </p>
             )}
             <p className="mt-1 text-[11px] text-trail-500 dark:text-slate-400">
-              Mean monthly rainfall, 2022–23 (Open-Meteo). The shaded band marks the driest stretch.
+              Mean monthly rainfall, 2022–23 (Open-Meteo).
+              {!noSeason && " The shaded band marks the driest stretch."}
             </p>
           </div>
         )}
