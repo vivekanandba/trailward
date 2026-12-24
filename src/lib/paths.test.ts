@@ -51,6 +51,33 @@ describe("GUIDED_PATHS (spec 38)", () => {
     expect(viaA).toEqual(applyPath(DEFAULT_FILTERS, b));
   });
 
+  // A reason is a promise about what the filter returns. Each claim is checked
+  // against the preset behind it; a word nothing backs has no business there.
+  it("no reason claims more than its filter guarantees", () => {
+    const claims: [RegExp, (f: ReturnType<typeof applyPath>) => boolean][] = [
+      [/\bnamed?\b/i, (f) => f.namedOnly],
+      [/\beasy\b/i, (f) => f.difficulties.join() === "Easy"],
+      [/\bshort\b/i, (f) => f.trailLengthMaxKm !== undefined || f.durationMaxHrs !== undefined],
+      [/\bhigh-relief\b/i, (f) => f.minReliefM !== undefined],
+      [/\bbefore dawn\b/i, (f) => f.nightOnly],
+      // No filter requires a mapped trail or measures how many people go.
+      [/\bknown way\b|\bfootfall\b|\bhas a (trail|path)\b/i, () => false],
+    ];
+    for (const p of GUIDED_PATHS) {
+      const f = applyPath(DEFAULT_FILTERS, p);
+      for (const [word, holds] of claims) {
+        if (word.test(p.reason)) expect(holds(f), `${p.label}: "${p.reason}" ${word}`).toBe(true);
+      }
+    }
+  });
+
+  it("My first hill admits hills with no mapped trail, and says so", () => {
+    const first = GUIDED_PATHS.find((p) => p.id === "first")!;
+    const noTrail = trek({ id: "a", name: "Easy Hill", estimatedDifficulty: "Easy" });
+    expect(applyFilters([noTrail], origin, applyPath(DEFAULT_FILTERS, first))).toHaveLength(1);
+    expect(first.reason).toMatch(/no mapped trail/i);
+  });
+
   it("each path actually narrows a mixed result set", () => {
     const treks: Trek[] = [
       trek({ id: "easy", name: "Easy Hill", difficulty: "Easy", reliefM: 120 }),

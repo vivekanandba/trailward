@@ -19,17 +19,20 @@ interface FilterBarProps {
   // Show the terrain filters (hidden-gems / min-relief) — only where the peaks
   // in view carry a discoveryScore/relief (spec 15).
   showTerrainFilters?: boolean;
+  // Highest peak within the radius (m): the elevation sliders end just above it,
+  // so they suit 1,700 m hills and 7,800 m ones alike (spec 05).
+  highestM?: number;
 }
 
 const DIFFICULTIES: Difficulty[] = ["Easy", "Moderate", "Hard"];
 const TYPES: TrekType[] = ["Hill", "Monolith", "Cave", "Fort", "Pilgrimage"];
 
 // Bounds for the range controls. The slider maxima double as "no limit": at the
-// top of trail-length / duration the constraint is removed entirely, and a full
-// elevation span omits the elevation filter (so unknown-elevation treks still
+// top of trail-length / duration / elevation the constraint is removed entirely,
+// and a full elevation span omits the elevation filter (so unknown-elevation treks still
 // show — see spec 05).
 const ELEV_MIN = 0;
-const ELEV_MAX = 2000;
+const ELEV_TOP_DEFAULT = 2000; // slider end until the peaks in range are known
 const ELEV_STEP = 50;
 const TRAIL_MAX = 30; // km — slider at max means "Any length"
 const DURATION_MAX = 12; // h — slider at max means "Any duration"
@@ -54,6 +57,7 @@ export default function FilterBar({
   showDuration = true,
   maxRadiusKm = 150,
   showTerrainFilters = false,
+  highestM = ELEV_TOP_DEFAULT,
 }: FilterBarProps) {
   const patch = (p: Partial<FilterState>) => onChange({ ...filters, ...p });
 
@@ -93,10 +97,17 @@ export default function FilterBar({
         : [...filters.types, t],
     });
 
-  const [elevMin, elevMax] = filters.elevation ?? [ELEV_MIN, ELEV_MAX];
+  const [elevMin, elevMax] = filters.elevation ?? [ELEV_MIN, Infinity];
+  const toStep = (m: number) => Math.ceil(m / ELEV_STEP) * ELEV_STEP;
+  // One step past a minimum set elsewhere (a link, another origin), so its
+  // thumb still shows where it is.
+  const elevTop = Math.max(toStep(highestM), toStep(elevMin) + ELEV_STEP);
+  const maxThumb = Math.min(elevMax, elevTop);
+  // The top stop is "no upper limit", never the number it happens to sit on.
+  const maxFromThumb = (v: number) => (v >= elevTop ? Infinity : v);
   const setElevation = (min: number, max: number) => {
     // A full span means "no elevation filter": drop the key entirely.
-    if (min <= ELEV_MIN && max >= ELEV_MAX) {
+    if (min <= ELEV_MIN && max === Infinity) {
       const { elevation: _drop, ...rest } = filters;
       void _drop;
       onChange(rest);
@@ -229,27 +240,36 @@ export default function FilterBar({
         <div className="flex items-center justify-between text-sm">
           <span className="font-medium text-trail-800 dark:text-slate-100">Elevation</span>
           <span className="tabular-nums text-trail-600 dark:text-slate-400">
-            {elevMin <= ELEV_MIN && elevMax >= ELEV_MAX ? "Any" : `${elevMin}–${elevMax} m`}
+            {filters.elevation === undefined
+              ? "Any"
+              : elevMax === Infinity
+                ? `${elevMin} m and up`
+                : `${elevMin}–${elevMax} m`}
           </span>
         </div>
         <div className="mt-2 flex items-center gap-2">
           <input
             type="range"
             min={ELEV_MIN}
-            max={elevMax}
+            max={Math.min(maxThumb, elevTop - ELEV_STEP)}
             step={ELEV_STEP}
             value={elevMin}
-            onChange={(e) => setElevation(Math.min(Number(e.target.value), elevMax), elevMax)}
+            onChange={(e) =>
+              setElevation(Math.min(Number(e.target.value), maxThumb), maxFromThumb(maxThumb))
+            }
             aria-label="Minimum elevation in metres"
             className="w-full accent-trail-600"
           />
           <input
             type="range"
-            min={elevMin}
-            max={ELEV_MAX}
+            min={Math.floor(elevMin / ELEV_STEP) * ELEV_STEP}
+            max={elevTop}
             step={ELEV_STEP}
-            value={elevMax}
-            onChange={(e) => setElevation(elevMin, Math.max(Number(e.target.value), elevMin))}
+            value={maxThumb}
+            onChange={(e) =>
+              setElevation(elevMin, maxFromThumb(Math.max(Number(e.target.value), elevMin)))
+            }
+            aria-valuetext={elevMax === Infinity ? "No upper limit" : `${elevMax} m`}
             aria-label="Maximum elevation in metres"
             className="w-full accent-trail-600"
           />

@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Trek } from "./lib/trek";
 import { loadOrigin, saveOrigin } from "./lib/origin";
-import { DEFAULT_FILTERS, applyFilters, type FilterState } from "./lib/filters";
+import {
+  DEFAULT_FILTERS,
+  applyFilters,
+  hiddenGemIds,
+  highestInRange,
+  type FilterState,
+} from "./lib/filters";
 import { decodeState, encodeState } from "./lib/urlState";
 import { PRESET_ORIGINS } from "./lib/cities";
 import TrekMap from "./components/TrekMap";
@@ -270,7 +276,15 @@ export default function App() {
     () => baseTreks.some((t) => t.discoveryScore !== undefined || t.reliefM !== undefined),
     [baseTreks],
   );
-  const stats = useMemo(() => regionStats(visible), [visible]);
+  const gems = useMemo(
+    () => hiddenGemIds(baseTreks, origin, filters.radiusKm),
+    [baseTreks, origin, filters.radiusKm],
+  );
+  const stats = useMemo(() => regionStats(visible, gems), [visible, gems]);
+  const highestM = useMemo(
+    () => highestInRange(baseTreks, origin, filters.radiusKm),
+    [baseTreks, origin, filters.radiusKm],
+  );
   // GeoNames listed summits can push a region past several thousand pins. The map
   // culls to the viewport, but the list rail would choke rendering them all — so
   // cap the rows (data order is curated → ranked discovery → listed, so the top
@@ -411,6 +425,7 @@ export default function App() {
       showDuration={showDuration}
       maxRadiusKm={maxRadiusKm}
       showTerrainFilters={showTerrainFilters}
+      highestM={highestM}
     />
   );
 

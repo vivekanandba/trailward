@@ -26,7 +26,11 @@ export function encodeState(origin: Origin, filters: FilterState, selectedId?: s
   if (filters.radiusKm !== DEFAULT_FILTERS.radiusKm) p.set("r", String(filters.radiusKm));
   if (filters.difficulties.length) p.set("d", filters.difficulties.join(","));
   if (filters.types.length) p.set("t", filters.types.join(","));
-  if (filters.elevation) p.set("e", `${filters.elevation[0]}-${filters.elevation[1]}`);
+  if (filters.elevation) {
+    // "500-" is a minimum with no upper limit; "500-2000" keeps both ends.
+    const [min, max] = filters.elevation;
+    p.set("e", `${min}-${max === Infinity ? "" : max}`);
+  }
   if (filters.trailLengthMaxKm !== undefined) p.set("tl", String(filters.trailLengthMaxKm));
   if (filters.durationMaxHrs !== undefined) p.set("du", String(filters.durationMaxHrs));
   if (filters.permitRequired !== undefined) p.set("p", filters.permitRequired ? "1" : "0");
@@ -68,8 +72,13 @@ export function decodeState(params: URLSearchParams): UrlState {
   }
   const e = params.get("e");
   if (e) {
-    const [mn, mx] = e.split("-").map(Number);
-    if (Number.isFinite(mn) && Number.isFinite(mx)) filters.elevation = [mn, mx];
+    const [lo, hi] = e.split("-");
+    const mn = Number(lo);
+    if (hi === "") {
+      if (Number.isFinite(mn) && mn > 0) filters.elevation = [mn, Infinity];
+    } else if (Number.isFinite(mn) && Number.isFinite(Number(hi))) {
+      filters.elevation = [mn, Number(hi)];
+    }
   }
   const tl = params.get("tl");
   if (tl !== null && Number.isFinite(Number(tl))) filters.trailLengthMaxKm = Number(tl);

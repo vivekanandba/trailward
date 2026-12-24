@@ -21,6 +21,9 @@ elevation, type, and other constraints — with the map, list, and count always 
 - **Given** the elevation dual-slider [min,max], **when** set, **then** only treks with
   `elevationM` in range show; treks lacking elevation are excluded only if an elevation filter is
   active (documented behavior).
+- **Given** the elevation sliders, **then** they end just above the highest peak within the radius,
+  and the top stop of the maximum means **no upper limit**. Moving only the minimum never hides a
+  higher peak. In the URL that is `e=500-`; a link with both ends (`e=500-2000`) keeps both.
 - **Given** any filter state, **when** "Reset" is clicked, **then** all filters return to defaults
   (radius to its default, others cleared) and full results show.
 - **Given** filters that match nothing, **then** the UI shows an explicit empty state, not a blank
@@ -32,7 +35,7 @@ elevation, type, and other constraints — with the map, list, and count always 
 export interface FilterState {
   radiusKm: number; // default 100
   difficulties: Difficulty[]; // empty = all
-  elevation?: [number, number];
+  elevation?: [number, number]; // max Infinity = no upper limit
   trailLengthMaxKm?: number;
   durationMaxHrs?: number;
   types: TrekType[]; // empty = all
@@ -68,11 +71,19 @@ straight line` (`formatTrip`). The map tooltip appends "by road" only to a road 
   from Bengaluru whatever the origin, in the filter, the tooltip and the detail. From Mysuru,
   Skandagiri was listed at 67.6 km and passed a 100 km radius; it is ~176 km away.
 
+- **Defect fixed (2026-12-24):** the elevation sliders ended at a fixed 2,000 m, and moving only
+  the minimum applied that end as a limit. Around Kedarnath 2,033 peaks became 600 and the highest
+  fell from 7,791 m to 1,999 m; 14,593 records stand above 2,000 m.
+
 ## Test cases (TDD checklist)
 
 - `applyFilters` AND-composition: radius + difficulty + nightOnly returns only matching set.
 - Radius boundary: trek exactly at R is included; R−ε excludes it.
 - Elevation range inclusive bounds; unknown-elevation handling matches the documented rule.
+- `src/lib/filters.test.ts`: an open top keeps every higher peak; `highestInRange` respects the
+  radius. `src/lib/urlState.test.ts`: `e=500-` round-trips and an old two-ended link is unchanged.
+- `src/components/FilterBar.test.tsx`: moving only the minimum sets no upper limit; the sliders
+  scale to the highest peak in range; the top stop is reachable and clears the limit.
 - Free-text matches name and `nearestTown`, case-insensitive.
 - `src/lib/distance.test.ts` → `tripDistance`: road distance and drive time from Bengaluru; the
   straight line from another origin and from a live location ~350 m away; the straight line when

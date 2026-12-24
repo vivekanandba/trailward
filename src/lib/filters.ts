@@ -6,21 +6,24 @@ import type { Difficulty, Origin, Trek, TrekType } from "./trek";
 export interface FilterState {
   radiusKm: number; // default 100
   difficulties: Difficulty[]; // empty = all
-  elevation?: [number, number];
+  elevation?: [number, number]; // max Infinity = no upper limit
   trailLengthMaxKm?: number;
   durationMaxHrs?: number;
   types: TrekType[]; // empty = all
   nightOnly: boolean;
   permitRequired?: boolean; // undefined = any
   query: string; // free-text on name/town
-  hiddenGemsOnly: boolean; // discoveryScore >= HIDDEN_GEM_MIN (spec 15)
+  hiddenGemsOnly: boolean; // see hiddenGemIds (spec 15)
   minReliefM?: number; // keep peaks with reliefM >= this (rugged filter)
   namedOnly: boolean; // hide "Unnamed …" terrain-detected pins (spec 31)
   climbedOnly: boolean; // only the peaks this person ticked (spec 44 R16)
 }
 
-// A discovery peak at/above this score counts as a "hidden gem".
-export const HIDDEN_GEM_MIN = 0.7;
+// Hidden gems (spec 15). The score alone cannot pick them: it saturates, so
+// most of the dataset is at/above the minimum and thousands tie at the top.
+export const HIDDEN_GEM_MIN = 0.7; // a gem scores at least this…
+export const HIDDEN_GEM_SHARE = 0.1; // …is in the best tenth of the named peaks in range…
+export const LANDMARK_SHARE = 0.05; // …and is not among the tallest summits in range.
 
 export const DEFAULT_FILTERS: FilterState = {
   radiusKm: 100,
@@ -47,6 +50,57 @@ function maxDurationHrs(durationHrs?: string): number {
   return Math.max(...nums.map(Number));
 }
 
+/** Highest known elevation within the radius; undefined when none is known. */
+export function highestInRange(
+  treks: Trek[],
+  origin: Origin,
+  radiusKm: number,
+): number | undefined {
+  let highest: number | undefined;
+  for (const t of treks) {
+    if (t.elevationM === undefined || t.elevationM <= (highest ?? -Infinity)) continue;
+    if (distanceKmOf(origin, t) <= radiusKm) highest = t.elevationM;
+  }
+  return highest;
+}
+
+// Documented elsewhere, so not hidden: ours by hand, a listed monument, or a
+// summit Wikidata has an item for (spec 18).
+const isDocumented = (t: Trek): boolean =>
+  t.tier === "curated" ||
+  t.heritage !== undefined ||
+  t.sources.some((s) => s.includes("wikidata.org"));
+
+/**
+ * The hidden gems within the radius, best first (spec 15). Ranked against the
+ * peaks around them, not the whole country, and before any other filter, so a
+ * filter only ever narrows the gems. The tallest summits in range are left out:
+ * no field records fame, but an area's highest peaks are its landmarks.
+ */
+export function hiddenGemIds(treks: Trek[], origin: Origin, radiusKm: number): Set<string> {
+  const near = treks.filter((t) => distanceKmOf(origin, t) <= radiusKm);
+  // A typed array sorts natively: this runs on every step of the radius slider.
+  const heights = Float64Array.from(
+    near.filter((t) => t.elevationM !== undefined),
+    (t) => t.elevationM!,
+  ).sort();
+  const landmarkM =
+    heights[heights.length - Math.ceil(heights.length * LANDMARK_SHARE)] ?? Infinity;
+  const named = near.filter((t) => t.discoveryScore !== undefined && !t.name.startsWith("Unnamed"));
+  const gems = named
+    .filter(
+      (t) =>
+        t.discoveryScore! >= HIDDEN_GEM_MIN && (t.elevationM ?? 0) < landmarkM && !isDocumented(t),
+    )
+    .sort(
+      (a, b) =>
+        b.discoveryScore! - a.discoveryScore! ||
+        (b.reliefM ?? -1) - (a.reliefM ?? -1) ||
+        (a.id < b.id ? -1 : 1),
+    );
+  return new Set(gems.slice(0, Math.ceil(named.length * HIDDEN_GEM_SHARE)).map((t) => t.id));
+}
+
 /**
  * Return the treks satisfying every active filter (logical AND). A filter at
  * its default (empty array / undefined) imposes no constraint. When a filter
@@ -60,6 +114,7 @@ export function applyFilters(
   climbed: ReadonlySet<string> = new Set(),
 ): Trek[] {
   const q = f.query.trim().toLowerCase();
+  const gems = f.hiddenGemsOnly ? hiddenGemIds(treks, origin, f.radiusKm) : undefined;
 
   return treks.filter((t) => {
     if (distanceKmOf(origin, t) > f.radiusKm) return false;
@@ -98,7 +153,7 @@ export function applyFilters(
       if (!hay.includes(q)) return false;
     }
 
-    if (f.hiddenGemsOnly && (t.discoveryScore ?? 0) < HIDDEN_GEM_MIN) return false;
+    if (gems && !gems.has(t.id)) return false;
 
     if (f.namedOnly && t.name.startsWith("Unnamed")) return false;
     if (f.climbedOnly && !climbed.has(t.id)) return false;

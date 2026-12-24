@@ -27,7 +27,7 @@ export const GUIDED_PATHS: GuidedPath[] = [
   {
     id: "first",
     label: "My first hill",
-    reason: "Easy, short climbs with a name and a known way up.",
+    reason: "Named hills rated easy. Many have no mapped trail, so ask about the way up first.",
     filters: { difficulties: ["Easy"], namedOnly: true, radiusKm: 100 },
   },
   {
@@ -39,7 +39,8 @@ export const GUIDED_PATHS: GuidedPath[] = [
   {
     id: "gems",
     label: "Hidden gems",
-    reason: "Named summits that rank high on terrain and low on footfall.",
+    reason:
+      "Named summits with the best terrain around, leaving out the tallest and best documented.",
     filters: { hiddenGemsOnly: true, namedOnly: true },
   },
 ];

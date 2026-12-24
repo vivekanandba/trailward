@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { DEFAULT_FILTERS, applyFilters, countByDifficulty, type FilterState } from "./filters";
+import {
+  DEFAULT_FILTERS,
+  applyFilters,
+  countByDifficulty,
+  hiddenGemIds,
+  highestInRange,
+  type FilterState,
+} from "./filters";
 import { DEFAULT_ORIGIN, type Origin, type Trek } from "./trek";
 
 const origin = DEFAULT_ORIGIN;
@@ -110,6 +117,29 @@ describe("applyFilters — elevation range (inclusive bounds)", () => {
   it("keeps treks within [min,max] inclusive and excludes unknowns when active", () => {
     const out = applyFilters(treks, origin, filters({ elevation: [1200, 1600] }));
     expect(out.map((t) => t.id)).toEqual(["mid", "high"]);
+  });
+
+  it("an open top keeps every peak above the minimum, however high", () => {
+    const himalaya = [...treks, trek({ id: "nanda-devi", distanceKm: 1, elevationM: 7791 })];
+    const out = applyFilters(himalaya, origin, filters({ elevation: [1200, Infinity] }));
+    expect(out.map((t) => t.id)).toEqual(["mid", "high", "nanda-devi"]);
+  });
+});
+
+describe("highestInRange", () => {
+  const treks = [
+    trek({ id: "near", distanceKm: 10, elevationM: 1712 }),
+    trek({ id: "far", distanceKm: 200, elevationM: 2678 }),
+    trek({ id: "noele", distanceKm: 1 }),
+  ];
+
+  it("is the highest known elevation within the radius", () => {
+    expect(highestInRange(treks, origin, 100)).toBe(1712);
+    expect(highestInRange(treks, origin, 250)).toBe(2678);
+  });
+
+  it("is undefined when nothing in range has an elevation", () => {
+    expect(highestInRange(treks, origin, 5)).toBeUndefined();
   });
 });
 
@@ -224,6 +254,105 @@ describe("applyFilters — terrain filters (spec 15)", () => {
     expect(
       applyFilters(withUnnamed, origin, filters({ namedOnly: true })).map((t) => t.id),
     ).toEqual(["gem", "meh", "curated-noscore"]);
+  });
+});
+
+describe("hiddenGemIds (spec 15)", () => {
+  // Forty named peaks, all tied at the top score, 1,000 m to 1,039 m high.
+  const tied = Array.from({ length: 40 }, (_, i) =>
+    trek({
+      id: `p${String(i).padStart(2, "0")}`,
+      name: `Peak ${i}`,
+      distanceKm: 1,
+      tier: "discovery",
+      discoveryScore: 0.94,
+      elevationM: 1000 + i,
+      reliefM: 200 + ((i * 7) % 40),
+    }),
+  );
+  const ids = (treks: Trek[], radiusKm = 100) => [...hiddenGemIds(treks, origin, radiusKm)];
+
+  it("caps the share, so a tie at the top score is not all gems", () => {
+    expect(ids(tied)).toHaveLength(4); // a tenth of 40
+  });
+
+  it("breaks ties by relief, and does not depend on the input order", () => {
+    const top = tied
+      .filter((t) => t.elevationM! < 1038) // the two tallest are landmarks
+      .sort((a, b) => b.reliefM! - a.reliefM!)
+      .slice(0, 4)
+      .map((t) => t.id);
+    expect(ids(tied)).toEqual(top);
+    expect(ids([...tied].reverse())).toEqual(top);
+  });
+
+  it("settles a full tie by id, whatever the input order", () => {
+    const same = tied.map((t) => ({ ...t, reliefM: 300 }));
+    expect(ids(same)).toEqual(["p00", "p01", "p02", "p03"]);
+    expect(ids([...same].reverse())).toEqual(["p00", "p01", "p02", "p03"]);
+  });
+
+  it("leaves out the tallest summits around: they are the landmarks", () => {
+    const central = trek({
+      id: "kangchenjunga-central",
+      name: "Kangchenjunga Central",
+      distanceKm: 1,
+      tier: "discovery",
+      discoveryScore: 0.94,
+      elevationM: 7811,
+      reliefM: 674,
+    });
+    const out = ids([...tied, central]);
+    expect(out).not.toContain("kangchenjunga-central");
+    expect(out.length).toBeGreaterThan(0);
+  });
+
+  it("leaves out peaks that are already documented", () => {
+    const rest = { distanceKm: 1, discoveryScore: 0.94, elevationM: 900, reliefM: 700 };
+    const known = [
+      trek({ ...rest, id: "curated" }),
+      trek({ ...rest, id: "heritage", tier: "discovery", heritage: "Monument" }),
+      trek({
+        ...rest,
+        id: "wikidata",
+        tier: "discovery",
+        sources: ["https://www.wikidata.org/wiki/Q485550"],
+      }),
+    ];
+    const out = ids([...tied, ...known]);
+    for (const k of known) expect(out, k.id).not.toContain(k.id);
+  });
+
+  it("never picks an unnamed pin or a low score, even to fill the share", () => {
+    const treks = [
+      trek({ id: "d12-x", name: "Unnamed peak (~900 m)", distanceKm: 1, discoveryScore: 0.94 }),
+      trek({ id: "flat", tier: "discovery", distanceKm: 1, discoveryScore: 0.69 }),
+    ].map((t) => ({ ...t, tier: "discovery" as const }));
+    expect(ids(treks)).toEqual([]);
+  });
+
+  it("ranks within the radius only", () => {
+    const better = trek({
+      id: "far",
+      distanceKm: 300,
+      tier: "discovery",
+      discoveryScore: 0.99,
+      elevationM: 900,
+    });
+    expect(ids([...tied, better])).not.toContain("far");
+    expect(ids([...tied, better], 400)).toContain("far");
+  });
+
+  it("other filters narrow the gems and never promote new ones", () => {
+    const gems = ids(tied);
+    const out = applyFilters(
+      tied,
+      origin,
+      filters({ hiddenGemsOnly: true, elevation: [1020, Infinity] }),
+    ).map((t) => t.id);
+    expect(out.length).toBeGreaterThan(0);
+    expect(out.length).toBeLessThan(gems.length);
+    for (const id of out) expect(gems).toContain(id);
   });
 });
 

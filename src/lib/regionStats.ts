@@ -11,10 +11,13 @@ export interface RegionStats {
   topGem?: { name: string; score: number };
 }
 
-export function regionStats(treks: Trek[]): RegionStats {
+/** `gems`: the ids from hiddenGemIds, best first (spec 15). */
+export function regionStats(treks: Trek[], gems: ReadonlySet<string>): RegionStats {
   const spread: Record<Difficulty, number> = { Easy: 0, Moderate: 0, Hard: 0 };
   let highestM: number | undefined;
   let maxReliefM: number | undefined;
+  const gemRank = new Map([...gems].map((id, i) => [id, i]));
+  let topRank = Infinity;
   let topGem: { name: string; score: number } | undefined;
 
   for (const t of treks) {
@@ -22,7 +25,9 @@ export function regionStats(treks: Trek[]): RegionStats {
     if (diff) spread[diff] += 1;
     if (t.elevationM !== undefined) highestM = Math.max(highestM ?? -Infinity, t.elevationM);
     if (t.reliefM !== undefined) maxReliefM = Math.max(maxReliefM ?? -Infinity, t.reliefM);
-    if (t.discoveryScore !== undefined && (!topGem || t.discoveryScore > topGem.score)) {
+    const rank = gemRank.get(t.id) ?? Infinity;
+    if (t.discoveryScore !== undefined && rank < topRank) {
+      topRank = rank;
       topGem = { name: t.name, score: t.discoveryScore };
     }
   }
