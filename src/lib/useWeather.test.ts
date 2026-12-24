@@ -1,0 +1,147 @@
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
+import { act, cleanup, renderHook } from "@testing-library/react";
+import { useWeather } from "./useWeather";
+import captured from "./__fixtures__/open-meteo-forecast.json";
+
+interface Call {
+  url: string;
+  signal: AbortSignal;
+  answer(body: unknown): Promise<void>;
+  fail(): Promise<void>;
+}
+let calls: Call[];
+
+const setOnline = (on: boolean) => vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(on);
+
+/** The captured reply, with its current temperature replaced to tell two apart. */
+const replyAt = (tempC: number) => ({
+  ...captured.reply,
+  current: { ...captured.reply.current, temperature_2m: tempC },
+});
+
+beforeEach(() => {
+  calls = [];
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-24T18:25:00Z")); // 23:55 IST, Thursday
+  vi.stubGlobal("fetch", (url: string, init: { signal: AbortSignal }) => {
+    return new Promise((resolve, reject) => {
+      init.signal.addEventListener("abort", () => reject(new Error("aborted")));
+      calls.push({
+        url,
+        signal: init.signal,
+        answer: (body) => act(async () => resolve({ ok: true, json: async () => body })),
+        fail: () => act(async () => reject(new TypeError("Failed to fetch"))),
+      });
+    });
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("useWeather (spec 06)", () => {
+  it("loads, then gives the forecast and India's date", async () => {
+    const { result } = renderHook(() => useWeather(13.37, 77.68, 1478));
+    expect(result.current.status).toBe("loading");
+    expect(calls[0].url).toContain("elevation=1478");
+    await calls[0].answer(captured.reply);
+    expect(result.current).toMatchObject({ status: "ready", today: "2026-12-24" });
+    expect(result.current.weather?.days).toHaveLength(8);
+  });
+
+  it("never shows one trek's weather on another", async () => {
+    const seen: string[] = [];
+    const { result, rerender } = renderHook(
+      ({ lat }) => {
+        const w = useWeather(lat, 77);
+        seen.push(`${lat}:${w.weather?.tempC ?? w.status}`);
+        return w;
+      },
+      { initialProps: { lat: 10 } },
+    );
+    await calls[0].answer(replyAt(1));
+    rerender({ lat: 11 });
+    // Not even in the first render, before the effect has run.
+    expect(seen).not.toContain("11:1");
+    expect(result.current.status).toBe("loading");
+
+    rerender({ lat: 12 });
+    expect(calls[1].signal.aborted).toBe(true);
+    await calls[2].answer(replyAt(3));
+    expect(result.current.weather?.tempC).toBe(3);
+  });
+
+  it("ignores a late answer even when the request could not be stopped", async () => {
+    const resolvers: ((v: unknown) => void)[] = [];
+    vi.stubGlobal("fetch", () => new Promise((r) => resolvers.push(r)));
+    const { result, rerender } = renderHook(({ lat }) => useWeather(lat, 77), {
+      initialProps: { lat: 10 },
+    });
+    rerender({ lat: 11 });
+    await act(async () => resolvers[1]({ ok: true, json: async () => replyAt(2) }));
+    await act(async () => resolvers[0]({ ok: true, json: async () => replyAt(1) }));
+    expect(result.current.weather?.tempC).toBe(2);
+  });
+
+  it("tells a failed request from an answer with no forecast in it", async () => {
+    const a = renderHook(() => useWeather(10, 77));
+    await calls[0].fail();
+    expect(a.result.current.status).toBe("failed");
+    const b = renderHook(() => useWeather(11, 77));
+    await calls[1].answer({});
+    expect(b.result.current.status).toBe("unavailable");
+  });
+
+  it("gives up on a request that never answers", async () => {
+    const { result } = renderHook(() => useWeather(10, 77));
+    await act(async () => vi.advanceTimersByTime(14_999));
+    expect(result.current.status).toBe("loading");
+    await act(async () => vi.advanceTimersByTime(1));
+    expect(result.current.status).toBe("failed");
+  });
+
+  it("says offline, and asks again when the connection returns", async () => {
+    const online = setOnline(false);
+    const { result } = renderHook(() => useWeather(10, 77));
+    await calls[0].fail();
+    expect(result.current.status).toBe("offline");
+    online.mockReturnValue(true);
+    act(() => void window.dispatchEvent(new Event("online")));
+    expect(result.current.status).toBe("loading");
+    await calls[1].answer(captured.reply);
+    expect(result.current.status).toBe("ready");
+    // A forecast already on screen is not fetched again by a flapping signal.
+    act(() => void window.dispatchEvent(new Event("online")));
+    expect(calls).toHaveLength(2);
+  });
+
+  it("drops yesterday and asks again when midnight passes in India", async () => {
+    const { result } = renderHook(() => useWeather(10, 77));
+    await calls[0].answer(captured.reply);
+    await act(async () => vi.advanceTimersByTime(6 * 60_000));
+    expect(result.current.today).toBe("2026-12-25");
+    expect(calls).toHaveLength(2);
+    // The same reply, as if served from just before midnight.
+    await calls[1].answer(captured.reply);
+    expect(result.current.weather?.days[0].date).toBe("2026-12-25");
+  });
+
+  it("notices the new day when a sleeping tab is shown again", async () => {
+    const { result } = renderHook(() => useWeather(10, 77));
+    await calls[0].answer(captured.reply);
+    vi.setSystemTime(new Date("2026-12-25T06:00:00Z")); // timers slept through midnight
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    expect(result.current.today).toBe("2026-12-25");
+  });
+
+  it("leaves no timer behind", async () => {
+    const { unmount } = renderHook(() => useWeather(10, 77));
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(calls[0].signal.aborted).toBe(true);
+  });
+});
