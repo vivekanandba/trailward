@@ -9,6 +9,7 @@
  */
 import { toDms } from "../../src/lib/coords";
 import { googleMapsDirectionsUrl } from "../../src/lib/directions";
+import { gradeLabel, gradeOf, NO_SEASON, seasonOf, seasonWithheld } from "../../src/lib/altitude";
 import type { Trek } from "../../src/lib/trek";
 import { absoluteUrl, jsonLdScript, trekJsonLd } from "../../src/lib/seo";
 
@@ -74,20 +75,26 @@ const row = (label: string, value?: string | number | false): string =>
  */
 export function renderTrekPage(trek: Trek, slug: string, dataAsOf?: string): string {
   const canonical = absoluteUrl(`t/${slug}/`);
-  const kind = trek.difficulty ?? trek.estimatedDifficulty;
+  const grade = gradeOf(trek);
+  // Up high neither the slope grade nor the rainfall season is said (spec 46).
+  const noSeason = seasonWithheld(trek);
+  const difficulty =
+    grade.kind === "estimated"
+      ? `${grade.difficulty} (estimated)`
+      : grade.kind !== "unknown" && gradeLabel(trek);
   const title = `${trek.name}${trek.elevationM ? ` (${trek.elevationM} m)` : ""} — Trailward`;
   const description =
     trek.highlights ??
     trek.historicalNote?.text ??
     `${trek.name} — a summit in India${trek.nearestTown ? `, near ${trek.nearestTown}` : ""}${
       trek.elevationM ? `, ${trek.elevationM} m` : ""
-    }. Terrain, best season and directions on Trailward.`;
+    }. Terrain${noSeason ? "" : ", best season"} and directions on Trailward.`;
 
   const facts = [
     row("Elevation", trek.elevationM !== undefined && `${trek.elevationM} m`),
-    row("Difficulty", kind !== undefined && (trek.difficulty ? kind : `${kind} (estimated)`)),
+    row("Difficulty", difficulty),
     row("Type", trek.type?.join(", ")),
-    row("Best season", trek.bestSeason),
+    row("Best season", noSeason ? NO_SEASON : seasonOf(trek)),
     row("Nearest town", trek.nearestTown),
     row("Ground cover", trek.landCover),
     row("Local relief", trek.reliefM !== undefined && `${trek.reliefM} m`),

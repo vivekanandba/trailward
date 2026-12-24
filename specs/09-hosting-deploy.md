@@ -16,6 +16,10 @@ validates and all tests pass**.
 - **Given** a push to `main`, **when** CI runs, **then** jobs `quality`, `validate-data`, `test`
   (typecheck + unit with coverage), `e2e` and `e2e-static` run; the `build` + `deploy` jobs run
   **only if all five pass**, and `verify-deploy` then reads the live site back.
+- **Given** a run on `main` in which any job failed, **then** `report-failure` opens, or comments
+  on, the one issue "Deploy to GitHub Pages is failing", and the next good deploy closes it
+  (spec 10). The refresh and name suggestions dispatch this workflow as the bot, so nobody was
+  told when a deploy of their data went red. A run cancelled by a newer push reports nothing.
 - **Given** the build, **when** assets are emitted, **then** Vite `base: '/trailward/'` makes JS,
   CSS, and Leaflet marker images resolve at `https://<user>.github.io/trailward/`.
 - **Given** a deep link is refreshed on Pages, **when** there's no server route, **then** the app
@@ -41,6 +45,8 @@ validates and all tests pass**.
   - `build`: `needs: [quality, validate-data, test, e2e, e2e-static]` → `npm run build` → upload Pages artifact
   - `deploy`: `needs: build` → `actions/deploy-pages`
   - `verify-deploy`: `needs: deploy` → `npm run check:deploy -- --sha "$GITHUB_SHA" --previous …`, which reads the live site back (spec 42)
+  - `report-failure`: `needs` every job above → `report-failure.yml` with `failure` if any failed (a
+    failed gate leaves `verify-deploy` skipped, so its result alone is not the run's)
 - Pages source = **GitHub Actions** (set once in repo Settings → Pages).
 
 ## Edge cases & error states

@@ -4,7 +4,9 @@
  */
 import type { Frontmatter } from "./markdown";
 import { esc } from "./trekPage";
+import { seasonOf } from "../../src/lib/altitude";
 import { absoluteUrl } from "../../src/lib/seo";
+import type { Trek } from "../../src/lib/trek";
 
 const STYLE = `
 :root{color-scheme:light dark;--ink:#1c3927;--bg:#f0f7f1;--muted:#4b5f52;--card:#fff;--line:#d9e6dc}
@@ -96,7 +98,7 @@ export interface DatasetStats {
 }
 
 export function datasetStats(
-  treks: { name: string; tier: string; bestSeason?: string; landCover?: string }[],
+  treks: Pick<Trek, "name" | "tier" | "bestSeason" | "landCover" | "elevationM" | "lat">[],
   pages: number,
 ): DatasetStats {
   const named = treks.filter((t) => !t.name.startsWith("Unnamed")).length;
@@ -105,7 +107,7 @@ export function datasetStats(
     curated: treks.filter((t) => t.tier === "curated").length,
     named,
     unnamed: treks.length - named,
-    withSeason: treks.filter((t) => t.bestSeason !== undefined).length,
+    withSeason: treks.filter((t) => seasonOf(t) !== undefined).length,
     withCover: treks.filter((t) => t.landCover !== undefined).length,
     pages,
   };
