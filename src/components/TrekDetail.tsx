@@ -1,7 +1,16 @@
 import { useEffect, useState } from "react";
 import type { HillFeature, Origin, Trek } from "../lib/trek";
 import { distanceFrom, formatTrip, tripDistance } from "../lib/distance";
-import { difficultyColor, difficultyLabel } from "../lib/difficulty";
+import {
+  gradedDifficulty,
+  gradeLabel,
+  gradeOf,
+  NO_SEASON,
+  seasonOf,
+  seasonWithheld,
+  UNGRADED_FROM_M,
+} from "../lib/altitude";
+import { difficultyColor } from "../lib/difficulty";
 import { googleMapsDirectionsUrl } from "../lib/directions";
 import { toDms } from "../lib/coords";
 import { getWeather, type WeatherNow } from "../lib/weather";
@@ -415,7 +424,9 @@ export default function TrekDetail({
   const today = istToday();
   const sun = sunTimes(trek.lat, trek.lng, today.y, today.m, today.d);
   const sunLine = sunSentence(sun);
-  const seasonLine = seasonSentence(monthlyRain, today.m - 1);
+  // Up high, rainfall is shown as rainfall and nothing more (spec 46).
+  const noSeason = seasonWithheld(trek);
+  const seasonLine = noSeason ? undefined : seasonSentence(monthlyRain, today.m - 1);
 
   // Prefer baked data; fall back to whatever the live fetch found.
   const image = trek.image ?? live.image;
@@ -434,13 +445,11 @@ export default function TrekDetail({
   }, []);
   // For discovery peaks with no curated difficulty, colour + label by the
   // terrain-estimated difficulty (kept honest with an "est." prefix).
-  const shownDifficulty = trek.difficulty ?? trek.estimatedDifficulty;
-  const color = difficultyColor(shownDifficulty);
-  const difficultyText = trek.difficulty
-    ? difficultyLabel(trek.difficulty)
-    : trek.estimatedDifficulty
-      ? `est. ${trek.estimatedDifficulty}`
-      : "Unverified";
+  const grade = gradeOf(trek);
+  const color = difficultyColor(gradedDifficulty(trek));
+  const difficultyText = gradeLabel(trek);
+  // The computed grade even where a person's is shown above, but never up high.
+  const terrainGrade = gradedDifficulty({ ...trek, difficulty: undefined });
   const credit = image ? splitAttribution(image.attribution) : null;
   // Extra Commons photos beyond the hero (spec 15).
   const galleryThumbs = (trek.gallery ?? []).filter((g) => g.url !== trek.image?.url).slice(0, 3);
@@ -627,10 +636,17 @@ export default function TrekDetail({
           </p>
         )}
 
+        {grade.kind === "high-altitude" && (
+          <p className="mt-2 text-sm text-trail-800 dark:text-slate-100">
+            We do not grade summits at {UNGRADED_FROM_M.toLocaleString("en-IN")} m or higher. The
+            thin air alone can make you seriously ill, and our estimate only looks at slope.
+          </p>
+        )}
+
         <dl className="mt-3 divide-y divide-trail-50 dark:divide-slate-700">
           <Fact label={`Distance from ${origin.name}`} value={trip} />
           <Fact label="Elevation" value={trek.elevationM ? `${trek.elevationM} m` : undefined} />
-          <Fact label="Best season" value={trek.bestSeason} />
+          <Fact label="Best season" value={noSeason ? NO_SEASON : seasonOf(trek)} />
           <Fact
             label="Trail length"
             value={trek.trailLengthKm ? `${trek.trailLengthKm} km` : undefined}
@@ -674,6 +690,12 @@ export default function TrekDetail({
             <RainfallProfile monthly={monthlyRain} now={today.m - 1} />
             {seasonLine && (
               <p className="mt-1 text-xs text-trail-700 dark:text-slate-300">{seasonLine}</p>
+            )}
+            {noSeason && (
+              <p className="mt-1 text-xs text-trail-700 dark:text-slate-300">
+                This is rainfall only, not a season to go. Snow and cold matter this high, and we
+                have no data on either.
+              </p>
             )}
             <p className="mt-1 text-[11px] text-trail-500 dark:text-slate-400">
               Mean monthly rainfall, 2022–23 (Open-Meteo). The shaded band marks the driest stretch.
@@ -794,7 +816,7 @@ export default function TrekDetail({
                   trek.prominenceProxyM !== undefined ? `~${trek.prominenceProxyM} m` : undefined
                 }
               />
-              <Fact label="Estimated difficulty" value={trek.estimatedDifficulty} />
+              <Fact label="Estimated difficulty" value={terrainGrade} />
             </dl>
             <p className="mt-1 text-[11px] text-trail-500 dark:text-slate-400">
               Computed from the Copernicus 90 m DEM; may miss small features.

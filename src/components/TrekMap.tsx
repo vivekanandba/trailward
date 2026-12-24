@@ -13,7 +13,8 @@ import {
 } from "react-leaflet";
 import L from "leaflet";
 import type { Difficulty, Origin, Trek } from "../lib/trek";
-import { difficultyColor, difficultyLabel } from "../lib/difficulty";
+import { gradedDifficulty, gradeLabel, gradeOf } from "../lib/altitude";
+import { difficultyColor } from "../lib/difficulty";
 import { difficultyMark, markPath, type Mark } from "../lib/markers";
 import { distanceFrom, tripDistance } from "../lib/distance";
 import { fitController } from "../lib/fit";
@@ -262,8 +263,8 @@ function TrekPin({
   const isDiscovery = trek.tier === "discovery";
   // Colour by (estimated) difficulty; unknown-difficulty peaks fall back to the
   // slate discovery colour (a white fill vanished into the terrain basemap).
-  const shownDifficulty = trek.difficulty ?? trek.estimatedDifficulty;
-  const color = difficultyColor(shownDifficulty);
+  const grade = gradedDifficulty(trek);
+  const color = difficultyColor(grade);
   const trip = tripDistance(origin, trek);
   // Size discovery pins by their hidden-gem score so top picks read first.
   const baseRadius =
@@ -271,11 +272,7 @@ function TrekPin({
   // Unnamed terrain-detected pins are the bulk of the nationwide set (spec 31):
   // render them recessive — smaller, translucent — so named summits read first.
   const unnamed = trek.name.startsWith("Unnamed");
-  const label = trek.difficulty
-    ? difficultyLabel(trek.difficulty)
-    : trek.estimatedDifficulty
-      ? `est. ${trek.estimatedDifficulty}`
-      : "Unverified";
+  const label = gradeLabel(trek);
   const away = `~${Math.round(trip.km)} km${trip.byRoad ? " by road" : ""}`;
   const hit = useRef<L.CircleMarker>(null);
   useMapButton(hit, `${trek.name}, ${label}, ${away}`, inView);
@@ -301,7 +298,7 @@ function TrekPin({
           color: selected ? "#1c3927" : "#ffffff",
           weight: selected ? 3.5 : unnamed ? 1.5 : 3,
           fillColor: color,
-          mark: difficultyMark(shownDifficulty),
+          mark: difficultyMark(grade),
           fillOpacity: unnamed && !selected ? 0.55 : 1,
           className: "trek-pin",
         }}
@@ -542,10 +539,11 @@ export default function TrekMap({
   };
   const tiles = basemap === "terrain" ? TILES.terrain : theme === "dark" ? TILES.dark : TILES.light;
   const legendCounts = useMemo(() => {
-    const counts = { Easy: 0, Moderate: 0, Hard: 0, Unverified: 0 };
+    const counts = { Easy: 0, Moderate: 0, Hard: 0, "Not graded": 0, Unverified: 0 };
     for (const t of treks) {
-      const d = t.difficulty ?? t.estimatedDifficulty;
-      counts[d ?? "Unverified"]++;
+      const g = gradeOf(t);
+      if ("difficulty" in g) counts[g.difficulty]++;
+      else counts[g.kind === "high-altitude" ? "Not graded" : "Unverified"]++;
     }
     return counts;
   }, [treks]);
@@ -630,11 +628,15 @@ export default function TrekMap({
             {d} · {legendCounts[d].toLocaleString()}
           </div>
         ))}
-        {legendCounts.Unverified > 0 && (
-          <div className="flex items-center gap-1.5 text-trail-500 dark:text-slate-400">
-            <LegendMark />
-            Unverified · {legendCounts.Unverified.toLocaleString()}
-          </div>
+        {/* Same mark for both: neither has a grade, for different reasons. */}
+        {(["Not graded", "Unverified"] as const).map(
+          (k) =>
+            legendCounts[k] > 0 && (
+              <div key={k} className="flex items-center gap-1.5 text-trail-500 dark:text-slate-400">
+                <LegendMark />
+                {k} · {legendCounts[k].toLocaleString()}
+              </div>
+            ),
         )}
       </div>
     </div>

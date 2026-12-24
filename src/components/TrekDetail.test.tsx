@@ -450,6 +450,33 @@ describe("TrekDetail sun and season (spec 44 R6, R7)", () => {
   });
 });
 
+describe("TrekDetail up high (spec 46)", () => {
+  // In the bundled rainfall grid, so the chart is drawn.
+  const high: Trek = {
+    ...baseTrek,
+    id: "high",
+    tier: "discovery",
+    lat: 30.5,
+    lng: 79.5,
+    elevationM: 6081,
+    reliefM: 200,
+    difficulty: undefined,
+    estimatedDifficulty: "Easy",
+    bestSeason: "Oct–Jan (driest)",
+  };
+
+  it("gives no grade and no season, says why, and keeps rainfall as rainfall", () => {
+    render(<TrekDetail trek={high} origin={origin} onClose={vi.fn()} />);
+    expect(screen.getByText("Not graded: high altitude")).toBeInTheDocument();
+    expect(screen.getByText(/We do not grade summits at 3,500 m or higher/)).toBeInTheDocument();
+    expect(screen.getByText("Not given: depends on snow, not only rain")).toBeInTheDocument();
+    expect(screen.getByText(/This is rainfall only, not a season to go/)).toBeInTheDocument();
+    expect(screen.queryByText(/\bEasy\b/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\(driest\)|^Now is/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Estimated difficulty")).not.toBeInTheDocument();
+  });
+});
+
 describe("TrekDetail been there (spec 44 R16)", () => {
   it("offers a toggle that is off for a peak not yet ticked", () => {
     render(

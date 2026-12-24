@@ -20,7 +20,8 @@ difficulty-coded markers, and clustering, as the spatial heart of the app.
 - **Given** trek difficulty, **when** markers render, **then** both color and
   shape encode difficulty: Easy a circle, Moderate a square, Hard a triangle. A peak with no
   difficulty gets its own neutral mark, a slate disc with a white dot (issue #111). The legend
-  draws the same marks.
+  draws the same marks. A summit too high to grade carries the neutral mark, and the legend
+  counts it as "Not graded" (spec 46).
 - **Given** many markers at low zoom, **when** rendered, **then** nearby markers cluster; zooming
   in expands them.
 - **Given** a marker is clicked, **then** it selects that trek (opens detail, → 06) and a popup
