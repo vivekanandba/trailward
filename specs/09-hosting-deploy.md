@@ -23,6 +23,18 @@ validates and all tests pass**.
 - **Given** the deploy workflow, **then** only the `deploy` job holds `pages: write` and
   `id-token: write`; the jobs that run `npm ci` and tests hold `contents: read` (`build` also
   `pages: read`, for `configure-pages`).
+- **Given** a run on `main` in which any job failed, **then** `report-failure` opens, or comments
+  on, the one issue "Deploy to GitHub Pages is failing", and the next good deploy closes it
+  (spec 10). The refresh and name suggestions dispatch this workflow as the bot, so nobody was
+  told when a deploy of their data went red.
+- **Given** a deploy cancelled after it started (a person, or a runner lost), **then** it is
+  reported, saying it was cancelled: the site may be published but unread, or not published. A run
+  dropped while **waiting** is not a problem and reports nothing, because none of its jobs start,
+  the reporter included. So the reporter's `if` is `always()`, which is right only while deploys
+  queue: with `cancel-in-progress: true` every superseded deploy would raise a false alarm, and
+  one test pins the two together. (Six sibling-repo deploys dropped while waiting, 2026-10 to
+  2026-12, each show 0 jobs; none of those workflows has an `always()` job, so that it never
+  starts one is GitHub's design, not something seen here.)
 - **Given** the build, **when** assets are emitted, **then** Vite `base: '/trailward/'` makes JS,
   CSS, and Leaflet marker images resolve at `https://<user>.github.io/trailward/`.
 - **Given** a deep link is refreshed on Pages, **when** there's no server route, **then** the app
@@ -41,6 +53,8 @@ validates and all tests pass**.
   - `build`: `needs: [quality, validate-data, test, e2e, e2e-static]` → `npm run build` → upload Pages artifact
   - `deploy`: `needs: build` → `actions/deploy-pages`
   - `verify-deploy`: `needs: deploy` → `npm run check:deploy -- --sha "$GITHUB_SHA" --previous …`, which reads the live site back (spec 42)
+  - `report-failure`: `needs` every job above → `report-failure.yml` with `failure` if any failed (a
+    failed gate leaves `verify-deploy` skipped, so its result alone is not the run's)
 - Pages source = **GitHub Actions** (set once in repo Settings → Pages).
 
 ## Edge cases & error states

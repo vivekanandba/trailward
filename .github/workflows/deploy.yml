@@ -184,3 +184,19 @@ jobs:
           # The commit this push replaced. Distinguishes "the CDN has not
           # turned over yet" (retry) from "something else is deployed" (fail).
           PREVIOUS_SHA: ${{ github.event.before }}
+
+  # The refresh and name suggestions dispatch this workflow as the bot, so a red
+  # deploy of their data notified nobody (spec 09, spec 10).
+  report-failure:
+    needs: [validate-data, quality, test, e2e, e2e-static, build, deploy, verify-deploy]
+    # Cancelled runs too: deploys queue (concurrency above), so one that started was
+    # cut short by a person or a lost runner. One dropped while waiting starts no job.
+    if: always() && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      issues: write
+    uses: ./.github/workflows/report-failure.yml
+    with:
+      title: "Deploy to GitHub Pages is failing"
+      # A failed gate leaves verify-deploy "skipped", so look at every job.
+      result: ${{ contains(needs.*.result, 'failure') && 'failure' || contains(needs.*.result, 'cancelled') && 'cancelled' || needs.verify-deploy.result }}

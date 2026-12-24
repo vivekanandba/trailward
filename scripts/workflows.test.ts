@@ -12,6 +12,7 @@ const dir = resolve(__dirname, "../.github/workflows");
 
 interface Job {
   "runs-on"?: unknown;
+  uses?: string;
   steps?: {
     id?: string;
     run?: string;
@@ -95,7 +96,10 @@ describe("Playwright jobs run on one pinned image (spec 42 §E)", () => {
     // Pinning only the Playwright jobs left the deploy's build on whatever
     // ubuntu-latest became that week.
     const image = playwrightJobs[0].job["runs-on"];
-    const shipping = jobs.filter((j) => j.file === "ci.yml" || j.file === "deploy.yml");
+    // A job that calls a reusable workflow has no image of its own.
+    const shipping = jobs
+      .filter((j) => j.file === "ci.yml" || j.file === "deploy.yml")
+      .filter((j) => j.job.uses === undefined);
     expect(shipping.filter((j) => j.job["runs-on"] !== image).map((j) => j.id)).toEqual([]);
   });
 
@@ -277,6 +281,45 @@ describe("Playwright jobs run on one pinned image (spec 42 §E)", () => {
     }
   });
 
+  it("a refresh that missed a region lands what it has, then ends red (spec 10)", () => {
+    const steps = (jobs.find((j) => j.id === "refresh-data.yml:refresh")?.job.steps ?? []) as {
+      id?: string;
+      run?: string;
+      if?: string;
+      "continue-on-error"?: unknown;
+    }[];
+    const at = (re: RegExp) => steps.findIndex((st) => re.test(st.run ?? ""));
+    const discovery = steps[at(/^npm run build:discovery$/)];
+    expect(discovery?.id).toBe("discovery");
+    const gate = steps.findIndex((st) => /outputs\.regions/.test(st.if ?? ""));
+    // != 'complete', so a missing output is red too. Last, after the landing and
+    // the publish, so failing discards no region that worked.
+    expect(steps[gate]?.if).toBe("steps.discovery.outputs.regions != 'complete'");
+    expect(steps[gate]?.run).toMatch(/^exit 1$/m);
+    expect(steps[gate]?.["continue-on-error"]).toBeUndefined();
+    expect(gate).toBe(steps.length - 1);
+    expect(at(/check:refresh$/)).toBeLessThan(at(/push-data\.sh/));
+    expect(at(/push-data\.sh/)).toBeLessThan(at(/gh workflow run deploy\.yml/));
+  });
+
+  it("a failed or cut-short deploy is reported, whichever job it was (spec 09)", () => {
+    const { report, others } = (() => {
+      const wf = load(readFileSync(resolve(dir, "deploy.yml"), "utf8")) as {
+        jobs: Record<string, Record<string, unknown>>;
+      };
+      const { "report-failure": report, ...rest } = wf.jobs;
+      return { report, others: Object.keys(rest) };
+    })();
+    expect(report?.uses).toBe("./.github/workflows/report-failure.yml");
+    expect([...(report.needs as string[])].sort()).toEqual(others.sort());
+    expect(report.if).toBe("always() && github.ref == 'refs/heads/main'");
+    expect(report.permissions).toEqual({ contents: "read", issues: "write" });
+    // A failed gate leaves verify-deploy skipped, which the reporter ignores.
+    expect((report.with as { result: string }).result).toMatch(
+      /^\$\{\{ contains\(needs\.\*\.result, 'failure'\) && 'failure' \|\| contains\(needs\.\*\.result, 'cancelled'\) && 'cancelled' \|\|/,
+    );
+  });
+
   it("CI runs the named e2e scripts, never `npm run e2e -- <flags>`", () => {
     // npm appends extra arguments only to the LAST command of a compound
     // script: `npm run e2e -- --project=static` ran the app suite, then static
@@ -411,10 +454,11 @@ describe("workflow hygiene", () => {
   it("a deploy is queued, never cancelled part-way (CON-PROC-017)", () => {
     // Run 43517791258 had published the site when a newer push cancelled its
     // verify-deploy, so nothing read that deploy back.
-    expect(workflow("deploy.yml").concurrency).toEqual({
-      group: "pages",
-      "cancel-in-progress": false,
-    });
+    const { concurrency, jobs: all } = workflow("deploy.yml");
+    expect(concurrency).toEqual({ group: "pages", "cancel-in-progress": false });
+    // Pinned together: always() reports a cancelled deploy, so if a newer push
+    // could cancel a running one again, every superseded run would be an alarm.
+    expect(all["report-failure"].if).toMatch(/^always\(\) &&/);
   });
 
   it("the baseline run needs no reporter: only a person can start it", () => {

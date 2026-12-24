@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 /**
@@ -143,6 +145,46 @@ describe("fetchJson (spec 02)", () => {
     // An HTML error page served with a 200 is a real failure mode here.
     request.mockResolvedValueOnce(res(200, "<html>rate limited</html>"));
     await expect(fetchJson(OK, fast)).rejects.toThrow();
+  });
+});
+
+// Both captured from https://overpass-api.de/api/interpreter on 2026-12-24 with
+// this pipeline's User-Agent, bodies stored byte for byte:
+//  - overpass-busy-502.txt: 18:04:51Z, the Pune peaks query, HTTP 502 text/plain.
+//  - overpass-error-page.xhtml: 18:13:05Z, a deliberately malformed query, HTTP
+//    400 text/html. It is Overpass's own error page and opens with the `<?xml
+//    vers` the 2026-12-21 refresh log quotes; that run's own body was not kept,
+//    so its text is unknown. The log does show it came with a 2xx status, which
+//    is what the test below pairs it with.
+describe("a host's error page is named, with its status and what it said (spec 31)", () => {
+  const fixture = (name: string) => readFileSync(resolve(__dirname, "fixtures", name), "utf8");
+
+  it("a 2xx XML page: not a JSON syntax error, and not markup", async () => {
+    const page = fixture("overpass-error-page.xhtml");
+    expect(page.startsWith("<?xml vers")).toBe(true);
+    request.mockResolvedValue(res(200, page));
+    const err = (await fetchJson(OK, fast).catch((e: unknown) => e)) as Error;
+    expect(err).toMatchObject({ name: "UpstreamError", status: 200, url: OK });
+    expect(err.message).toContain(`HTTP 200 but the body is not JSON for ${OK}`);
+    expect(err.message).toContain("Error : line 1: parse error: Unknown type &quot;nod&quot;");
+    expect(err.message).not.toMatch(/Unexpected token|<|\n/);
+    // Not retried: thousands of per-peak queries share this path.
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it("a 502: the capacity message, cut short", async () => {
+    request.mockResolvedValue(res(502, fixture("overpass-busy-502.txt")));
+    const err = (await fetchJson(OK, fast).catch((e: unknown) => e)) as Error;
+    expect(err).toMatchObject({ name: "UpstreamError", status: 502 });
+    expect(err.message).toContain("This Overpass API server is currently at capacity.");
+    expect(err.message.length).toBeLessThan(400);
+  });
+
+  it("an empty body still names the host and status", async () => {
+    request.mockResolvedValue(res(200, ""));
+    await expect(fetchJson(OK, fast)).rejects.toThrow(
+      `HTTP 200 but the body is not JSON for ${OK}`,
+    );
   });
 });
 
