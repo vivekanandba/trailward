@@ -113,7 +113,7 @@ describe("CommandPalette (spec 38)", () => {
   it("follows a pointer that moves, not rows that move under a resting one", async () => {
     setup();
     const input = await screen.findByRole("combobox");
-    fireEvent.change(input, { target: { value: "i" } });
+    fireEvent.change(input, { target: { value: "a" } });
     const rows = await screen.findAllByRole("option");
     const at = { clientX: 50, clientY: 300 };
     // What a browser reports when rows appear or scroll under a still mouse.
@@ -129,7 +129,7 @@ describe("CommandPalette (spec 38)", () => {
   it("leaves Enter and the arrows to an input method while it is composing", async () => {
     const { onChoose } = setup();
     const input = await screen.findByRole("combobox");
-    fireEvent.change(input, { target: { value: "i" } });
+    fireEvent.change(input, { target: { value: "a" } });
     const rows = await screen.findAllByRole("option");
     fireEvent.keyDown(input, { key: "ArrowDown", isComposing: true });
     fireEvent.keyDown(input, { key: "Enter", isComposing: true });
@@ -145,7 +145,7 @@ describe("CommandPalette (spec 38)", () => {
     try {
       setup();
       const input = await screen.findByRole("combobox");
-      fireEvent.change(input, { target: { value: "i" } });
+      fireEvent.change(input, { target: { value: "a" } });
       const rows = await screen.findAllByRole("option");
       fireEvent.keyDown(input, { key: "ArrowDown" });
       expect(scrolled).toEqual([rows[1].id]);
@@ -159,7 +159,7 @@ describe("CommandPalette (spec 38)", () => {
     let load: (i: IndexEntry[]) => void = () => {};
     setup({ loadIndex: () => new Promise((done) => (load = done)) });
     const input = await screen.findByRole("combobox");
-    fireEvent.change(input, { target: { value: "i" } });
+    fireEvent.change(input, { target: { value: "a" } });
     fireEvent.keyDown(input, { key: "ArrowDown" });
     load(INDEX);
     expect((await screen.findAllByRole("option"))[0]).toHaveAttribute("aria-selected", "true");
@@ -172,7 +172,7 @@ describe("CommandPalette (spec 38)", () => {
     const input = screen.getByRole("combobox");
     fireEvent.change(input, { target: { value: "kumara" } });
     await waitFor(() => expect(status).toHaveTextContent("1 result"));
-    fireEvent.change(input, { target: { value: "i" } });
+    fireEvent.change(input, { target: { value: "a" } });
     expect(status).toHaveTextContent("3 results");
     expect(status).toBeInTheDocument(); // updated, not replaced
   });

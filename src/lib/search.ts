@@ -47,3 +47,6 @@ export function searchIndex(index: IndexEntry[], query: string, limit = 8): Inde
   );
   return hits.slice(0, limit).map((h) => h.entry);
 }
+
+/** "3 results", for a screen reader; nothing to say about none. */
+export const countOf = (n: number): string => (n ? `${n} result${n === 1 ? "" : "s"}` : "");

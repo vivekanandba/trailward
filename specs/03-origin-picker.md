@@ -44,8 +44,8 @@ saveOrigin(o: Origin): void;
 - **Searches only when asked** (Enter, the phone keyboard's search key, or the hint under the
   box). [Nominatim's policy](https://operations.osmfoundation.org/policies/nominatim/) strictly
   forbids auto-complete; until December 2026 this spec asked for a 450 ms debounce, which is
-  auto-complete. Also ≤1 req/s, enforced in `geocode`, and a query answered this session is not
-  sent again.
+  auto-complete. Also ≤1 req/s, enforced in `geocode` (a search dropped before it is sent takes
+  no turn), and a query answered this session is not sent again.
 - **Prefers India** with a `viewbox` over it, unbounded: "Salem" gives Tamil Nadu's before
   Oregon's, and "London" still works.
 - Overpass discovery reuses `parsePeaks` from 02 to keep one parser.
@@ -55,7 +55,7 @@ saveOrigin(o: Origin): void;
 - Geocode returns no results → inline "no place found", origin unchanged.
 - Editing the text drops the search in flight; its late answer is ignored.
 - Geocode failure → inline notice that says whether the service could not be reached or did not
-  answer properly, never "no place found"; Enter retries.
+  answer properly, never "no place found"; Enter retries. No answer in 10 s is a failure too.
 - Overpass network error → toast/inline notice; keep the last good origin + curated data.
 - `localStorage` unavailable (private mode) → fall back to in-memory; default origin each load.
 - Discovery returns 0 peaks (flat region) → show "no peaks found within X km", suggest widening

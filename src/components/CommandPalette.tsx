@@ -7,7 +7,7 @@
  * when closed.
  */
 import { useEffect, useRef, useState } from "react";
-import { searchIndex, type IndexEntry } from "../lib/search";
+import { countOf, searchIndex, type IndexEntry } from "../lib/search";
 import { nearestNames } from "../lib/nearest";
 import { useDialogFocus } from "../lib/useDialogFocus";
 import { Scrim } from "./ui/Scrim";
@@ -87,8 +87,24 @@ function PaletteDialog({ onClose, onChoose, loadIndex = defaultLoad }: PaletteDi
     document.getElementById(optionId(active))?.scrollIntoView?.({ block: "nearest" });
   }, [active]);
 
+  // Rows also move under a resting mouse, as results arrive or the arrows scroll
+  // the list, and the browser reports that as entering them. Only a pointer
+  // whose position changed is a person choosing a row.
+  useEffect(() => {
+    let last: string | undefined;
+    const onMove = (e: MouseEvent) => {
+      const at = `${e.clientX},${e.clientY}`;
+      const row = (e.target as Element).closest?.("[role=option]");
+      if (last && at !== last && row) setActive(Number(row.id.split("-").pop()));
+      last = at;
+    };
+    window.addEventListener("mousemove", onMove);
+    return () => window.removeEventListener("mousemove", onMove);
+  }, []);
+
   const results = index ? searchIndex(index, query) : [];
   const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.nativeEvent.isComposing) return; // the input method's keys, not ours
     if (e.key === "ArrowDown") {
       e.preventDefault();
       // Never below 0: with no rows yet this would leave none active when they come.
@@ -160,7 +176,6 @@ function PaletteDialog({ onClose, onChoose, loadIndex = defaultLoad }: PaletteDi
                 <button
                   type="button"
                   tabIndex={-1} // the arrow keys move between rows, not Tab
-                  onMouseEnter={() => setActive(i)}
                   onClick={() => onChoose(e)}
                   className={`flex w-full items-baseline justify-between gap-3 px-4 py-2.5 text-left ${
                     i === active ? "bg-trail-50 dark:bg-slate-800" : ""
@@ -179,11 +194,13 @@ function PaletteDialog({ onClose, onChoose, loadIndex = defaultLoad }: PaletteDi
             ))}
           </ul>
         )}
-        {message && (
-          <p role="status" className="px-4 py-3 text-sm text-trail-500 dark:text-slate-400">
-            {message}
-          </p>
-        )}
+        {/* Always here, so a change of words is announced. */}
+        <p
+          role="status"
+          className={message ? "px-4 py-3 text-sm text-trail-500 dark:text-slate-400" : "sr-only"}
+        >
+          {message || countOf(results.length)}
+        </p>
         {near.length > 0 && (
           <ul className="px-4 pb-3">
             {near.map(({ name, entries }) => (

@@ -27,7 +27,12 @@ question the filters assume you can already phrase.
   moves there — the palette is navigation, not just filtering. The move is for this view only:
   the **saved** origin (spec 03) is untouched, so the next visit still starts from home.
 - A chosen peak that the current filters exclude opens anyway. Its detail says "Your filters hide
-  this peak from the list and the map" and offers to clear them, keeping the radius.
+  this peak from the list and the map" and offers to clear them, keeping the radius. This lasts
+  while the peak stays open where the palette put you; after that the usual rule holds and a
+  filter that excludes the open peak closes it, so the button always reveals the peak.
+- The mouse chooses a row only when it moves. Rows that appear or scroll under a resting mouse
+  leave the keyboard's choice alone.
+- The number of results is announced, and keys an input method is using are left to it.
 - Full keyboard: ↑↓ move, Enter chooses, Esc closes. Focus is saved on open, trapped while
   open (the input is the only tabbable control beside "did you mean" offers) and restored on
   close — `aria-modal` is a claim; those effects are what make it true. The dialog is therefore
@@ -57,8 +62,9 @@ Curated entry points, authored as data, each a filter preset plus a one-line rea
 
 ## Edge cases & error states
 
-- The index fails to load (offline, cold cache): the palette says so and falls back to
-  searching the treks already loaded, rather than appearing broken.
+- The index fails to load (offline, cold cache): the palette says so, rather than
+  appearing broken. It does not search the treks already loaded: this spec promised that until
+  December 2026 and no code ever did it; the filter bar's search covers them.
 - A palette result outside the current radius: choosing it moves the origin, so the result is
   always reachable — never a selection the map cannot show.
 - ⌘K must not be swallowed while the user is typing in another input.

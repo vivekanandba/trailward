@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Origin } from "../lib/trek";
+import { countOf } from "../lib/search";
 import { geocode, type GeocodeResult } from "../lib/geocode";
 import { LocateIcon } from "./icons";
 import { locateMe } from "../lib/locate";
@@ -34,11 +35,12 @@ export default function OriginSearch({ origin, onPick }: OriginSearchProps) {
 
   // Only when asked: Nominatim's policy forbids search-as-you-type (spec 03).
   const search = async () => {
-    if (!query.trim() || status === "searching") return;
+    if (!query.trim()) return;
+    setOpen(true);
+    if (status === "searching") return; // already asked: show that it was
     const mine = new AbortController();
     inFlight.current = mine;
     setStatus("searching");
-    setOpen(true);
     try {
       const found = await geocode(query, mine.signal);
       if (mine.signal.aborted) return;
@@ -126,9 +128,10 @@ export default function OriginSearch({ origin, onPick }: OriginSearchProps) {
       ? "Searching…"
       : status === "failed"
         ? failure
-        : status === "answered" && results.length === 0
-          ? "No place found."
+        : status === "answered"
+          ? countOf(results.length) || "No place found."
           : "";
+  const boxed = open && query.trim() !== "" && results.length === 0;
 
   return (
     <div ref={boxRef} className="relative">
@@ -166,17 +169,19 @@ export default function OriginSearch({ origin, onPick }: OriginSearchProps) {
           {geoError}
         </p>
       )}
-      {open && query.trim() !== "" && results.length === 0 && (
-        <div className={`${DROPDOWN} px-3 py-2 text-sm text-trail-600 dark:text-slate-400`}>
-          {/* Always here while the box is, so a change of words is announced. */}
-          <p role="status">{message}</p>
-          {status === "idle" && (
-            <button type="button" onClick={() => void search()} className="w-full text-left">
-              Press Enter to search for “{query.trim()}”
-            </button>
-          )}
-        </div>
-      )}
+      <div
+        className={
+          boxed ? `${DROPDOWN} px-3 py-2 text-sm text-trail-600 dark:text-slate-400` : "sr-only"
+        }
+      >
+        {/* Always here, so a change of words is announced. */}
+        <p role="status">{message}</p>
+        {boxed && status === "idle" && (
+          <button type="button" onClick={() => void search()} className="w-full text-left">
+            Press Enter to search for “{query.trim()}”
+          </button>
+        )}
+      </div>
       {listed && (
         <ul id={listboxId} role="listbox" aria-label="Places" className={DROPDOWN}>
           {results.map((r, i) => (

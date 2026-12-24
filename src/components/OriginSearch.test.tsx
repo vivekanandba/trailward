@@ -139,6 +139,18 @@ describe("OriginSearch — geocode results and keyboard navigation (spec 03)", (
     expect(status).toBeInTheDocument();
   });
 
+  it("Enter during a search brings its closed box back, and asks only once", () => {
+    geocode.mockReturnValue(new Promise(() => {}));
+    render(<OriginSearch origin={origin} onPick={vi.fn()} />);
+    ask("manali");
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
+    const box = screen.getByRole("status").parentElement!;
+    expect(box).toHaveClass("sr-only");
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+    expect(box).not.toHaveClass("sr-only");
+    expect(geocode).toHaveBeenCalledTimes(1);
+  });
+
   it("does not search on the Enter that ends an input method's word", () => {
     render(<OriginSearch origin={origin} onPick={vi.fn()} />);
     const input = screen.getByRole("combobox");
