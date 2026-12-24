@@ -67,6 +67,11 @@ describe("photoUrl (spec 06 — photo renditions)", () => {
     }
   });
 
+  it("holds exactly the list Wikimedia publishes", () => {
+    // mediawiki.org/wiki/Common_thumbnail_sizes, read 2026-12-24.
+    expect([...WIKIMEDIA_WIDTHS]).toEqual([20, 40, 60, 120, 250, 330, 500, 960, 1280, 1920, 3840]);
+  });
+
   it("leaves every other URL exactly as it was", () => {
     for (const url of [
       "https://inaturalist-open-data.s3.amazonaws.com/photos/1/square.jpg",
@@ -74,6 +79,8 @@ describe("photoUrl (spec 06 — photo renditions)", () => {
       "https://upload.wikimedia.org/broken.jpg",
       `${UP}/commons/a/a8/Report.pdf`,
       `${UP}/commons/thumb/a/a8/X.jpg/odd-name.jpg`,
+      `${UP}/commons/thumb/a/a8/X.jpg`,
+      `${UP}/commons/a/a8/X.jpg/960px-X.jpg`,
       `${UP}/commons/archive/a/a8/20200101000000%21X.jpg`,
       "https://commons.wikimedia.org/wiki/File:X.jpg",
       "/local.jpg",
