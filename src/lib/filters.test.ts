@@ -97,8 +97,20 @@ describe("applyFilters — difficulty (unknown excluded only when active)", () =
 
   it("matches a discovery trek by its terrain-estimated difficulty", () => {
     const disc = [
-      trek({ id: "est-mod", distanceKm: 1, tier: "discovery", estimatedDifficulty: "Moderate" }),
-      trek({ id: "est-easy", distanceKm: 1, tier: "discovery", estimatedDifficulty: "Easy" }),
+      trek({
+        id: "est-mod",
+        distanceKm: 1,
+        tier: "discovery",
+        elevationM: 1000,
+        estimatedDifficulty: "Moderate",
+      }),
+      trek({
+        id: "est-easy",
+        distanceKm: 1,
+        tier: "discovery",
+        elevationM: 1000,
+        estimatedDifficulty: "Easy",
+      }),
     ];
     const out = applyFilters(disc, origin, filters({ difficulties: ["Moderate"] }));
     expect(out.map((t) => t.id)).toEqual(["est-mod"]);

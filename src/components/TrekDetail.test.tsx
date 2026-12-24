@@ -471,6 +471,22 @@ describe("TrekDetail up high (spec 46)", () => {
     expect(screen.queryByText(/\(driest\)|^Now is/)).not.toBeInTheDocument();
     expect(screen.queryByText("Estimated difficulty")).not.toBeInTheDocument();
   });
+
+  it("marks no driest stretch on the rainfall chart, which would read as a season", () => {
+    const { container, unmount } = render(
+      <TrekDetail trek={high} origin={origin} onClose={vi.fn()} />,
+    );
+    expect(container.querySelector("[data-month-now]")).not.toBeNull(); // the chart is there
+    expect(container.querySelector("[data-dry-band]")).toBeNull();
+    expect(screen.queryByText(/driest stretch/)).not.toBeInTheDocument();
+    unmount();
+    // The same place lower down keeps both.
+    const low = render(
+      <TrekDetail trek={{ ...high, elevationM: 1500 }} origin={origin} onClose={vi.fn()} />,
+    );
+    expect(low.container.querySelector("[data-dry-band]")).not.toBeNull();
+    expect(screen.getByText(/driest stretch/)).toBeInTheDocument();
+  });
 });
 
 describe("TrekDetail been there (spec 44 R16)", () => {
