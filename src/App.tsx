@@ -3,6 +3,7 @@ import type { Trek } from "./lib/trek";
 import { loadOrigin, saveOrigin } from "./lib/origin";
 import { DEFAULT_FILTERS, applyFilters, ungradedHidden, type FilterState } from "./lib/filters";
 import { decodeState, encodeState } from "./lib/urlState";
+import { writeUrl } from "./lib/viewUrl";
 import { PRESET_ORIGINS } from "./lib/cities";
 import TrekMap from "./components/TrekMap";
 import FilterBar from "./components/FilterBar";
@@ -79,6 +80,14 @@ function RegionStatsCard({ stats, place }: { stats: RegionStats; place: string }
   );
 }
 
+// A growing radius waits this long for the drag to stop before it loads.
+const RADIUS_SETTLE_MS = 300;
+
+// How long to wait before writing the URL again after the browser refused.
+const URL_RETRY_MS = 1000;
+// Marks the history entry an opened panel added, so closing can take it back.
+const PANEL_ENTRY = { trekPanel: true };
+
 // The dataset is nationwide (spec 30) — every origin gets the same reach.
 const MAX_RADIUS_KM = 500;
 
@@ -140,6 +149,13 @@ export default function App() {
   // native permission flow.
   const [locationNudge, setLocationNudge] = useState(false);
   const [nudgeError, setNudgeError] = useState<string | null>(null);
+  // A fix can take ten seconds. Places picked and peaks opened meanwhile are
+  // the later choice, so the answer that arrives late gives way to them.
+  const placePicks = useRef(0);
+  const openPeak = useRef(selectedId);
+  useEffect(() => {
+    openPeak.current = selectedId;
+  }, [selectedId]);
   useEffect(() => {
     if (initial.origin || initial.selectedId) return; // deep link wins
     let active = true;
@@ -147,8 +163,9 @@ export default function App() {
       if (!active) return;
       if (granted) {
         try {
+          const before = placePicks.current;
           const here = await locateMe();
-          if (active) pickOrigin(here);
+          if (active && placePicks.current === before && !openPeak.current) pickOrigin(here);
         } catch {
           // Silent path stays silent: keep the persisted origin.
         }
@@ -165,7 +182,9 @@ export default function App() {
   const locateFromNudge = async () => {
     try {
       setNudgeError(null);
+      const before = placePicks.current;
       const here = await locateMe(); // user-initiated → native prompt is fine
+      if (placePicks.current !== before) return;
       pickOrigin(here);
       setLocationNudge(false);
     } catch (err) {
@@ -182,25 +201,43 @@ export default function App() {
   // fact about the radius. `retry` re-runs the load on request.
   const [missingCells, setMissingCells] = useState(0);
   const [retry, setRetry] = useState(0);
+  // The widest radius asked for around this place: anything within it is here
+  // or on its way, so only going past it means new downloads.
+  const asked = useRef<{ lat: number; lng: number; radiusKm: number } | null>(null);
   useEffect(() => {
     let active = true;
+    const { lat, lng } = origin;
+    const { radiusKm } = filters;
     setLoadingCells(true);
-    loadCellsReport(origin.lat, origin.lng, filters.radiusKm)
-      .then((r) => {
-        if (!active) return;
-        setNearbyTreks(r.treks);
-        setMissingCells(r.missing);
-      })
-      .catch(() => {
-        if (!active) return;
-        // The index itself failed: nothing of this area is known.
-        setNearbyTreks([]);
-        setMissingCells(1);
-      })
-      .finally(() => active && setLoadingCells(false));
+    const samePlace = asked.current?.lat === lat && asked.current.lng === lng;
+    const widest = samePlace ? asked.current!.radiusKm : 0;
+    const load = () => {
+      asked.current = { lat, lng, radiusKm: Math.max(widest, radiusKm) };
+      loadCellsReport(lat, lng, radiusKm)
+        .then((r) => {
+          if (!active) return;
+          setNearbyTreks(r.treks);
+          setMissingCells(r.missing);
+        })
+        .catch(() => {
+          if (!active) return;
+          // The index itself failed: nothing of this area is known.
+          setNearbyTreks([]);
+          setMissingCells(1);
+        })
+        .finally(() => active && setLoadingCells(false));
+    };
+    // Every step of a drag is a new radius. Loading each one fetched the cells
+    // of radii only passed through: 500 km is megabytes (spec 30).
+    let timer: number | undefined;
+    if (samePlace && radiusKm > widest) timer = window.setTimeout(load, RADIUS_SETTLE_MS);
+    else load();
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
+    // Only the fields that change what is fetched, not the objects they sit in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [origin.lat, origin.lng, filters.radiusKm, retry]);
 
   // Mirror origin/filters/selection into the URL so the view is shareable and
@@ -208,24 +245,65 @@ export default function App() {
   // closes it); everything else replaces, to avoid spamming history on every
   // filter nudge.
   const prevSelectedRef = useRef(selectedId);
+  const prevOriginRef = useRef(origin);
   const poppingRef = useRef(false); // set while applying a browser back/forward
+  // Set from "the panel was closed" until the Back that removes its entry has
+  // landed. The URL is not written meanwhile: it would hit the wrong entry.
+  const closingRef = useRef(false);
+  const [settled, setSettled] = useState(0);
   useEffect(() => {
+    if (closingRef.current) return;
     const qs = encodeState(origin, filters, selectedId);
     const url = `${window.location.pathname}?${qs}`;
     // Only a genuine user-initiated open pushes; a state change caused by
     // popstate must replace, or Forward-navigation would re-push a duplicate.
     const opening =
       !poppingRef.current && prevSelectedRef.current === undefined && selectedId !== undefined;
+    const closing =
+      !poppingRef.current && prevSelectedRef.current !== undefined && selectedId === undefined;
+    // Moving to another place is a step Back should return from, so an entry
+    // that changed place is an ordinary one: closing its panel keeps it.
+    const moved = !poppingRef.current && prevOriginRef.current !== origin;
     prevSelectedRef.current = selectedId;
+    prevOriginRef.current = origin;
     poppingRef.current = false;
-    if (opening) window.history.pushState(null, "", url);
-    else window.history.replaceState(null, "", url);
-  }, [origin, filters, selectedId]);
+    const current: unknown = window.history.state;
+    const ownEntry = (current as typeof PANEL_ENTRY | null)?.trekPanel === true;
+    if (closing && ownEntry && !moved) {
+      closingRef.current = true;
+      window.history.back();
+      // If that Back never lands, go on writing to the entry we are on.
+      window.setTimeout(() => {
+        if (!closingRef.current) return;
+        closingRef.current = false;
+        setSettled((n) => n + 1);
+      }, URL_RETRY_MS);
+      return;
+    }
+    const keepsEntry = opening || ownEntry;
+    const state = selectedId !== undefined && keepsEntry && !moved ? PANEL_ENTRY : null;
+    let timer: number | undefined;
+    const write = () => {
+      if (!writeUrl(url, opening ? "push" : "replace", state)) {
+        timer = window.setTimeout(write, URL_RETRY_MS);
+      }
+    };
+    write();
+    return () => window.clearTimeout(timer);
+  }, [origin, filters, selectedId, settled]);
 
   // Back/forward restores the encoded view and closes any open panel.
   useEffect(() => {
     const onPop = () => {
+      if (closingRef.current) {
+        // Our own Back after a close: the view on screen stays as it is, with
+        // any filters changed while the panel was open, and is written here.
+        closingRef.current = false;
+        setSettled((n) => n + 1);
+        return;
+      }
       poppingRef.current = true;
+      placePicks.current++; // Back to a place is choosing it
       const s = decodeState(new URLSearchParams(window.location.search));
       if (s.origin) setOrigin(s.origin);
       setFilters(s.filters);
@@ -329,6 +407,7 @@ export default function App() {
   );
 
   const pickOrigin = (o: typeof origin) => {
+    placePicks.current++;
     setOrigin(o);
     saveOrigin(o);
     setSelectedId(undefined);

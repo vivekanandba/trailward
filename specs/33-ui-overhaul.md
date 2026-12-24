@@ -68,7 +68,12 @@ screenshot suite locks the finished UI against regression.
 - iOS `dvh`/address-bar: sheet heights in dvh; map `InvalidateOnResize` already handles tile
   reflow. Real-device pass required before calling phase 3 done.
 - jsdom: no `matchMedia` → desktop branch renders (unit tests stay green).
-- Back button: detail sheet participates in history exactly as the panel does today.
+- An error while rendering shows a short message with Reload and Start over, never a blank page
+  (`src/components/ErrorBoundary.test.tsx`).
+- Back button: detail sheet participates in history exactly as the panel does today. Opening a
+  peak adds one entry, which Back or the panel's own close removes, so opening and closing any
+  number of peaks leaves Back where it was. Moving to another place keeps its entry: Back returns
+  to the place before (`src/App.view.test.tsx`).
 - A map-selected pin beyond the 300-row list cap has no row to scroll to — accepted; the
   detail still opens.
 - Filter changes that exclude the selection still auto-close the detail (spec 15 behaviour).

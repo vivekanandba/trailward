@@ -216,7 +216,8 @@ that implements each one names its check. R1 is enforced by the tests named unde
   list offers "Widen to N km" (double the radius, capped at the largest), which does what the
   advice says. When cells of the area failed to load (`loadCellsReport` counts them), the list
   does not claim the radius is empty: it says how many parts could not load and offers to try
-  again, and does not offer widening, which would load more of what is failing.
+  again, and does not offer widening, which would load more of what is failing. A list that is
+  only short of some cells says the same above its rows: a partial list must not read as whole.
 - **R12 — a search with no match offers the nearest names (row 12).** The palette lists up to
   three named summits whose folded names are at least 75% similar (`nearestNames`), as buttons;
   under that it offers none. Unnamed entries are never offered. A no-match keystroke costs about
@@ -339,7 +340,7 @@ npx vitest run src/lib/voice.test.ts                # R6–R8: sentences, sparse
 npx vitest run src/components/TrekDetail.test.tsx src/App.test.tsx  # R6–R8 rendered
 
 npx vitest run src/notFound.test.ts src/notFoundMain.test.ts src/lib/nearest.test.ts  # R10, R12
-npx vitest run src/lib/cells.test.ts src/components/TrekList.test.tsx   # R11
+npx vitest run src/lib/cells.test.ts src/components/TrekList.test.tsx src/App.view.test.tsx   # R11
 npx vitest run src/components/CommandPalette.test.tsx src/components/TrekDetail.test.tsx  # R12, R13
 npx vitest run src/components/OfflineNote.test.tsx src/lib/greeting.test.ts  # R14, R15
 npx playwright test e2e/blank.spec.ts && npm run e2e:static  # R10, R11, R14, R15 in a browser

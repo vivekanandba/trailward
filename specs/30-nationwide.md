@@ -26,7 +26,9 @@ re-chunk after writing data. The app (`src/lib/cells.ts`) fetches the index once
 non-empty cells the current origin+radius touches (session-cached, parallel; a failed cell retries
 on the next call). Result: **the dataset left the JS bundle entirely** (app JS fell to ~35 KB
 gzipped) and payload now scales with _where you look_, not with how much India we cover. 73 cells
-today; the largest is 1,657 records.
+today; the largest is 1,657 records. A radius that grows loads once, 300 ms after the last change,
+so a drag does not download every radius it passes through; the list reads as loading meanwhile.
+Overlapping loads share a request that is still under way.
 
 ## Any-city search
 
@@ -54,6 +56,7 @@ all-India z12 detection scan (long tile download; Himalaya-banded thresholds).
 ## Verification
 
 Unit: cell maths (keying, conservative radius cover), loader (index-once, listed-cells-only,
-caching, failed-cell retry), migration helpers (suffix stripping, enrichment-merging,
+caching, failed-cell retry, one request per cell across overlapping loads); radius drag
+(`src/App.view.test.tsx`), migration helpers (suffix stripping, enrichment-merging,
 name-preference), pipeline tests on region-free ids. e2e: **Mysuru — never a preset — shows >50
 ranked peaks by distance alone**; all prior flows green. `validate:data` on the migrated set.
