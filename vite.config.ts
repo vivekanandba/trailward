@@ -75,8 +75,8 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       reporter: ["text", "html"],
-      // Named extensions: vitest 4 reports every file that matches and was not
-      // imported, and would try to parse the fonts, JSON and shell scripts here.
+      // Named extensions: only these are source; the fonts, JSON and shell
+      // scripts beside them are not.
       include: ["src/**/*.{ts,tsx}", "scripts/**/*.{ts,tsx}"],
       // Excluded ONLY with a stated reason (CON-COV-002), never to flatter
       // the number:
@@ -89,8 +89,8 @@ export default defineConfig({
       //    and it is. Nothing here makes a decision.
       //
       // Tests and type declarations are named here rather than left to
-      // vitest's defaults: vitest 2 REPLACED its default list when this array
-      // was set, and vitest 4's default list is empty. Test files are ~100%
+      // vitest's defaults: vitest REPLACES its default list when this array is
+      // set, and from vitest 4 that list is empty. Test files are ~100%
       // covered by construction, which inflated every number here by about ten
       // points until it was caught in review.
       exclude: ["**/*.test.{ts,tsx}", "**/*.d.ts", "src/components/TrekMap.tsx", "src/main.tsx"],

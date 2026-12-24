@@ -10,7 +10,7 @@ import config from "../../vite.config";
 /**
  * A coverage number that counts the test files is not a coverage number.
  *
- * Vitest 2 REPLACED `coverage.exclude` rather than merging it, so writing the
+ * Vitest REPLACES `coverage.exclude` rather than merging it, so writing the
  * array bare silently dropped the default exclusion for `*.test.ts` files. The test
  * files are ~100% covered by construction, which inflated every figure in this
  * repo by about ten points — global read 84.97% when it was 74.48%. It was

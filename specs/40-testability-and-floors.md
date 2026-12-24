@@ -98,9 +98,16 @@ merging it, so setting that array dropped the default `**/*.test.ts` exclusion;
 test files are ~100% covered by construction, which inflated every directory by
 roughly ten points. Proving a floor enforces cannot catch this — setting a
 threshold to 100 only shows the glob matches _something_. `coverageConfig.test.ts`
-is the gate that catches it now (CON-PROC-003). Vitest 4 (December 2026) has no default list, so
-the config names tests and `*.d.ts` itself, and `coverage.include` names `.ts`/`.tsx`, because
-vitest 4 reports every matching file that no test imported, whatever its type.
+is the gate that catches it now (CON-PROC-003). Since December 2026 the
+config names tests and `*.d.ts` itself instead of spreading vitest's list, which is empty from
+vitest 4 on, and `coverage.include` names `.ts`/`.tsx`.
+
+**Vitest stays on 3.x, and the reason is these floors.** Vitest 4 counts statements and branches
+from the syntax tree rather than from V8's ranges. The same 1,335 passing tests then read 80.3%
+of branches against a floor of 87%, and ten thresholds fail. The code did not get worse; the
+measure changed, so moving means re-deriving every floor on purpose (CON-COV-002), not lowering
+them inside an upgrade. Vitest 3 asks for `tinypool` 1.x, which has two critical advisories with
+no fix in that line, so `overrides` in `package.json` gives it 2.x.
 
 **Exclusions, each with its reason** — the constitution permits an exclusion only with one:
 
