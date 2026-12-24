@@ -46,6 +46,11 @@ solved and this one had not.
   must not block a merge, so it writes its result to the run summary where it is visible, and
   exits 0. It runs **weekly on a schedule**, because link rot is time-based, not PR-based —
   the gap the sibling project left open.
+  The summary alone reached nobody: the same three Wikipedia 404s were in it every week of late 2026. So a full run on `main` also keeps **one issue**, "Dead links in the data"
+  (`scripts/report-finding.sh`): opened or commented on with the list while any link answers 4xx,
+  closed by the first run in which every link answered and none is dead. A 5xx or no answer is an
+  outage, not a dead link: it is counted, never listed, and on its own neither files nor closes.
+  A link whose whole host vanished therefore shows only in the run summary.
 - **Per-directory coverage floors.** The global floor is diluted by data-heavy files; a new
   untested module in `src/lib` or `src/components` can land at 0% without moving it. Add
   directory floors alongside the global ones.
@@ -68,6 +73,12 @@ solved and this one had not.
 - `classifyLink` returns ok / moved / unverified / failed for 200, 301, 403, 429, 999, 404,
   500 and a thrown network error; fragment-only differences are not "moved".
 - `linkReport` summarises counts and exits 0 even with failures (advisory).
+- `deadLinkVerdict`: a 404 is filed by name; an outage is not; an outage alone, or a run that
+  verified nothing, is no verdict; 5,000 dead links still fit an issue body. A sampled run gives
+  no verdict (`check-links.test.ts`).
+- `scripts/report-finding.test.ts`: opens, comments on the bot's own issue only, closes, changes
+  nothing when it could not tell, refuses an empty finding. `workflows.test.ts` → "dead links
+  reach a person": the wiring, and that the job reading the web holds no write token.
 - axe: zero violations on the default app and with the detail panel open.
 - Contrast: every text token ≥ 4.5:1 on its surface in both schemes; a deliberately bad pair
   fails the helper (proving the gate enforces).

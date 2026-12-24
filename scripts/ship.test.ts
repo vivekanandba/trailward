@@ -33,7 +33,7 @@ const FAKE_GH = `#!/bin/bash
 log="$FAKE_LOG"
 case "$1 $2" in
   "repo view") echo vivekanandba/trailward; exit 0 ;;
-  "pr checks") exit 0 ;;
+  "pr checks") echo "\${FAKE_CHECKS:-}"; exit "\${FAKE_CHECKS_RC:-0}" ;;
   "pr view") echo "PR #79  mergeable=MERGEABLE"; exit 0 ;;
   "pr merge") echo merge >> "$log"; exit 0 ;;
 esac
@@ -136,6 +136,26 @@ describe("ship.sh review threads", () => {
     const r = ship(["merge", "79"]);
     expect(r.status, r.stderr).toBe(0);
     expect(logged()).toBe("merge\n");
+  });
+
+  // gh's own words and exit code, captured from `gh pr checks 2` on 2026-12-24.
+  it("refuses to merge a PR on which no check has reported", () => {
+    serve(captured);
+    const r = ship(["merge", "79"], {
+      FAKE_CHECKS: "no checks reported on the 'feat/core-lib' branch",
+      FAKE_CHECKS_RC: "1",
+    });
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toMatch(/refusing to merge: no check has reported/);
+    expect(logged()).toBe("");
+  });
+
+  it("refuses to merge while a check is failing or pending", () => {
+    serve(captured);
+    const r = ship(["merge", "79"], { FAKE_CHECKS: "e2e\tpending", FAKE_CHECKS_RC: "8" });
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toMatch(/refusing to merge: CI is not green/);
+    expect(logged()).toBe("");
   });
 
   // bash switches errexit off inside $(…): every command that reads the count

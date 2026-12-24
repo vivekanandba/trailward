@@ -4,17 +4,26 @@
  * Advisory by design: it exits 0 even when links fail, because a third
  * party's outage must not block a merge. But an advisory step that merely goes
  * green is useless — nobody reads a passing log — so it writes its summary to
- * $GITHUB_STEP_SUMMARY where it is actually visible.
+ * $GITHUB_STEP_SUMMARY where it is actually visible. A full run also writes
+ * its dead links to $GITHUB_OUTPUT, which the workflow files as an issue: the
+ * same three were in every summary for weeks and nobody read one.
  *
  *   npm run check:links            # sample the dataset's source URLs
  *   npm run check:links -- --all   # every distinct URL (slow)
  */
+import { randomUUID } from "node:crypto";
 import { appendFileSync } from "node:fs";
 import { nodeIO, type BuildIO } from "./lib/buildIO";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, resolve } from "node:path";
 import type { Trek } from "../src/lib/trek";
-import { classifyLink, summarise, type Result } from "./lib/linkcheck";
+import {
+  classifyLink,
+  deadLinkVerdict,
+  summarise,
+  type DeadLinkVerdict,
+  type Result,
+} from "./lib/linkcheck";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const CONCURRENCY = 6;
@@ -93,6 +102,13 @@ export interface LinkCheckDeps {
   probe: (url: string) => Promise<Result>;
   /** Appends the run's report to the CI step summary, when there is one. */
   writeSummary?: (text: string) => void;
+  /** Hands the dead-link issue its verdict. Full runs only: a sample can miss the dead one. */
+  writeVerdict?: (verdict: DeadLinkVerdict) => void;
+}
+
+/** $GITHUB_OUTPUT's multi-line form; the delimiter must not occur in the message. */
+export function githubOutput({ result, message }: DeadLinkVerdict, eof: string): string {
+  return `result<<${eof}\n${result}\n${eof}\nmessage<<${eof}\n${message}\n${eof}\n`;
 }
 
 export async function runCheckLinks(
@@ -128,6 +144,7 @@ export async function runCheckLinks(
   const report = summarise(results);
   io.log(report.text);
   deps.writeSummary?.(report.text);
+  if (all) deps.writeVerdict?.(deadLinkVerdict(results));
   return {
     urls: urls.length,
     checked: targets.length,
@@ -153,6 +170,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
             "utf8",
           );
         }
+      },
+      writeVerdict: (verdict) => {
+        const outputFile = process.env.GITHUB_OUTPUT;
+        if (outputFile) appendFileSync(outputFile, githubOutput(verdict, randomUUID()), "utf8");
       },
     },
     process.argv.includes("--all"),

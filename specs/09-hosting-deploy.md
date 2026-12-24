@@ -16,6 +16,13 @@ validates and all tests pass**.
 - **Given** a push to `main`, **when** CI runs, **then** jobs `quality`, `validate-data`, `test`
   (typecheck + unit with coverage), `e2e` and `e2e-static` run; the `build` + `deploy` jobs run
   **only if all five pass**, and `verify-deploy` then reads the live site back.
+- **Given** a push while a deploy is running, **then** the new run waits and the running one
+  finishes, its `verify-deploy` included (`cancel-in-progress: false`, CON-PROC-017). On 2026-11-13
+  run 43517791258 published the site and was cancelled 13 s later, before it was read back. An
+  older run still waiting is dropped by GitHub; the newer one contains its commits.
+- **Given** the deploy workflow, **then** only the `deploy` job holds `pages: write` and
+  `id-token: write`; the jobs that run `npm ci` and tests hold `contents: read` (`build` also
+  `pages: read`, for `configure-pages`).
 - **Given** the build, **when** assets are emitted, **then** Vite `base: '/trailward/'` makes JS,
   CSS, and Leaflet marker images resolve at `https://<user>.github.io/trailward/`.
 - **Given** a deep link is refreshed on Pages, **when** there's no server route, **then** the app
@@ -48,6 +55,9 @@ validates and all tests pass**.
   output / a small script test).
 - Deep-link/refresh handling verified by an e2e test (navigate to a filtered URL, reload, app
   loads).
+- `scripts/workflows.test.ts` → "workflow hygiene": the deploy queues, only `deploy` may publish,
+  and `visual-baselines.yml` (which has no failure reporter) can only be started by a person,
+  whom GitHub emails.
 - Workflow lints/parses (actionlint optional) and job `needs` wiring matches this spec.
 
 ## Out of scope

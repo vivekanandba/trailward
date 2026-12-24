@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { collectUrls, sampleByHost, runCheckLinks, probe } from "./check-links";
+import { collectUrls, sampleByHost, runCheckLinks, probe, githubOutput } from "./check-links";
 import { memoryIO } from "./lib/buildIO";
 import type { Result } from "./lib/linkcheck";
 import type { Trek } from "../src/lib/trek";
@@ -171,6 +171,22 @@ describe("check-links run (spec 37/41)", () => {
     expect(out.text).toMatch(/failed/i);
   });
 
+  it("hands over a verdict for the dead-link issue, from a full run only", async () => {
+    // A sample that happened to miss the dead link must not close the issue.
+    const io = () => seeded([trek({ id: "a", sources: ["https://gone.example/x"] })]);
+    const verdicts: string[] = [];
+    const deps = {
+      probe: async (u: string): Promise<Result> => ({ url: u, outcome: "failed", status: 404 }),
+      writeVerdict: (v: { result: string; message: string }) =>
+        void verdicts.push(`${v.result} ${v.message}`),
+    };
+    await runCheckLinks(io(), ROOT, deps, false);
+    expect(verdicts).toEqual([]);
+    await runCheckLinks(io(), ROOT, deps, true);
+    expect(verdicts).toHaveLength(1);
+    expect(verdicts[0]).toMatch(/^failure [\s\S]*https:\/\/gone\.example\/x/);
+  });
+
   it("passes its report to the CI step summary when one is available", async () => {
     const io = seeded([trek({ id: "a", sources: ["https://a.example/x"] })]);
     const written: string[] = [];
@@ -204,5 +220,13 @@ describe("probe (spec 37)", () => {
     const r = await probe("https://nope.example/", fake);
     expect(r.status).toBe(0);
     expect(r.outcome).toBeTruthy();
+  });
+});
+
+describe("githubOutput", () => {
+  it("writes a multi-line value between two copies of its delimiter", () => {
+    expect(githubOutput({ result: "failure", message: "a\nb" }, "EOF1")).toBe(
+      "result<<EOF1\nfailure\nEOF1\nmessage<<EOF1\na\nb\nEOF1\n",
+    );
   });
 });

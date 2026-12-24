@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { runLiveCheck } from "./check-live-apis";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { alertDeps, runLiveCheck } from "./check-live-apis";
 import { memoryIO } from "./lib/buildIO";
 import { DRIFT_ISSUE_TITLE, type Probe } from "./lib/livecheck";
 
@@ -128,6 +131,42 @@ describe("runLiveCheck (spec 42 §A)", () => {
     expect(out.filed).toBe(false);
   });
 
+  // Issue #109: drift seen on 2026-11-18 was gone by December and the issue stayed open.
+  const closer = () => {
+    const closed: string[] = [];
+    return { closed, closeIssue: (title: string) => void closed.push(title) };
+  };
+
+  it("closes the drift issue once every source answers in shape", async () => {
+    const { closed, closeIssue } = closer();
+    await runLiveCheck(memoryIO(), { fetchOne: async () => "{}", closeIssue }, [passing]);
+    expect(closed).toEqual([DRIFT_ISSUE_TITLE]);
+  });
+
+  it("leaves the issue open while a source drifts or could not be checked", async () => {
+    // The unchecked source may be the one that drifted (CON-DATA-002).
+    const { closed, closeIssue } = closer();
+    const io = memoryIO();
+    await runLiveCheck(io, { fetchOne: async () => "{}", closeIssue }, [passing, drifting]);
+    const fetchOne = async (p: Probe) => {
+      if (p.name === "Down") throw new Error("HTTP 502");
+      return "{}";
+    };
+    await runLiveCheck(io, { fetchOne, closeIssue }, [passing, probe("Down", passing.check)]);
+    await runLiveCheck(io, { fetchOne, closeIssue }, []);
+    expect(closed).toEqual([]);
+  });
+
+  it("says so when the recovered issue could not be closed", async () => {
+    const closeIssue = () => {
+      throw new Error("HTTP 403");
+    };
+    const io = memoryIO();
+    const out = await runLiveCheck(io, { fetchOne: async () => "{}", closeIssue }, [passing]);
+    expect(out.fileError).toMatch(/403/);
+    expect(io.logs.join("\n")).toContain("COULD NOT CLOSE");
+  });
+
   it("passes the run URL through so the issue links back to the evidence", async () => {
     const { filed, fileIssue } = filer();
     await runLiveCheck(
@@ -155,5 +194,37 @@ describe("runLiveCheck (spec 42 §A)", () => {
       ],
     );
     expect(seen).toEqual(["A", "B"]);
+  });
+});
+
+describe("alertDeps — the real issue writer (spec 42 §A)", () => {
+  const env = {
+    GITHUB_TOKEN: "t",
+    GITHUB_REPOSITORY: "o/r",
+    GITHUB_REF: "refs/heads/main",
+  };
+
+  it("writes only for main: a branch's run says nothing about production", () => {
+    expect(alertDeps({ ...env, GITHUB_REF: "refs/heads/x" })).toEqual({});
+    expect(alertDeps({ ...env, GITHUB_TOKEN: "" })).toEqual({});
+    expect(Object.keys(alertDeps(env)).sort()).toEqual(["closeIssue", "fileIssue"]);
+  });
+
+  it("closes the drift issue a bot filed, by its exact title, through report-failure.sh", () => {
+    const dir = mkdtempSync(join(tmpdir(), "live-alert-"));
+    try {
+      writeFileSync(
+        join(dir, "gh"),
+        `#!/bin/bash\n[ "$1" = api ] && { echo 109; exit 0; }\nprintf '%s\\n' "$*" >> "${dir}/calls"\n`,
+      );
+      chmodSync(join(dir, "gh"), 0o755);
+      const deps = alertDeps({ ...env, PATH: `${dir}:${process.env.PATH}` }, "https://run/1");
+      deps.closeIssue?.(DRIFT_ISSUE_TITLE);
+      expect(readFileSync(join(dir, "calls"), "utf8")).toMatch(
+        /^issue close 109 --comment Recovered: .*https:\/\/run\/1\n$/,
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -48,6 +48,55 @@ export function classifyLink(probe: Probe): Outcome {
   return "failed";
 }
 
+/** What the dead-link issue is told: report-finding.sh's result and message. */
+export interface DeadLinkVerdict {
+  result: "failure" | "success" | "skipped";
+  message: string;
+}
+
+/** Keeps the message inside GitHub's 65,536-character issue body. */
+const MAX_LISTED = 100;
+
+/**
+ * Dead means the site answered that the page is not there (4xx). A 5xx, a 408 or
+ * no answer is an outage: those came and went between weekly runs, while the
+ * three 404s of late 2026 were there every week. With no dead link but some
+ * unanswered, the dead one may be among them, so that is no verdict.
+ */
+export function deadLinkVerdict(results: Result[]): DeadLinkVerdict {
+  const failed = results.filter((r) => r.outcome === "failed");
+  const dead = failed.filter((r) => {
+    const status = r.status ?? 0;
+    return status >= 400 && status < 500 && status !== 408;
+  });
+  const unanswered = failed.length - dead.length;
+  const walled = results.filter((r) => r.outcome === "unverified").length;
+  const rest = `${unanswered} more could not be checked (an error or no answer), ${walled} behind a bot wall.`;
+
+  if (dead.length > 0) {
+    const lines = dead.slice(0, MAX_LISTED).map((r) => `${r.url} (${r.status})`);
+    if (dead.length > MAX_LISTED) lines.push(`… and ${dead.length - MAX_LISTED} more in the run`);
+    return {
+      result: "failure",
+      // Fenced, so nothing in a URL is read as markup or a mention.
+      message: [
+        `${dead.length} ${dead.length === 1 ? "link" : "links"} in the data lead to a page that is not there:`,
+        "",
+        "```",
+        ...lines,
+        "```",
+        "",
+        rest,
+      ].join("\n"),
+    };
+  }
+  const answered = results.length - failed.length - walled;
+  return {
+    result: unanswered > 0 || answered === 0 ? "skipped" : "success",
+    message: `No dead link found. ${rest}`,
+  };
+}
+
 export interface Report {
   counts: Record<Outcome, number>;
   text: string;

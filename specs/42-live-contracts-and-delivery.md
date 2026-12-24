@@ -35,6 +35,9 @@ Once a week, hit each real endpoint **once** and assert only the shape we depend
 can fix by reverting. But a scheduled red run is easy to scroll past, so on drift it
 **opens a GitHub issue** — the repo already routes feedback that way (spec 29). One issue,
 reopened and updated rather than duplicated weekly, so a persistent outage is one thread.
+A run on `main` in which **every** source answers in shape closes it; one that could not check a
+source does not, because that may be the one that drifted. Until 2026-12 nothing closed it, and
+issue #109 still said "drift" weeks after the source was back. Failing to close it fails the run.
 
 The check asserts _shape_, never _values_: a summit's elevation changing is not drift, and a
 test that asserts it would fail for the wrong reason forever.
@@ -186,7 +189,7 @@ CI (this repo is public, so its own CI runs on GitHub-hosted runners, which are 
 - Each live probe's **parser** is unit-tested offline against a recorded body and against the
   drift it is meant to catch (Overpass `remark`, a truncated tile, an empty bindings array).
 - The issue-filing logic: opens on first drift, updates rather than duplicates on the second,
-  closes nothing by itself.
+  closes it only when every source was seen in shape, and only from `main` (`alertDeps`).
 - `version.json` is emitted by the build and carries the SHA.
 - The post-deploy assertion fails on a mismatched SHA, on a 404, and on a missing file.
 - Journeys as above, on both desktop and mobile projects.

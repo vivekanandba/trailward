@@ -22,6 +22,9 @@ jobs:
     # Runs take about 170 min (2026-10 runs: 168-171); the default is 6 hours.
     timeout-minutes: 240
     runs-on: ubuntu-latest
+    outputs:
+      result: ${{ steps.check.outputs.result }}
+      message: ${{ steps.check.outputs.message }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -31,12 +34,34 @@ jobs:
       - run: npm ci
       # Writes its summary to the run summary, where a human will actually
       # see it — an advisory step that merely goes green is useless.
-      - run: npm run check:links -- --all
+      - id: check
+        run: npm run check:links -- --all
+
+  # The same three dead links were in every summary for weeks and nobody read
+  # one, so they get an issue: updated weekly, closed when none is left (spec 37).
+  # A crashed check skips this; report-failure files the crash.
+  report-dead-links:
+    needs: links
+    if: github.ref == 'refs/heads/main'
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v6
+      - run: bash scripts/report-finding.sh "Dead links in the data" "$RESULT"
+        env:
+          RESULT: ${{ needs.links.outputs.result }}
+          MESSAGE: ${{ needs.links.outputs.message }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
   # A red scheduled run emails only whoever last edited the cron (spec 10):
   # file a failure, close the issue on the next success.
   report-failure:
-    needs: links
+    needs: [links, report-dead-links]
     # Only main's runs speak for production; a dispatch on a branch does not.
     if: always() && github.ref == 'refs/heads/main'
     permissions:
@@ -45,4 +70,5 @@ jobs:
     uses: ./.github/workflows/report-failure.yml
     with:
       title: "Weekly link check is failing"
-      result: ${{ needs.links.result }}
+      # A list nobody could be told of is a failure too.
+      result: ${{ needs.report-dead-links.result == 'failure' && 'failure' || needs.links.result }}

@@ -8,12 +8,13 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
+# Queued, never cancelled (CON-PROC-017): a newer push once cancelled a run
+# between publishing and reading the live site back. GitHub keeps one waiting run
+# and drops an older waiting one, whose commits the newer run contains.
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   validate-data:
@@ -120,6 +121,9 @@ jobs:
     timeout-minutes: 15
     needs: [quality, validate-data, test, e2e, e2e-static]
     runs-on: ubuntu-24.04 # pinned with the baselines: spec 42 §E
+    permissions:
+      contents: read
+      pages: read # configure-pages reads the site's settings
     steps:
       - uses: actions/checkout@v6
         # Full history, no file contents: the pages' "Data as of" and the
@@ -145,6 +149,10 @@ jobs:
     timeout-minutes: 10
     needs: build
     runs-on: ubuntu-24.04 # pinned with the baselines: spec 42 §E
+    # Only here: the other jobs run npm ci and tests, which must not be able to publish.
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

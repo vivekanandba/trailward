@@ -3,8 +3,8 @@ name: CI
 # Validates every pull request so the /ship review loop can gate a merge on
 # green checks. Deploy stays in deploy.yml (runs only on push to main).
 on:
+  # Every base: `branches: [main]` ran nothing on a stacked PR (CON-PROC-014).
   pull_request:
-    branches: [main]
 
 # A superseded push proves nothing about the current head; cancel it.
 concurrency:

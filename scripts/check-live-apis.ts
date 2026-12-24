@@ -5,7 +5,8 @@
  *
  *   npm run check:live
  *
- * It never blocks a build. On drift it opens (or updates) a GitHub issue,
+ * It never blocks a build. On drift it opens (or updates) a GitHub issue, and
+ * closes it once every source answers in shape again,
  * because a red scheduled run is easy to scroll past and this repo already
  * routes things that need a human through Issues (spec 29).
  */
@@ -30,8 +31,10 @@ const TIMEOUT_MS = 30_000;
 
 export interface LiveCheckDeps {
   fetchOne: (probe: Probe) => Promise<string | Buffer>;
-  /** Files or updates the drift issue. Omitted when there is no token. */
+  /** Files or updates the drift issue. Omitted off main and when there is no token. */
   fileIssue?: (title: string, body: string) => void;
+  /** Closes the drift issue, if one is open. Omitted with fileIssue. */
+  closeIssue?: (title: string) => void;
 }
 
 export async function runLiveCheck(
@@ -71,6 +74,16 @@ export async function runLiveCheck(
       fileError = (err as Error).message;
       io.log(`[live] DRIFT DETECTED BUT COULD NOT FILE AN ISSUE: ${fileError}`);
       io.log("[live] the drift report above is the only record of this run.");
+    }
+  }
+  // Only when every source was seen in shape: one that could not be checked may
+  // be the one that drifted (CON-DATA-002).
+  if (results.length > 0 && results.every((r) => r.verdict.state === "ok") && deps.closeIssue) {
+    try {
+      deps.closeIssue(DRIFT_ISSUE_TITLE);
+    } catch (err) {
+      fileError = (err as Error).message;
+      io.log(`[live] NO DRIFT, BUT COULD NOT CLOSE THE DRIFT ISSUE: ${fileError}`);
     }
   }
   return { results, drifted: drifted.length, filed, fileError };
@@ -148,6 +161,27 @@ function fileIssue(title: string, body: string): void {
   });
 }
 
+/**
+ * The real issue writers, or none. Only main's runs speak for production, so a
+ * dispatch on a branch neither files nor closes (spec 10).
+ */
+export function alertDeps(
+  env: NodeJS.ProcessEnv,
+  runUrl?: string,
+): Pick<LiveCheckDeps, "fileIssue" | "closeIssue"> {
+  if (!env.GITHUB_TOKEN || env.GITHUB_REF !== "refs/heads/main") return {};
+  return {
+    fileIssue,
+    closeIssue: (title) => {
+      // It closes only an issue a bot filed under exactly this title.
+      execFileSync("bash", [resolve(here, "report-failure.sh"), title, "success"], {
+        stdio: "inherit",
+        env: { ...env, GH_REPO: env.GITHUB_REPOSITORY, RUN_URL: runUrl },
+      });
+    },
+  };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const runUrl =
     process.env.GITHUB_SERVER_URL && process.env.GITHUB_REPOSITORY && process.env.GITHUB_RUN_ID
@@ -159,19 +193,21 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       fetchOne,
       // Without a token there is nothing to file against; say so rather than
       // failing, since the report itself is still useful locally.
-      fileIssue: process.env.GITHUB_TOKEN ? fileIssue : undefined,
+      ...alertDeps(process.env, runUrl),
     },
     PROBES,
     runUrl,
   )
     .then((r) => {
       if (r.drifted > 0 && !r.filed && !r.fileError) {
-        console.log("[live] drift detected but no GITHUB_TOKEN — not filing an issue.");
+        console.log(
+          "[live] drift detected, but not on main or no GITHUB_TOKEN — not filing an issue.",
+        );
       }
       // ADVISORY by design: upstream reorganising its API is not something a
       // revert here can fix, and a red scheduled run trains everyone to ignore
       // the tab. The issue is the signal — so when the issue could NOT be
-      // filed, the run is red: otherwise its reporter reads success and the
+      // filed (or closed), the run is red: otherwise its reporter reads success and the
       // drift is recorded nowhere (spec 10).
       process.exit(r.fileError ? 1 : 0);
     })

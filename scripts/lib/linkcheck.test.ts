@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { classifyLink, sameTarget, summarise } from "./linkcheck";
+import { classifyLink, deadLinkVerdict, sameTarget, summarise } from "./linkcheck";
 
 describe("classifyLink (spec 37)", () => {
   it("treats 2xx as ok", () => {
@@ -62,5 +62,56 @@ describe("summarise (advisory — visible, never blocking)", () => {
     expect(report.text).toContain("https://a/2");
     // Advisory: a third party's outage must not block a merge.
     expect(report.exitCode).toBe(0);
+  });
+});
+
+describe("deadLinkVerdict — what the dead-link issue is told (spec 37)", () => {
+  const ok = { url: "https://a/ok", outcome: "ok", status: 200 } as const;
+  const gone = { url: "https://a/gone", outcome: "failed", status: 404 } as const;
+  const down = { url: "https://b/down", outcome: "failed", status: 503 } as const;
+  const silent = { url: "https://c/silent", outcome: "failed", status: 0 } as const;
+  const walled = { url: "https://d/walled", outcome: "unverified", status: 429 } as const;
+
+  it("files a page the site says is not there, by name", () => {
+    const v = deadLinkVerdict([ok, gone, walled]);
+    expect(v.result).toBe("failure");
+    expect(v.message).toContain("https://a/gone (404)");
+    expect(v.message).not.toContain("https://d/walled");
+  });
+
+  it("does not list an outage as a dead link", () => {
+    // GeoNames answered 503 for 16 links on 2026-12-15 and all were back a week later.
+    const v = deadLinkVerdict([gone, down, silent]);
+    expect(v.message).not.toContain("https://b/down");
+    expect(v.message).not.toContain("https://c/silent");
+    expect(v.message).toContain("2 more could not be checked");
+  });
+
+  it("neither files nor closes when links only failed to answer", () => {
+    // The dead one may be among them: "could not tell" is not "fixed".
+    expect(deadLinkVerdict([ok, down]).result).toBe("skipped");
+    expect(deadLinkVerdict([ok, silent]).result).toBe("skipped");
+  });
+
+  it("closes when every link answered, saying how many stood behind a bot wall", () => {
+    const v = deadLinkVerdict([ok, walled]);
+    expect(v.result).toBe("success");
+    expect(v.message).toContain("1 behind a bot wall");
+  });
+
+  it("never reads a run that verified nothing as clear", () => {
+    expect(deadLinkVerdict([]).result).toBe("skipped");
+    expect(deadLinkVerdict([walled]).result).toBe("skipped");
+  });
+
+  it("stays inside an issue body however many links die at once", () => {
+    const many = Array.from({ length: 5000 }, (_, i) => ({
+      ...gone,
+      url: `https://a/${"x".repeat(200)}/${i}`,
+    }));
+    const v = deadLinkVerdict(many);
+    expect(v.message.length).toBeLessThan(60_000);
+    expect(v.message).toContain("5000 links");
+    expect(v.message).toContain("4900 more");
   });
 });

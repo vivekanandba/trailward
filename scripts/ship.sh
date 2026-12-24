@@ -146,13 +146,14 @@ cmd_merge() {
   local unresolved; unresolved="$(cmd_unresolved "$num")"
   [ "$unresolved" = "0" ] || die "refusing to merge: $unresolved unresolved review thread(s)"
   # Gate on CI. `gh pr checks` exits 0 only when every check has passed; it is
-  # non-zero for failing OR still-pending checks. A PR with no checks configured
-  # prints "no checks reported" — that's allowed (nothing to gate on).
+  # non-zero for failing OR still-pending checks, and for a PR with none at all:
+  # every PR runs CI here, so an empty list means CI never started, not a pass.
   local checks rc
   checks="$(gh pr checks "$num" 2>&1)" && rc=0 || rc=$?
   if [ "$rc" -ne 0 ]; then
     grep -qiE "no checks (reported|found)" <<< "$checks" \
-      || die "refusing to merge: CI is not green (failing or pending):"$'\n'"$checks"
+      && die "refusing to merge: no check has reported on PR #$num, so nothing was tested:"$'\n'"$checks"
+    die "refusing to merge: CI is not green (failing or pending):"$'\n'"$checks"
   fi
   gh pr merge "$num" --squash --delete-branch
   echo "merged PR #$num"
