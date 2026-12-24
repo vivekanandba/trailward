@@ -67,6 +67,27 @@ const row = (label: string, value?: string | number | false): string =>
     : `<tr><th>${esc(label)}</th><td>${esc(String(value))}</td></tr>`;
 
 /**
+ * The page at a merged record's old URL: it sends a reader and a crawler to the
+ * page its hill is on now (spec 35). GitHub Pages cannot answer with a 301.
+ */
+export function renderMovedPage(slug: string): string {
+  const url = esc(absoluteUrl(`t/${slug}/`));
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Page moved — Trailward</title>
+    <link rel="canonical" href="${url}" />
+    <meta http-equiv="refresh" content="0; url=${url}" />
+  </head>
+  <body>
+    <p>This page has moved: <a href="${url}">${url}</a></p>
+  </body>
+</html>
+`;
+}
+
+/**
  * A trek's static page (spec 35). It prints as a field card (spec 44 R5): the
  * coordinates in degrees-minutes-seconds, the directions URL written out, and
  * the date of the data it shows (the last refresh of treks.json) — a static

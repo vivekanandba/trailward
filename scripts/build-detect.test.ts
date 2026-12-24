@@ -61,6 +61,12 @@ describe("India mask (spec 27/30)", () => {
     expect(inIndia({ lat: 13.0, lng: 77.0 }, mask)).toBe(true);
     expect(inIndia({ lat: 30.0, lng: 77.0 }, mask)).toBe(false);
   });
+
+  it("stays out of Nepal when GeoNames files a feature there under India", () => {
+    // The real case: a hole near Pokhara let 46 detected summits through.
+    const pokhara = { lat: 28.25, lng: 83.95 };
+    expect(inIndia(pokhara, buildIndiaMask([pokhara]))).toBe(false);
+  });
 });
 
 describe("build-detect run (spec 27/41)", () => {

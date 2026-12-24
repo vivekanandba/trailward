@@ -18,9 +18,9 @@ import {
   contentSlugs,
   qualifyingTreks,
 } from "./lib/pages";
-import { SLUGS_FILE, readRegistry, slugsFromRegistry } from "./lib/slugs";
+import { SLUGS_FILE, movedSlugs, readRegistry, slugsFromRegistry } from "./lib/slugs";
 import { lastCommitDate } from "./build-sitemap";
-import { renderTrekPage } from "./lib/trekPage";
+import { renderMovedPage, renderTrekPage } from "./lib/trekPage";
 import { cardPages, cardSvg, renderCard } from "./lib/socialCard";
 import { pageFontFaces } from "./lib/pageFonts";
 import { parseFrontmatter, renderMarkdown } from "./lib/markdown";
@@ -71,10 +71,9 @@ export function runBuildPages(
   const pages = qualifyingTreks(treks);
   // Each page's URL comes from the committed registry, never from build order
   // (spec 35); a page without one refuses the build here, before any write.
-  const slugs = slugsFromRegistry(
-    pages,
-    readRegistry(io.exists(paths.slugs) ? io.readFile(paths.slugs) : undefined),
-  );
+  const registry = readRegistry(io.exists(paths.slugs) ? io.readFile(paths.slugs) : undefined);
+  const slugs = slugsFromRegistry(pages, registry);
+  const moved = movedSlugs(treks, slugs, registry);
 
   // Slug uniqueness is load-bearing: a collision silently overwrites a page.
   if (new Set(slugs.values()).size !== pages.length) {
@@ -200,6 +199,11 @@ export function runBuildPages(
     io.writeFile(path, html);
     if (card) io.writeFile(`${paths.outDir}/${slug}/card.png`, card);
   }
+  // A merged record's old URL leads to the page its hill is on now (spec 35).
+  for (const [from, to] of moved) {
+    io.writeFile(`${paths.outDir}/${from}/index.html`, renderMovedPage(to));
+  }
+  if (moved.size > 0) io.log(`[pages] wrote ${moved.size} redirect(s) for merged records`);
   io.log(
     `[pages] wrote ${pages.length} trek page(s), ${cards.size} with a social card → ${paths.outDir}`,
   );

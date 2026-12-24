@@ -86,6 +86,10 @@ a lockfile:
   the registry with the data, so a deploy never meets an unregistered page.
 - A record that is renamed keeps its slug: a URL that keeps working beats one that matches the
   new name.
+- A record merged into another of the same name within 300 m (spec 31) leaves its slug behind.
+  When exactly one record of that name stands within 300 m of it, `build-pages` writes a small
+  page at the old URL that redirects to the surviving one (`movedSlugs`); it is not in the
+  sitemap. The URL of a record removed as not a hill retires.
 - The first registry was written from the order-dependent rules it replaces, and equals the
   3,886 URLs of the live sitemap on 2026-10-31, so no published URL moved.
 

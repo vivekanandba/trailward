@@ -12,6 +12,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import type { GeonamesSummit } from "./geonames";
+import { hasLatin, osmLatinName, shownName } from "../../src/lib/sourcedName";
 
 /** GeonamesSummit-shaped so `toListedTreks` consumes it unchanged, plus the
  *  full pin id and provenance link (which for gn- summits are derived). */
@@ -41,7 +42,8 @@ export function parseOsmSummits(json: unknown): ExtraSummit[] {
     out.push({
       id: String(el.id),
       fullId: `osmx-${el.id}`,
-      name,
+      // The node's own Latin name when its main one is in another script.
+      ...shownName(name, osmLatinName(el.tags ?? {})),
       lat,
       lng,
       // OSM `ele` is free-text; accept only a plausible metres value.
@@ -50,6 +52,24 @@ export function parseOsmSummits(json: unknown): ExtraSummit[] {
     });
   }
   return out;
+}
+
+/**
+ * Summits kept from an earlier sweep, renamed from their nodes as OSM has them
+ * now: a node's Latin name replaces a name in another script, which stays as an
+ * alternate name. A summit whose node is gone, or still has no Latin name, is
+ * returned as it is. Pure.
+ */
+export function applyLatinNames(summits: ExtraSummit[], json: unknown): ExtraSummit[] {
+  const elements = (json as { elements?: unknown })?.elements;
+  if (!Array.isArray(elements)) return summits;
+  const latin = new Map<string, string>();
+  for (const el of elements as { id?: number; tags?: Record<string, string> }[]) {
+    const main = el.tags?.name?.trim();
+    const name = main && hasLatin(main) ? main : osmLatinName(el.tags ?? {});
+    if (name) latin.set(`osmx-${el.id}`, name);
+  }
+  return summits.map((s) => ({ ...s, ...shownName(s.name, latin.get(s.fullId)) }));
 }
 
 /** Parse a Wikidata SPARQL result of mountains with coordinates. */

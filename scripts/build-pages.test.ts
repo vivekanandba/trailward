@@ -101,6 +101,36 @@ describe("build-pages run (spec 35/36/40)", () => {
     expect(io.files.has(`${P.outDir}/gone-hill/index.html`)).toBe(false);
   });
 
+  it("redirects a merged record's old URL to the page its hill is on now (spec 31)", () => {
+    const at = (metres: number) => 12.6 + metres / 111_195;
+    const entry = (id: string, lat: number, name = "kumara-parvatha") => ({
+      id,
+      lat,
+      lng: 75.6,
+      name,
+    });
+    const io = memoryIO({
+      ...FONT_ASSETS,
+      [P.treks]: JSON.stringify(TREKS),
+      [P.slugs]: JSON.stringify({
+        skandagiri: { id: "skandagiri", lat: 13, lng: 77, name: "skandagiri" },
+        "kumara-parvatha": entry("gn-1", 12.6),
+        "merged-one": entry("wd-Q1", at(290)),
+        "too-far": entry("wd-Q2", at(320)),
+        "other-name": entry("wd-Q3", at(10), "pushpagiri"),
+      }),
+      [`${P.contentDir}/about.md`]: ABOUT,
+    });
+    runBuildPages(io, ROOT, ["about.md"], "2026-09-19");
+    const html = io.files.get(`${P.outDir}/merged-one/index.html`)!;
+    expect(html).toContain("url=https://vivekanandba.github.io/trailward/t/kumara-parvatha/");
+    expect(parseTrekPage(html).canonical).toMatch(/\/t\/kumara-parvatha\/$/);
+    expect(io.files.has(`${P.outDir}/too-far/index.html`)).toBe(false);
+    expect(io.files.has(`${P.outDir}/other-name/index.html`)).toBe(false);
+    // The surviving page itself is untouched by the redirect.
+    expect(io.files.get(`${P.outDir}/kumara-parvatha/index.html`)).toContain("Kumara Parvatha");
+  });
+
   it("cleans a path the CALLER CANNOT CHOOSE (CON-PROC-006)", () => {
     // The earlier version of this test passed an outDir and a repoRoot and
     // checked they matched — which constrains nothing, because the same caller

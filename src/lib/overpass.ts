@@ -2,6 +2,7 @@
 // build-time pipeline (spec 02) and runtime discovery (spec 03) so there is one
 // parser. discoverPeaks runs in the browser for origins we haven't curated.
 import type { Origin, Trek } from "./trek";
+import { osmLatinName } from "./sourcedName";
 
 const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
 
@@ -69,7 +70,7 @@ export function parsePeaks(json: unknown): ParsedPeak[] {
       notability: {
         hasWikipediaTag: typeof tags.wikipedia === "string" && tags.wikipedia.length > 0,
         hasWikidataTag: typeof tags.wikidata === "string" && tags.wikidata.length > 0,
-        nameEn: typeof tags["name:en"] === "string" ? (tags["name:en"] as string) : undefined,
+        nameEn: osmLatinName(tags),
         osmProminenceM: !Number.isNaN(prom) && prom >= 0 && prom <= 9000 ? prom : undefined,
       },
     });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { runValidateData } from "./validate-data";
+import { DEFECT_CEILINGS, runValidateData } from "./validate-data";
 import { memoryIO } from "./lib/buildIO";
 
 const P = "/repo/src/data/treks.json";
@@ -42,6 +42,31 @@ describe("validate-data run (spec 01/40 — the deploy gate)", () => {
   it("fails on an invalid record, surfacing the validator's reason", () => {
     const bad = [{ ...valid[0], lat: 999 }];
     expect(() => runValidateData(memoryIO({ [P]: JSON.stringify(bad) }), P)).toThrow(/lat/);
+  });
+
+  it("holds the known defects to their ceilings, and says when one can come down", () => {
+    const pin = (id: string, name: string, extra = {}) => ({
+      ...valid[0],
+      id,
+      name,
+      tier: "discovery",
+      verified: false,
+      ...extra,
+    });
+    const run = (treks: unknown[], ceilings = { otherScript: 0, atOrBelowSea: 0, twins: 0 }) => {
+      const io = memoryIO({ [P]: JSON.stringify(treks) });
+      runValidateData(io, P, ceilings);
+      return io.logs.join();
+    };
+    const kannada = [pin("osmx-1", "ಬೆಟ್ಟ")];
+    expect(() => run(kannada)).toThrow(/1 name\(s\) with no Latin letters, at most 0/);
+    expect(run(kannada, { ...DEFECT_CEILINGS, otherScript: 1 })).toContain("ok");
+    expect(run([valid[0]], { otherScript: 1, atOrBelowSea: 0, twins: 0 })).toContain("lower");
+    expect(() => run([pin("gn-1", "Sunk Rock", { elevationM: 0 })])).toThrow(/at or below 0 m/);
+    expect(() => run([pin("gn-1", "Kota"), pin("wd-Q1", "Kota")])).toThrow(/same-named pair/);
+    // A live OSM edit cannot stop the weekly refresh; two of its pins under one
+    // name still can, because the pipeline merges those itself.
+    expect(run([pin("osm-1", "ಬೆಟ್ಟ", { elevationM: 0 })])).toContain("ok");
   });
 
   it("fails on duplicate ids — two records claiming one summit", () => {

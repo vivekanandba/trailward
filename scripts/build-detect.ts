@@ -23,6 +23,7 @@ import {
 } from "./sources/peakdetect";
 
 import { nodeIO, type BuildIO } from "./lib/buildIO";
+import { outsideIndia } from "./lib/tidyPlaces";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..");
@@ -152,6 +153,7 @@ export function buildIndiaMask(featureCoords: Iterable<{ lat: number; lng: numbe
 }
 
 export function inIndia(p: { lat: number; lng: number }, mask: Set<string>): boolean {
+  if (outsideIndia(p)) return false; // whatever GeoNames files under India there
   const bx = Math.floor(p.lat / MASK_CELL_DEG);
   const by = Math.floor(p.lng / MASK_CELL_DEG);
   for (let dx = -1; dx <= 1; dx++) {

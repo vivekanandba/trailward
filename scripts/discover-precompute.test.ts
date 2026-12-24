@@ -80,6 +80,31 @@ describe("precomputeRegion", () => {
     expect(top.estimatedDifficulty).toBe("Hard"); // slope ≥ 20°
   });
 
+  it("shows the English name and keeps the name on the ground beside it (spec 31)", async () => {
+    const named = (name: string, nameEn: string): ParsedPeak => ({
+      ...ruggedUnknown,
+      name,
+      notability: { ...ruggedUnknown.notability, nameEn },
+    });
+    const run = async (p: ParsedPeak) =>
+      (
+        await precomputeRegion(
+          PUNE,
+          {
+            peaks: async () => [p],
+            elevations: async () => [1400, ...Array<number>(8).fill(1100)],
+            tourismPoints: async () => [],
+          },
+          CFG,
+        )
+      )[0];
+    expect(await run(named("कळसूबाई", "Kalsubai"))).toMatchObject({
+      name: "Kalsubai",
+      altNames: ["कळसूबाई"],
+    });
+    expect((await run(named("Unnamed Peak", "Kalsubai"))).altNames).toBeUndefined();
+  });
+
   it("prefers an authoritative OSM prominence tag over the DEM proxy", async () => {
     const withProm: ParsedPeak = {
       ...ruggedUnknown,

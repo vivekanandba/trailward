@@ -34,6 +34,9 @@ import { fetchNearestArticle } from "./sources/geosearch";
 import { fetchWiki } from "./sources/wiki";
 import { fetchNearbyPhotos } from "./sources/commons";
 import { fetchNearestTown } from "./sources/reverse";
+import { tidyPlaces, type NotAHill } from "./lib/tidyPlaces";
+import { SLUGS_FILE, readRegistry } from "./lib/slugs";
+import { withAltNames } from "../src/lib/sourcedName";
 
 /** Enrichment for one peak — all optional, all best-effort. */
 export interface PeakEnrichment {
@@ -344,11 +347,17 @@ export async function precomputeRegion(
     );
 
     const osmId = c.id.replace(/^osm-/, "");
+    const name = c.notability.nameEn ?? c.name;
+    // The name on the ground stays searchable when the English one is shown.
+    const altNames = /^unnamed\b/i.test(c.name)
+      ? undefined
+      : withAltNames(name, undefined, [c.name]);
     results.push({
       // Region-free (spec 30): one summit, one record, however many origins
       // can reach it — the app filters by distance, not membership.
       id: c.id,
-      name: c.notability.nameEn ?? c.name,
+      name,
+      ...(altNames ? { altNames } : {}),
       lat: c.lat,
       lng: c.lng,
       tier: "discovery",
@@ -600,7 +609,8 @@ async function main(): Promise<void> {
   // sweep (OSM nationwide, Wikidata), then every detected summit, deduped
   // against everything already placed. Named pins always win — an extra summit
   // within 400 m of a detected pin replaces it, naming the "Unnamed peak".
-  const listed = toListedTreks([...geonamesSummitsAll(), ...extraSummitsAll()], scored);
+  const summits = [...geonamesSummitsAll(), ...extraSummitsAll()];
+  const listed = toListedTreks(summits, scored);
   console.log(`[discover] +${listed.length} listed summits (GeoNames + extra, nationwide).`);
   const detected = toDetectedTreks(detectedSummitsAll(), [...scored, ...listed]);
   console.log(`[discover] +${detected.length} terrain-detected summits (nationwide).`);
@@ -608,9 +618,23 @@ async function main(): Promise<void> {
   // Carry hand-baked enrichment (climate/gazetteer/hillfeatures) onto the
   // regenerated records so a cron run never silently wipes it — by id first,
   // then by coordinate for pins whose ids a rescan regenerated (spec 27).
-  const next = preserveEnrichmentByLocation(
+  const merged = preserveEnrichmentByLocation(
     preserveEnrichment([...scored, ...listed, ...detected], existing),
     existing,
+  );
+
+  // Names lost to unnamed pins, one hill pinned twice, and records that are not
+  // hills: the same rules `tidy:data` applies to the committed file (spec 31).
+  const repoFile = (path: string): string => readFileSync(resolve(here, "..", path), "utf8");
+  const { treks: next, report } = tidyPlaces(merged, {
+    summits,
+    notHills: JSON.parse(repoFile("scripts/seed/not-hills.json")) as NotAHill[],
+    known: new Set(existing.map((t) => t.id)),
+    hasPage: new Set(Object.values(readRegistry(repoFile(SLUGS_FILE))).map((e) => e.id)),
+  });
+  console.log(
+    `[discover] ${report.named.length} unnamed pins named, ${report.merged.length} same-named ` +
+      `pairs merged, ${report.dropped.length} records dropped as not hills in India.`,
   );
 
   const ds = validateDataset(next);

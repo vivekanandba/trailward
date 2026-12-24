@@ -17,13 +17,44 @@ Two sources our pipeline never swept nationwide:
   paged through the CC0 SPARQL endpoint with Indian-language label fallback (en → hi/kn/ta/te/
   ml/mr/bn) — regional-Wikipedia-only peaks that GeoNames lacks.
 
-Both are India-masked (the GeoNames density mask from spec 27), deduped on a ~250 m grid (OSM
-beats Wikidata — surveyed positions over imported ones), terrain-scored offline from the cached
+Both are India-masked (the GeoNames density mask from spec 27), deduped within 250 m of true
+distance (OSM beats Wikidata — surveyed positions over imported ones), terrain-scored offline from the cached
 z12 tiles (same maths as build:geonames), and committed to
 `scripts/extra/india-extra-summits.json`. `discover-precompute` merges them into the listed
 layer (`toListedTreks` — extras carry `fullId` `osmx-<node>` / `wd-Q…` and their own source
 link). Where one lands within 400 m of a terrain-detected pin, the named pin replaces it at the
 next rebake: an "Unnamed peak" gains its name.
+
+An OSM summit is shown under the source's own Latin name (`name:en`, else `int_name`) when its
+main name is in another script, and the original stays in `altNames`. A summit whose source has
+no Latin name keeps the name it has: nothing here transliterates. `npm run name:extra` asks OSM
+again for just the committed summits still in another script.
+
+## One hill, one record (`scripts/lib/tidyPlaces.ts`)
+
+Discovery applies these rules at the end of every merge, and `npm run tidy:data` applies the same
+code to the committed dataset without a network rebuild. Both are deterministic, a second run
+changes nothing, and curated records are never touched.
+
+- **A name beats no name.** An OSM node without a name used to block the named summit another
+  source has at the same spot, and the name was lost. An unnamed, non-detected pin now takes the
+  name (and alternate names, and source link) of the summit within 250 m; it keeps its own id,
+  position and height. A summit names only its nearest unnamed pin, and none if a named record is
+  already within 250 m of it.
+- **The same name within 300 m is one hill.** Two non-detected records under one name
+  (`nameKey`, spec 35) become one. Kept, in order: a hand-added record, one already in the
+  dataset, one with a page URL, the one with more fields, the better source. It takes the fields
+  it lacks and the source links, never the other's position or height. Pairs 300 m to 1 km apart
+  may be two tops of one ridge: `tidy:data` lists them and merges nothing.
+- **What is not a hill in India goes.** `scripts/seed/not-hills.json` lists each removed record
+  by id, name and reason. It matches on both, so a node that later gets a real name returns.
+  Records outside India (a hole in the density mask near Pokhara let 46 detected summits in) are
+  refused by box, in the scan and here.
+
+**The counts only go down.** `validate:data` holds names with no Latin letters, records at or
+below 0 m and same-named pairs within 300 m to the ceilings in `DEFECT_CEILINGS`, and says when
+one can be lowered. Pins read live from OSM each week are left out of the first two, so a
+stranger's edit cannot stop the refresh.
 
 ## Name inference v2 (`nameinfer.ts` village rule)
 
@@ -72,7 +103,9 @@ Every network source module must satisfy, WITH TESTS:
 ## Verification
 
 Unit: Overpass/SPARQL parsers (elevation sanity, WKT lng-first order, label-less Q-ids
-dropped), extras dedupe, `toListedTreks` id/source override + occupancy, village namer rule
+dropped), the Latin name shown with the original kept, extras dedupe at a true 250 m, `toListedTreks` id/source override + occupancy, village namer rule
 (hill-word gate, 1 km radius, loses to on-hill features), location carryover (40 m id-shift
-carries, 550 m doesn't), drift-guard counting + tolerance. Data: rebake counts diffed via the
+carries, 550 m doesn't), drift-guard counting + tolerance; `tidyPlaces.test.ts` (naming an unnamed
+pin, merging and its order of preference, removals, India's borders, idempotence),
+`tidy-data.test.ts` (dry run, second run) and the ceilings in `validate-data.test.ts`. Data: rebake counts diffed via the
 drift guard itself. E2E: "Named pins only" hides unnamed rows.
