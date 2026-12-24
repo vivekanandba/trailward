@@ -12,13 +12,13 @@ import type { Difficulty, Trek } from "./trek";
 
 /**
  * From here up no grade is worked out from terrain: the "very high" band,
- * where severe altitude illness is most common (sources in spec 46 §A).
+ * where severe altitude illness is most common (sources in spec 46 §B).
  */
 export const UNGRADED_FROM_M = 3500;
 
 /**
  * From here up, in the north, no season is worked out from rainfall: the
- * lowest winter snow line measured there (sources in spec 46 §B).
+ * lowest winter snow line measured there (sources in spec 46 §C).
  */
 export const SNOW_LINE_M = 2480;
 /** Splits the tropical southern hills this high (all south of 12°N), which the
@@ -31,12 +31,14 @@ export type Grade =
   | { kind: "high-altitude" }
   | { kind: "unknown" };
 
-/** A person's grade always stands; a computed one only below UNGRADED_FROM_M. */
+/**
+ * A person's grade always stands; a computed one only below UNGRADED_FROM_M.
+ * An unknown height (missing, null, NaN) gets none: it could be up there.
+ */
 export function gradeOf(t: Pick<Trek, "difficulty" | "estimatedDifficulty" | "elevationM">): Grade {
   if (t.difficulty) return { kind: "curated", difficulty: t.difficulty };
-  if (t.elevationM !== undefined && t.elevationM >= UNGRADED_FROM_M) {
-    return { kind: "high-altitude" };
-  }
+  if (!Number.isFinite(t.elevationM)) return { kind: "unknown" };
+  if (t.elevationM! >= UNGRADED_FROM_M) return { kind: "high-altitude" };
   if (t.estimatedDifficulty) return { kind: "estimated", difficulty: t.estimatedDifficulty };
   return { kind: "unknown" };
 }
@@ -59,11 +61,12 @@ export function gradeLabel(t: Parameters<typeof gradeOf>[0]): string {
 
 export const NO_SEASON = "Not given: depends on snow, not only rain";
 
-/** True where rainfall cannot say when to go, and nobody has said it by hand. */
+/** True where rainfall cannot say when to go, and nobody has said it by hand.
+ *  In the north an unknown height counts as high. */
 export function seasonWithheld(
   t: Pick<Trek, "tier" | "bestSeason" | "elevationM" | "lat">,
 ): boolean {
-  if (t.elevationM === undefined || t.elevationM < SNOW_LINE_M) return false;
+  if (Number.isFinite(t.elevationM) && t.elevationM! < SNOW_LINE_M) return false;
   if (t.lat < SNOW_LINE_FROM_LAT) return false;
   // build:data also gives a curated trek without a season the derived one.
   return !(t.tier === "curated" && t.bestSeason && !isDerivedSeason(t.bestSeason));
