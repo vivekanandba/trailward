@@ -166,8 +166,8 @@ export default function TrekList({
           ))}
         {!loading && overflow > 0 && (
           <li className="px-4 py-3 text-xs text-trail-500 dark:text-slate-400">
-            +{overflow.toLocaleString()} more on the map. Zoom in, search, or filter (relief, hidden
-            gems, difficulty) to narrow the list.
+            +{overflow.toLocaleString()} more on the map. Search, filter, or shrink the radius to
+            bring them into this list.
           </li>
         )}
       </ul>
