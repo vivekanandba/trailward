@@ -74,6 +74,11 @@ export function bestSeasonFrom(monthly: MonthlyRain): string | undefined {
   return dry.length === 1 ? `${start} (driest)` : `${start}–${end} (driest)`;
 }
 
+/** Whether a season string is one `bestSeasonFrom` wrote, not a person. */
+export function isDerivedSeason(season: string): boolean {
+  return / \((driest|little rain)\)$/.test(season);
+}
+
 /**
  * The best season for a point from a rainfall grid, or undefined where the grid
  * has no cell or the cell no clear dry season. The one derivation both

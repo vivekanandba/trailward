@@ -19,6 +19,7 @@ difficulty-coded markers, and clustering, as the spatial heart of the app.
   origin and the initial zoom roughly fits that circle.
 - **Given** trek difficulty, **when** markers render, **then** color encodes difficulty
   (Easy/Moderate/Hard) and discovery-tier pins are visually distinct (e.g. hollow/grey).
+  A summit too high to grade is grey, and the legend counts it as "Not graded" (spec 46).
 - **Given** many markers at low zoom, **when** rendered, **then** nearby markers cluster; zooming
   in expands them.
 - **Given** a marker is clicked, **then** it selects that trek (opens detail, → 06) and a popup

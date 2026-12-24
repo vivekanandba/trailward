@@ -39,7 +39,8 @@ improving the sample and re-running actually refreshes them.
   **wrapping Dec→Jan**. All-dry → year-round; none → no clear season.
 - `bestSeasonFrom(monthly)` → `"Dec–Apr (driest)"` — phrased as an observation about rainfall, not a
   promise about conditions (April is dry _and_ punishingly hot; curated guidance may differ, which
-  is why curated values win).
+  is why curated values win). Shown only through `seasonOf`: from the snow line up in the north
+  rain does not decide the season, so none is given (spec 46).
 - `wettestMonth(monthly)` → the "avoid" hint.
 
 ## D. UI

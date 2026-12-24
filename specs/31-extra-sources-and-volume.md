@@ -65,6 +65,9 @@ Every network source module must satisfy, WITH TESTS:
    degrades after a bounded retry count (worldcover: 3 strikes → "no reading").
 3. **No 200-shaped errors** — Overpass reports server-side timeouts as HTTP 200
    plus a `remark` and empty elements; that must throw, never parse as "no data".
+   A 2xx body that is not JSON (Overpass's XML error page) throws an `UpstreamError`
+   naming the host, the status and what the page says, as a 5xx does; and when every
+   Overpass endpoint fails, the error gives each one's reason, not the last one's.
 4. **Sweeps prove completeness** — a build tool that pages or bands a source
    runs the cheap count query first and fails below 95% fetched
    (`assertSweepComplete`; the Wikidata page-1-of-3 bug class).
