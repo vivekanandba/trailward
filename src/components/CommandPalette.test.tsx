@@ -77,6 +77,39 @@ describe("CommandPalette (spec 38)", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  // The app keeps the palette rendered and flips `open`, so every test that
+  // renders it already open misses what a person actually does.
+  it("opened from closed: Escape closes it and focus goes back to the opener", async () => {
+    const opener = document.createElement("button");
+    document.body.appendChild(opener);
+    opener.focus();
+    const onClose = vi.fn();
+    const props = { onClose, onChoose: vi.fn(), loadIndex: async () => INDEX };
+    const { rerender } = render(<CommandPalette open={false} {...props} />);
+    rerender(<CommandPalette open {...props} />);
+    const input = await screen.findByRole("combobox");
+    expect(input).toHaveFocus();
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledOnce();
+    rerender(<CommandPalette open={false} {...props} />);
+    expect(opener).toHaveFocus();
+    opener.remove();
+  });
+
+  it("tells assistive tech which result is active", async () => {
+    setup();
+    const input = await screen.findByRole("combobox");
+    expect(input).not.toHaveAttribute("aria-activedescendant");
+    expect(input).not.toHaveAttribute("aria-controls"); // no list yet to point at
+    fireEvent.change(input, { target: { value: "i" } });
+    const options = await screen.findAllByRole("option");
+    expect(input).toHaveAttribute("aria-controls", screen.getByRole("listbox").id);
+    expect(input).toHaveAttribute("aria-activedescendant", options[0].id);
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(options[1].id).not.toBe(options[0].id);
+    expect(input).toHaveAttribute("aria-activedescendant", options[1].id);
+  });
+
   it("says so when the index cannot be loaded, instead of looking broken", async () => {
     setup({ loadIndex: async () => Promise.reject(new Error("offline")) });
     fireEvent.change(await screen.findByRole("combobox"), { target: { value: "kumara" } });
@@ -110,9 +143,12 @@ describe("CommandPalette (spec 38)", () => {
     const offers = await screen.findAllByRole("button", { name: /Nalla Konda/ });
     expect(offers).toHaveLength(1); // not three identical buttons
     expect(offers[0]).toHaveTextContent("(3 peaks)");
+    offers[0].focus(); // a real press focuses the button; fireEvent does not
     fireEvent.click(offers[0]);
     expect(onChoose).not.toHaveBeenCalled();
     expect(box).toHaveValue("Nalla Konda"); // the search now lists all three
+    // The pressed button is gone; without the caret back, Escape reaches nothing.
+    expect(box).toHaveFocus();
   });
 
   it("offers none when nothing is close: a guess is not an answer", async () => {

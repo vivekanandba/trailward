@@ -26,8 +26,13 @@ question the filters assume you can already phrase.
 - Choosing a result sets the origin to that summit's location _and_ selects it, so the map
   moves there — the palette is navigation, not just filtering.
 - Full keyboard: ↑↓ move, Enter chooses, Esc closes. Focus is saved on open, trapped while
-  open (the input is the only tabbable control) and restored on close — `aria-modal` is a
-  claim; those effects are what make it true.
+  open (the input is the only tabbable control beside "did you mean" offers) and restored on
+  close — `aria-modal` is a claim; those effects are what make it true. The dialog is therefore
+  **mounted only while open**: until December 2026 it stayed mounted, the focus effect ran once
+  against nothing, and Escape, the trap and the restore did not work in the app while the unit
+  tests, which rendered it already open, passed.
+- The input is a combobox over a listbox: `aria-activedescendant` names the active row, which is
+  scrolled into view as the arrow keys move.
 - Renders nothing when closed: no DOM cost, and no behaviour to go wrong without JavaScript.
 
 ## B. Guided paths

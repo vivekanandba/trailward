@@ -321,6 +321,28 @@ test("the command palette finds a summit anywhere in India (spec 38)", async ({ 
   await expect(page.getByRole("dialog").filter({ hasText: "Savandurga" }).first()).toBeVisible();
 });
 
+test("the palette keeps focus, closes on Escape and gives focus back (spec 38)", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const opener = page.getByRole("button", { name: "Search any summit in India" }).first();
+  // Pressed from the keyboard: that is who needs focus to come back.
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  const input = page.getByRole("combobox", { name: /Search summits by name/ });
+  await expect(input).toBeFocused();
+  await input.fill("kumara");
+  await expect(page.getByRole("option").first()).toBeVisible();
+  // The input is the only stop: Tab in either direction stays on it.
+  await page.keyboard.press("Tab");
+  await expect(input).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(input).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(input).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});
+
 test("a guided path narrows the results (spec 38)", async ({ page }) => {
   await page.goto("/");
   const count = async (): Promise<number> =>
