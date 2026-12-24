@@ -295,6 +295,11 @@ export default function App() {
   // The peak last chosen in the palette. Someone who asked for it by name gets
   // it even when the filters exclude it (spec 38).
   const [soughtId, setSoughtId] = useState<string | undefined>();
+  // Only while it stays open where the palette put you. Elsewhere the radius
+  // could be what hides it, and clearing the filters would not bring it back.
+  useEffect(() => {
+    if (selectedId !== soughtId) setSoughtId(undefined);
+  }, [selectedId, soughtId]);
   // Look up the selection among the currently-visible treks so the detail panel
   // closes automatically when active filters exclude the selected trek (#6).
   // Except the "been there" filter: unticking the open peak must not close
