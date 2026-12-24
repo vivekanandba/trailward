@@ -41,13 +41,15 @@ type HtmlNode = DefaultTreeAdapterTypes.Node;
 
 /**
  * Every text node under `root`, in document order. Iterative on purpose: a
- * page nested thousands deep would overflow a recursive walk.
+ * page nested thousands deep would overflow a recursive walk. parse5 keeps a
+ * `<template>`'s children in `content`, not `childNodes`.
  */
 function textOf(root: HtmlNode): string {
   let text = "";
   const stack: HtmlNode[] = [root];
   for (let node = stack.pop(); node; node = stack.pop()) {
     if (node.nodeName === "#text") text += (node as DefaultTreeAdapterTypes.TextNode).value;
+    else if ("content" in node) stack.push(node.content);
     else if ("childNodes" in node) {
       for (let i = node.childNodes.length - 1; i >= 0; i--) stack.push(node.childNodes[i]);
     }

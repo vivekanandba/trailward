@@ -191,6 +191,11 @@ describe("parseDetails (scrape)", () => {
     expect(parseDetails("not even html <<<")).toEqual({});
   });
 
+  it("reads text inside a <template>, as it did before parse5", () => {
+    const html = "<body><p>Hill</p><template><p>Difficulty: Hard</p></template></body>";
+    expect(parseDetails(html).difficulty).toBe("Hard");
+  });
+
   it("reads the page's text, never its title or comments", () => {
     const html = `<html><head><title>Difficulty: Hard</title></head><body>
       <!-- Difficulty: Easy --><p>Difficulty: <b>Moderate</b></p></body></html>`;
