@@ -181,7 +181,17 @@ listed 39 vulnerable packages, 5 of them critical, all in build tooling. The `se
 1. **Secrets, in the full history** (`scripts/scan-secrets.sh`): gitleaks, pinned by version and
    checksum, over every commit reachable from the pull request. The logs are public, so a finding
    prints its rule, file, line and commit, never the matched text. A shallow clone, a gitleaks
-   error, a missing report or no commits read is "did not run" (exit 2), never "clean".
+   error or a missing report is "did not run" (exit 2), never "clean". So is a scan that stopped
+   early: when its own `git log` fails, gitleaks 8.30.1 exits 0 with "no leaks found", so any error
+   it logs, a count of 0, or a count below the commits git says change text is exit 2 too. Merges
+   are read against each parent, or a secret added while merging would be missed.
+
+   **A pull request cannot quieten the scan.** A committed `.gitleaks.toml`, `.gitleaksignore`,
+   `gitleaks:allow` comment or `.gitattributes` has no effect. A false positive is excused in
+   `scripts/secret-exceptions.json` as `{ "fingerprint": "<commit>:<file>:<rule>:<line>",
+"reason": "…" }`; the reason is required and every use is printed. What gitleaks' own default
+   rules skip (lockfiles, images and the like) is still skipped.
+
 2. **The shipped tree** (`npm run check:audit -- shipped`): what a visitor's browser runs. Any
    advisory, of any severity, fails.
 3. **The build tree** (`npm run check:audit -- build`): everything installed. High and critical
@@ -226,7 +236,8 @@ an upgrade or a dated exception, both small.
 - `scripts/lib/auditGate.test.ts`: each advisory read once; the level; an exception excuses only its
   own advisory and is refused when expired, undated, open-ended or without a reason; a registry
   failure is an error. `scripts/scan-secrets.test.ts`: clean, finding (without its text), and each
-  way of not having run, including a shallow clone. `scripts/workflows.test.ts`: the job audits
+  way of not having run, including a shallow clone and gitleaks' own output when its git fails;
+  what it is told to ignore; and exceptions. `scripts/workflows.test.ts`: the job audits
   both trees, scans on a full checkout, and has no quiet failure.
 - `scripts/lib/playwrightServers.test.ts`: the config's `updateSnapshots` is `none`. The
   module's project names equal the config's. Both `--project` spellings, the space spelling
