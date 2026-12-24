@@ -3,7 +3,9 @@
  * not depend on live third parties: basemap tiles are served from committed
  * flat PNGs (masking the tile pane instead would blind the suite to exactly
  * the layers the UI overhaul changed — pins, clusters, halo, legend), weather
- * is a fixed payload, and the lazy-enrichment endpoints return nothing.
+ * is a fixed payload, and the lazy-enrichment endpoints return nothing. Nor may
+ * they depend on this repo's own data, which a weekly job rewrites: the records,
+ * the rainfall and the clock are fixtures too (fixtures/visual, spec 42 §C).
  * The smoke suite stubs tiles too (CON-VER-008). It used to stay unstubbed on
  * the grounds that it "asserts real tile URLs" — but `route.fulfill` replaces
  * the response and leaves the request URL alone, so `img.src` still carries
@@ -15,6 +17,8 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
+import { cellKeyFor } from "../../src/lib/cells";
+import type { Trek } from "../../src/lib/trek";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const lightTile = readFileSync(resolve(here, "../fixtures/tile-light.png"));
@@ -44,18 +48,60 @@ export async function stubPhotos(page: Page): Promise<void> {
   );
 }
 
-const FIXED_WEATHER = {
-  current: {
-    temperature_2m: 24.5,
-    weather_code: 1,
-    wind_speed_10m: 8.2,
-    relative_humidity_2m: 55,
-  },
-};
+/**
+ * What the screenshots render (spec 42 §C): real records copied from one commit
+ * (captured.json names it) by fixtures/visual/capture.sh, and a real Open-Meteo
+ * answer for Skandagiri fetched on 24 December 2026.
+ */
+const captured = (name: string): string =>
+  readFileSync(resolve(here, "../fixtures/visual", name), "utf8");
+
+/**
+ * Noon in India on the forecast's first day. The detail draws today's sunrise
+ * and outlines this month in the rainfall chart, so with the real clock its
+ * screenshots drifted every day, refresh or not.
+ */
+const NOON = new Date("2026-12-24T12:00:00+05:30");
+
+/**
+ * Serve the app its data from the fixtures. The weekly refresh changed three
+ * figures of one record and failed a deploy on three screenshots (2026-11-23).
+ * A data file with no fixture fails the test by name: falling through to the
+ * live file would bring that back unnoticed.
+ */
+export async function stubData(page: Page): Promise<void> {
+  // The URL the app asks for → the fixture's name. climate.json is imported,
+  // so the dev server is asked for it as a module.
+  await page.route(/\/trailward\/(src\/)?data\//, async (route) => {
+    const { pathname } = new URL(route.request().url());
+    const name = pathname.replace(/^\/trailward\/(src\/)?data\//, "");
+    let body: string;
+    try {
+      body = captured(name);
+    } catch {
+      await route.abort();
+      throw new Error(`the screenshots have no fixture for ${pathname} (e2e/fixtures/visual)`);
+    }
+    await route.fulfill(
+      pathname.includes("/src/data/")
+        ? { contentType: "text/javascript", body: `export default ${body}` }
+        : { contentType: "application/json", body },
+    );
+  });
+}
+
+/** The captured record of one trek, for a page rendered outside the app. */
+export function capturedTrek(id: string): Trek {
+  const { lat, lng } = (JSON.parse(captured("search-index.json")) as Trek[]).find(
+    (t) => t.id === id,
+  )!;
+  const cell = JSON.parse(captured(`cells/${cellKeyFor(lat, lng)}.json`)) as Trek[];
+  return cell.find((t) => t.id === id)!;
+}
 
 export async function stubApis(page: Page): Promise<void> {
   await page.route(/api\.open-meteo\.com/, (route) =>
-    route.fulfill({ contentType: "application/json", body: JSON.stringify(FIXED_WEATHER) }),
+    route.fulfill({ contentType: "application/json", body: captured("weather.json") }),
   );
   // Lazy enrichment (spec 19) returns nothing → panels render their stable,
   // data-only state instead of async-populating mid-screenshot.
@@ -73,8 +119,37 @@ export async function stubApis(page: Page): Promise<void> {
 
 /** Everything the visual suite needs before goto(). */
 export async function deterministicPage(page: Page): Promise<void> {
+  await page.clock.setFixedTime(NOON);
   await stubTiles(page);
   await stubApis(page);
+  await stubPhotos(page); // after stubApis: the last route wins, and it aborts wikimedia.org
+  await stubData(page);
+}
+
+/** Wait until every photo on screen has been drawn, not merely requested. */
+export async function photosDrawn(page: Page): Promise<void> {
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll<HTMLImageElement>("img:not(.leaflet-container img)")]
+      .filter((img) => {
+        const r = img.getBoundingClientRect();
+        return r.width > 0 && r.bottom > 0 && r.top < window.innerHeight;
+      })
+      .every((img) => img.complete && img.naturalWidth > 0),
+  );
+}
+
+/**
+ * Wait until the topmost sheet stands at a snap point: its top edge is where a
+ * sheet revealing that share of the screen has it. This replaces sleeps "for
+ * the transition" (CON-VER-015), one of which had hidden that the screenshot
+ * was of a different snap than the one it named.
+ */
+export async function sheetAt(page: Page, share: number): Promise<void> {
+  await page.waitForFunction((share: number) => {
+    const sheet = [...document.querySelectorAll('[data-testid="sheet"]')].at(-1);
+    const top = window.innerHeight * (1 - share);
+    return sheet !== undefined && Math.abs(sheet.getBoundingClientRect().top - top) < 1.5;
+  }, share);
 }
 
 /**

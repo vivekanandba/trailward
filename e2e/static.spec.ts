@@ -7,7 +7,8 @@
  * asset-resolution bugs surface here rather than in production.
  */
 import { test, expect } from "@playwright/test";
-import { stubPhotos } from "./helpers/deterministic";
+import { renderTrekPage } from "../scripts/lib/trekPage";
+import { capturedTrek, stubPhotos } from "./helpers/deterministic";
 
 test("a trek page serves its facts in the HTML, without JavaScript", async ({ page }) => {
   // JS off: a crawler that doesn't execute scripts, and a reader on a dead
@@ -155,7 +156,21 @@ test("the app links to attribution — a licence obligation, not only an SEO pag
 test("visual: a generated trek page", async ({ page }) => {
   // 3,886 of these ship and none was ever captured. One is the contract —
   // capturing all of them would be noise (spec 42 §C).
+  //
+  // The page the build's own renderer makes from the captured record, with the
+  // built page's fonts: the built page shows live figures, which the weekly
+  // refresh rewrites. The tests above read that one.
   await stubPhotos(page);
+  const built = await (await page.request.get("t/skandagiri/")).text();
+  const fonts = built.match(/@font-face\{[^}]*\}/g) ?? [];
+  expect(fonts).toHaveLength(2);
+  const body = renderTrekPage(capturedTrek("skandagiri"), "skandagiri", "2026-12-14").replace(
+    "<style>",
+    `<style>${fonts.join("")}`,
+  );
+  await page.route(/\/t\/skandagiri\/$/, (route) =>
+    route.fulfill({ contentType: "text/html", body }),
+  );
   await page.goto("t/skandagiri/");
   await expect(page.getByRole("heading", { level: 1, name: "Skandagiri" })).toBeVisible();
   // The photo is lazy: bring it in and wait until it has decoded, so the

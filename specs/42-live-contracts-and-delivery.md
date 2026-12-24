@@ -65,7 +65,21 @@ deployed and watching it exit non-zero.
 
 The 12 existing baselines cover the default views. Extend to the states a change is most
 likely to break and a reviewer least likely to open by hand: the command palette open, a trek
-page, `/about/` and `/sources/`, an empty result set, and the mobile sheet at its half snap.
+page, `/about/` and `/sources/`, an empty result set, and the mobile sheet at both snaps. The
+sheet opens at its half snap, which the mobile list view shows; a test named for the half snap
+pressed ArrowUp from there and had captured the full one since it was written, so it now says so.
+
+**A data refresh cannot change a screenshot.** They used to render the live records. On
+2026-11-23 the weekly refresh moved Skandagiri's relief, prominence and slope, and the deploy's
+gate failed on three images though no code had changed; the sunrise line and the outlined month
+also drifted with the calendar. Every app screenshot now renders fixtures in
+`e2e/fixtures/visual`: the six cells around Bengaluru, a cut of the search index and of the
+rainfall grid, copied by `capture.sh` from the commit `captured.json` names, plus a real
+Open-Meteo answer and a clock fixed to noon in India on 24 December 2026. `stubData()` fails the
+test by name when the app asks for a data file with no fixture. The trek page is rendered from
+the captured record by the build's own `renderTrekPage`. Photos are one flat image that loads,
+so the photo's place in the layout is captured. Every other e2e test still reads the live data.
+The fixtures are re-captured by hand, only when the shape of a record changes.
 
 Generated **in CI**, because a baseline produced anywhere else is not a gate — local font
 rasterisation differs from the container's and the whole-page diff is red before anything is
@@ -97,15 +111,14 @@ CI (this repo is public, so its own CI runs on GitHub-hosted runners, which are 
   only once the list has rendered and loading has ended. Its 50 s timeout, under the 60 s per-test limit (raised from Playwright's 30 s default after a first test paid for the dev server's cold compile at a load average of 13), bounds a hang; it does not assert speed.
 - **The map is settled by state too.** A fixed 600 ms sleep before screenshots let a capture
   beat the cluster recompute under load. `mapSettled()` waits until every pin and cluster has
-  kept its position for five reads in a row, 100 ms apart. A detail screenshot also waits for
-  the stubbed photo's failed state (the image removed), which is what the baseline shows.
+  kept its position for five reads in a row, 100 ms apart. A screenshot also waits until every
+  photo on screen has been drawn, and a detail until its weather has arrived.
   `settledCount()` likewise reads a count until it is stable across three reads.
-- **Clock waits that remain, named so they are not forgotten.** `visual.spec.ts` still sleeps
-  before three screenshots: 400 ms for the mobile filters sheet, 300 ms before the palette and
-  500 ms before the half-snap sheet. They passed every run on 2026-10-10 at load averages up to
-  18, but they are the same class of wait as the 600 ms map sleep that did not. Each should
-  become a state wait (a sheet's settled transform), and until then they are the first suspect
-  for a visual failure that appears only under load.
+- **No test sleeps before it looks** (CON-VER-015). The sleeps before three screenshots are
+  gone: `sheetAt()` waits until the sheet's top edge is where the named snap puts it, and the
+  palette waits for its first result. The check for looping animations waits until all six
+  loading placeholders are drawn. The one timed wait left in e2e is `settledCount()`'s sampling
+  interval, and `scripts/workflows.test.ts` refuses another.
 - **Act only once the app is listening.** A journey pressed ⌘K straight after `goto`, before the
   effect that attaches the shortcut had run. The key was lost and the palette never opened, so
   no timeout could have saved it. Tests that drive the app by keyboard wait for
@@ -197,7 +210,8 @@ CI (this repo is public, so its own CI runs on GitHub-hosted runners, which are 
   `/etc/os-release` in a step before every cache step and keys on its output, never `env.` or `ImageVersion`; the
   baseline generator rewrites with `=all` in two passes, and no other workflow's Playwright run,
   nor a package script one runs, updates snapshots; no workflow runs `npm run e2e -- <flags>`; CI fails on a flaky test; the expect bound is at least
-  15 s and no `timeout:` anywhere in e2e is tighter. Each assertion was mutated and failed.
+  15 s and no `timeout:` anywhere in e2e is tighter; no e2e test sleeps, but for that sampling
+  interval; every app screenshot opens through the stubs for data, photos, APIs and clock. Each assertion was mutated and failed.
 - `scripts/lib/playwrightServers.test.ts`: the config's `updateSnapshots` is `none`. The
   module's project names equal the config's. Both `--project` spellings, the space spelling
   reading every value up to the next flag; app projects start only the dev server, static only
