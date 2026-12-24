@@ -12,7 +12,7 @@
  * intact, never silently emptied; enrichment is best-effort per peak.
  */
 import { CARRYOVER_KM, DISCOVERY_CARRIED } from "./lib/carryover";
-import { readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, resolve } from "node:path";
 import type { Origin, Trek, TrekImage } from "../src/lib/trek";
@@ -22,7 +22,7 @@ import { scoreDiscovery } from "../src/lib/discoveryScore";
 import { distanceFrom } from "../src/lib/distance";
 import type { ParsedPeak } from "../src/lib/overpass";
 import { PRESET_ORIGINS } from "../src/lib/cities";
-import { fetchPeaks, fetchTourismPoints } from "./sources/overpass";
+import { fetchPeaks, fetchTourismPoints, type Patience } from "./sources/overpass";
 import { manualPeaksNear } from "./seed/manual-peaks";
 import { geonamesSummitsAll, type GeonamesSummit } from "./sources/geonames";
 import { extraSummitsAll } from "./sources/extrasummits";
@@ -494,15 +494,22 @@ export async function enrichCuratedTerrain(
 
 // ---- CLI shell: wire the real network fetchers and rewrite treks.json. ------
 
+/**
+ * What one run may spend waiting out a busy Overpass, all regions together. A
+ * run takes 3-5 h of a 6 h job, and one cancelled there lands nothing at all.
+ */
+const OVERPASS_PATIENCE_MS = 20 * 60_000;
+
 function liveFetchers(): DiscoverFetchers {
+  const patience: Patience = { leftMs: OVERPASS_PATIENCE_MS };
   return {
-    peaks: (origin, radiusKm) => fetchPeaks(origin, radiusKm),
+    peaks: (origin, radiusKm) => fetchPeaks(origin, radiusKm, patience),
     manualPeaks: (origin, radiusKm) => manualPeaksNear(origin, radiusKm),
     elevations: (points) => fetchElevations(points),
     // Tourism/amenity density is a nice-to-have obscurity signal, not essential:
     // a failure degrades to "no nearby amenities" rather than losing the region.
     tourismPoints: (origin, radiusKm) =>
-      fetchTourismPoints(origin, radiusKm).catch((err) => {
+      fetchTourismPoints(origin, radiusKm, patience).catch((err) => {
         console.warn(
           `[discover] ${origin.name}: tourism lookup failed (${(err as Error).message})`,
         );
@@ -538,6 +545,83 @@ function liveFetchers(): DiscoverFetchers {
   };
 }
 
+/** One region this run was due to recompute and did not. */
+export interface FailedRegion {
+  name: string;
+  reason: string;
+}
+
+/**
+ * Recompute every region, keeping the good ones when others fail. OSM discovery
+ * runs as per-origin "enrichment islands" (Overpass can't take an all-India
+ * peaks query in one bite); records are region-free (spec 30), so a summit
+ * reachable from two origins appears once — last write wins.
+ *
+ * Every region is due on every run, so one that is not in `succeeded` failed.
+ */
+export async function recomputeRegions(
+  origins: readonly Origin[],
+  existing: Trek[],
+  fetchers: DiscoverFetchers,
+): Promise<{ records: Trek[]; succeeded: Origin[]; failed: FailedRegion[] }> {
+  const curated = existing.filter((t) => t.tier === "curated");
+  const byId = new Map<string, Trek>();
+  const succeeded: Origin[] = [];
+  const failed: FailedRegion[] = [];
+  for (const origin of origins) {
+    const config = configFor(origin);
+    try {
+      console.log(`[discover] ${origin.name}: discovering peaks within ${config.radiusKm} km…`);
+      const treks = dedupeAgainstCurated(await precomputeRegion(origin, fetchers, config), curated);
+      // An Overpass timeout can return no elements rather than throwing —
+      // treat as failure so the region's prior records are kept.
+      if (treks.length === 0) throw new Error("0 peaks returned");
+      for (const t of treks) byId.set(t.id, t);
+      succeeded.push(origin);
+      console.log(`[discover] ${origin.name}: ${treks.length} ranked discovery peaks.`);
+    } catch (err) {
+      const reason = (err as Error).message;
+      failed.push({ name: origin.name, reason });
+      console.warn(`[discover] ${origin.name} failed, keeping its prior records: ${reason}`);
+    }
+  }
+
+  // Preserve existing OSM/manual records that this run did NOT reproduce and
+  // that are not inside any successfully recomputed region (e.g. a failed
+  // region's peaks, or historical records beyond the enrichment islands).
+  const inSucceeded = (t: Trek): boolean =>
+    succeeded.some((o) => distanceFrom(o, t) <= configFor(o).radiusKm);
+  for (const t of existing) {
+    if (t.tier !== "discovery") continue;
+    if (!/^(osm|manual)-/.test(t.id)) continue;
+    if (!byId.has(t.id) && !inSucceeded(t)) byId.set(t.id, t);
+  }
+  return { records: [...byId.values()], succeeded, failed };
+}
+
+/**
+ * Tell the workflow whether every region was recomputed (spec 10). Not an exit
+ * code: the regions that worked must still land, so refresh-data.yml lands them
+ * first and fails the run afterwards, on this output.
+ */
+export function reportRegions(
+  failed: FailedRegion[],
+  total: number,
+  outputFile: string | undefined = process.env.GITHUB_OUTPUT,
+): void {
+  if (failed.length > 0) {
+    // One line: a workflow command ends at the first newline.
+    const why = failed
+      .map((f) => `${f.name} (${f.reason})`)
+      .join("; ")
+      .replace(/\s+/g, " ");
+    console.error(`::error::[discover] ${failed.length} of ${total} regions failed: ${why}`);
+  }
+  if (outputFile) {
+    appendFileSync(outputFile, `regions=${failed.length === 0 ? "complete" : "incomplete"}\n`);
+  }
+}
+
 async function main(): Promise<void> {
   const here = dirname(fileURLToPath(import.meta.url));
   const file = resolve(here, "../src/data/treks.json");
@@ -554,47 +638,12 @@ async function main(): Promise<void> {
   }
   const curatedById = new Map(enrichedCurated.map((t) => [t.id, t]));
 
-  // OSM discovery runs as per-origin "enrichment islands" (Overpass can't take
-  // an all-India peaks query in one bite); records are region-free (spec 30),
-  // so a summit reachable from two origins appears once — last write wins.
-  const osmById = new Map<string, Trek>();
-  const succeeded: Origin[] = [];
-  for (const origin of PRESET_ORIGINS) {
-    const config = configFor(origin);
-    try {
-      console.log(`[discover] ${origin.name}: discovering peaks within ${config.radiusKm} km…`);
-      const treks = await precomputeRegion(origin, fetchers, config);
-      const curated = existing.filter((t) => t.tier === "curated");
-      const deduped = dedupeAgainstCurated(treks, curated);
-      if (deduped.length === 0) {
-        // An Overpass timeout can return no elements rather than throwing —
-        // treat as failure so the region's prior records are kept.
-        console.warn(`[discover] ${origin.name}: 0 peaks returned — keeping prior.`);
-        continue;
-      }
-      for (const t of deduped) osmById.set(t.id, t);
-      succeeded.push(origin);
-      console.log(`[discover] ${origin.name}: ${deduped.length} ranked discovery peaks.`);
-    } catch (err) {
-      console.warn(`[discover] ${origin.name} skipped: ${(err as Error).message}`);
-    }
-  }
-
-  // Preserve existing OSM/manual records that this run did NOT reproduce and
-  // that are not inside any successfully recomputed region (e.g. a failed
-  // region's peaks, or historical records beyond the enrichment islands).
-  const inSucceeded = (t: Trek): boolean =>
-    succeeded.some((o) => distanceFrom(o, t) <= configFor(o).radiusKm);
-  for (const t of existing) {
-    if (t.tier !== "discovery") continue;
-    if (!/^(osm|manual)-/.test(t.id)) continue;
-    if (!osmById.has(t.id) && !inSucceeded(t)) osmById.set(t.id, t);
-  }
+  const { records, succeeded, failed } = await recomputeRegions(PRESET_ORIGINS, existing, fetchers);
 
   const curated = existing
     .filter((t) => t.tier === "curated")
     .map((t) => curatedById.get(t.id) ?? t);
-  const scored = [...curated, ...osmById.values()];
+  const scored = [...curated, ...records];
 
   // Nationwide layers (spec 30/31): every GeoNames summit plus the extra-source
   // sweep (OSM nationwide, Wikidata), then every detected summit, deduped
@@ -619,8 +668,9 @@ async function main(): Promise<void> {
   const discoveryTotal = ds.treks.filter((t) => t.tier === "discovery").length;
   console.log(
     `[discover] wrote ${ds.treks.length} treks (${discoveryTotal} discovery total; ` +
-      `${succeeded.length} region(s) recomputed this run) → ${file}`,
+      `${succeeded.length} of ${PRESET_ORIGINS.length} regions recomputed this run) → ${file}`,
   );
+  reportRegions(failed, PRESET_ORIGINS.length);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
