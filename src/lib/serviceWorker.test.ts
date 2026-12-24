@@ -23,7 +23,7 @@ function fakeRegistration(): Registration & {
     },
   };
   const reg = {
-    installing,
+    installing: installing as Registration["installing"],
     // An older worker is in charge, unless a test says this is a first visit.
     active: {} as Registration["active"],
     waiting: null as Registration["waiting"],
@@ -39,6 +39,8 @@ function fakeRegistration(): Registration & {
     },
     posted,
     setWaiting: (present: boolean) => {
+      // A worker moves from installing to waiting; it is never both.
+      if (present) reg.installing = null;
       reg.waiting = present ? { postMessage: (m: string) => posted.push(m) } : null;
     },
   };
@@ -166,7 +168,6 @@ describe("registerServiceWorker (spec 43 §B)", () => {
     const reg = fakeRegistration();
     reg.active = null;
     reg.setWaiting(true);
-    reg.installing!.state = "installed";
     const e = env({ register: async () => reg });
     await registerServiceWorker(e, "/sw.js");
     expect(e.updates).toHaveLength(0);
@@ -218,7 +219,6 @@ describe("registerServiceWorker (spec 43 §B)", () => {
   function olderUpdateWaiting() {
     const reg = fakeRegistration();
     const installing = reg.installing;
-    reg.installing = null;
     reg.setWaiting(true);
     let build = "B";
     const e = env({ register: async () => reg, pageBuild: "C", buildOf: async () => build });
@@ -228,7 +228,6 @@ describe("registerServiceWorker (spec 43 §B)", () => {
     };
     const finishInstall = () => {
       build = "C";
-      reg.installing = null;
       reg.setWaiting(true);
       reg.fireStateChange("installed");
     };
@@ -387,10 +386,11 @@ describe("registerServiceWorker (spec 43 §B)", () => {
     // A second tab opened mid-install gets a registration with `installing`
     // set and no further updatefound of its own.
     const reg = fakeRegistration();
-    reg.setWaiting(true);
-    reg.installing!.state = "installed";
     const e = env({ register: async () => reg });
     await registerServiceWorker(e, "/sw.js");
+    expect(e.updates).toHaveLength(0);
+    reg.setWaiting(true);
+    reg.fireStateChange("installed");
     expect(e.updates).toHaveLength(1);
   });
 
