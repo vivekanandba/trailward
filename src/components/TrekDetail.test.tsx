@@ -23,8 +23,11 @@ const { liveEnrich } = vi.hoisted(() => ({ liveEnrich: vi.fn() }));
 vi.mock("../lib/enrich", () => ({ fetchLiveEnrichment: liveEnrich }));
 
 beforeEach(() => liveEnrich.mockReset().mockResolvedValue({}));
-// Never answers unless a test says so: the panel must not wait for it.
-beforeEach(() => liveWeather.mockReset().mockReturnValue(new Promise(() => {})));
+// Never answers unless a test says so: the panel must not wait for it. In
+// braces, because vitest calls and awaits a function that beforeEach returns.
+beforeEach(() => {
+  liveWeather.mockReset().mockReturnValue(new Promise(() => {}));
+});
 afterEach(cleanup);
 
 const origin: Origin = { id: "bangalore", name: "Bengaluru", lat: 12.97, lng: 77.59 };
