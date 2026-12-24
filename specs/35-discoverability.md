@@ -94,6 +94,12 @@ panel shows (difficulty, best season, ground cover, relief/slope/prominence, nea
 the historical note when present with its 1908-gazetteer citation, the photo with its required
 attribution, source links, and the map deep-link.
 
+**No page scrolls sideways**, at 320 px or 393 px, and nothing is clipped to get there. Credits
+and sources are printed as bare URLs, so on a trek page any string may break where it has to
+(`overflow-wrap: anywhere`). The content pages' three-column tables use smaller type and padding
+below 25rem instead, so that no table word is cut in the middle. The browser test measures the
+pages with the longest strings in the current dataset (`widestTreks`) and the content pages.
+
 ## D. Structured data
 
 - App shell: `WebApplication` + `Dataset` JSON-LD — the dataset is the product, and
@@ -169,6 +175,9 @@ but the PNGs (CON-SEC-003: a build-tree dependency, audited as one).
   name.
 - E2E: a generated page returns 200 with the trek name in the served HTML (not injected by
   JS), its canonical is absolute and correct, and its map link deep-links to the app.
+- `scripts/lib/pages.test.ts`: `widestTreks` finds the longest string of each printed field.
+  `e2e/static.spec.ts` ("no page scrolls sideways on a phone"): those pages are no wider than
+  the screen at 320 px and 393 px.
 
 ## Out of scope
 

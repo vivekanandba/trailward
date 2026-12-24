@@ -126,3 +126,47 @@ export function contentSlugs(contentFiles: string[]): string[] {
   const authored = contentFiles.filter((f) => f.endsWith(".md")).map((f) => f.replace(/\.md$/, ""));
   return [...new Set([...authored, ...GENERATED_CONTENT_SLUGS])].sort();
 }
+
+/** Every free-text field a trek page prints. A new one belongs here too. */
+const PRINTED: Record<string, (t: Trek) => string | undefined> = {
+  name: (t) => t.name,
+  type: (t) => t.type?.join(", "),
+  bestSeason: (t) => t.bestSeason,
+  nearestTown: (t) => t.nearestTown,
+  landCover: (t) => t.landCover,
+  highlights: (t) => t.highlights,
+  note: (t) => t.historicalNote?.text,
+  noteSource: (t) => t.historicalNote?.source,
+  attribution: (t) => t.image?.attribution,
+  sources: (t) => t.sources?.join(" "),
+};
+
+/** The longest stretch a browser will not break by itself: no space or hyphen. */
+const longestRun = (s: string): number =>
+  Math.max(...s.split(/[\s-]+/).map((part) => [...part].length));
+
+/**
+ * The records whose pages are likeliest to scroll sideways on a phone (spec 35):
+ * for each printed field, the one with the longest unbroken run and the one with
+ * the longest text, and the same for names in a non-Latin script. Ties go to the
+ * lower id, so the sample depends on the dataset alone.
+ */
+export function widestTreks(pages: Trek[]): Trek[] {
+  const chosen = new Map<string, Trek>();
+  const pick = (from: Trek[], text: (t: Trek) => string | undefined): void => {
+    for (const size of [longestRun, (s: string) => [...s].length]) {
+      let best: { t: Trek; n: number } | undefined;
+      for (const t of from) {
+        const n = size(text(t) ?? "");
+        if (n > 0 && (!best || n > best.n || (n === best.n && t.id < best.t.id))) best = { t, n };
+      }
+      if (best) chosen.set(best.t.id, best.t);
+    }
+  };
+  for (const text of Object.values(PRINTED)) pick(pages, text);
+  pick(
+    pages.filter((t) => /(?!\p{Script=Latin})\p{L}/u.test(t.name)),
+    PRINTED.name,
+  );
+  return [...chosen.values()];
+}
