@@ -3,15 +3,18 @@ import { render, screen, fireEvent, cleanup, act } from "@testing-library/react"
 import TrekDetail from "./TrekDetail";
 import { sunTimes } from "../lib/sun";
 import { sunSentence } from "../lib/voice";
+import { parseWeather } from "../lib/weather";
+import capturedWeather from "../lib/__fixtures__/open-meteo-forecast.json";
 import { DEFAULT_ORIGIN, type Origin, type Trek } from "../lib/trek";
 
 const sunSentenceFor = (lat: number, lng: number, y: number, m: number, d: number) =>
   sunSentence(sunTimes(lat, lng, y, m, d));
 
 // Weather is a network call; stub it so the detail panel renders offline.
+const { liveWeather } = vi.hoisted(() => ({ liveWeather: vi.fn() }));
 vi.mock("../lib/weather", async () => {
   const actual = await vi.importActual<typeof import("../lib/weather")>("../lib/weather");
-  return { ...actual, getWeather: () => Promise.resolve(null) };
+  return { ...actual, getWeather: liveWeather };
 });
 
 // Lazy enrichment is a network call (spec 19); stub it so tests stay offline.
@@ -20,6 +23,11 @@ const { liveEnrich } = vi.hoisted(() => ({ liveEnrich: vi.fn() }));
 vi.mock("../lib/enrich", () => ({ fetchLiveEnrichment: liveEnrich }));
 
 beforeEach(() => liveEnrich.mockReset().mockResolvedValue({}));
+// Never answers unless a test says so: the panel must not wait for it. In
+// braces, because vitest calls and awaits a function that beforeEach returns.
+beforeEach(() => {
+  liveWeather.mockReset().mockReturnValue(new Promise(() => {}));
+});
 afterEach(cleanup);
 
 const origin: Origin = { id: "bangalore", name: "Bengaluru", lat: 12.97, lng: 77.59 };
@@ -466,7 +474,10 @@ describe("TrekDetail up high (spec 46)", () => {
     expect(screen.getByText("Not graded: high altitude")).toBeInTheDocument();
     expect(screen.getByText(/We do not grade summits at 3,500 m or higher/)).toBeInTheDocument();
     expect(screen.getByText("Not given: depends on snow, not only rain")).toBeInTheDocument();
-    expect(screen.getByText(/This is rainfall only, not a season to go/)).toBeInTheDocument();
+    // The forecast further up shows snow and cold, so this must not say we have none.
+    expect(screen.getByText(/This is rainfall only, not a season to go/)).toHaveTextContent(
+      "Snow and cold can matter here, and rainfall says nothing about either.",
+    );
     expect(screen.queryByText(/\bEasy\b/)).not.toBeInTheDocument();
     expect(screen.queryByText(/\(driest\)|^Now is/)).not.toBeInTheDocument();
     expect(screen.queryByText("Estimated difficulty")).not.toBeInTheDocument();
@@ -574,5 +585,93 @@ describe("TrekDetail been there (spec 44 R16)", () => {
   it("offers no toggle where nothing can keep it", () => {
     render(<TrekDetail trek={baseTrek} origin={origin} onClose={vi.fn()} />);
     expect(screen.queryByRole("button", { name: "Been there" })).not.toBeInTheDocument();
+  });
+});
+
+describe("TrekDetail weather (spec 06)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-24T06:00:00Z")); // a Thursday
+  });
+  afterEach(() => void vi.useRealTimers());
+  const open = (trek: Trek) => render(<TrekDetail trek={trek} origin={origin} onClose={vi.fn()} />);
+
+  it("names each day and gives its sky, rain, temperature and wind in words", async () => {
+    liveWeather.mockResolvedValue(parseWeather(capturedWeather.reply));
+    open({ ...baseTrek, elevationM: 1478 });
+    const table = await screen.findByRole("table", { name: "Forecast by day" });
+    const rows = [...table.querySelectorAll("tbody tr")].map((r) =>
+      [...r.children].map((c) => c.textContent),
+    );
+    expect(rows.map((r) => r[0])).toEqual([
+      "Today",
+      "Tomorrow",
+      "Sat 26",
+      "Sun 27",
+      "Mon 28",
+      "Tue 29",
+      "Wed 30",
+      "Thu 31",
+    ]);
+    expect(rows[6]).toEqual(["Wed 30", "Drizzle", "57%, 1.5 mm", "15 to 25", "16"]);
+    expect(screen.getByText("15°C · Overcast")).toBeInTheDocument();
+    expect(screen.getByText("Weather at 23:45 IST")).toBeInTheDocument();
+    expect(screen.getByText(/Rain covers the wider area/)).toHaveTextContent(
+      "The % is the day's highest hourly chance. Wind is for open ground in the wider area: a summit can be far windier.",
+    );
+    expect(screen.getByText(/adjusted to the summit's height, 1,478 m/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open-Meteo" })).toBeInTheDocument();
+    expect(liveWeather.mock.calls[0].slice(0, 2)).toEqual([baseTrek.lat, baseTrek.lng]);
+    expect(liveWeather.mock.calls[0][2]).toMatchObject({ elevationM: 1478 });
+  });
+
+  it("shows no wind on a high summit, where the forecast can read calm in a gale", async () => {
+    liveWeather.mockResolvedValue(parseWeather(capturedWeather.reply));
+    open({ ...baseTrek, lat: 30.38, lng: 79.97, elevationM: 7816 });
+    const table = await screen.findByRole("table", { name: "Forecast by day" });
+    expect(table).not.toHaveTextContent(/wind/i);
+    expect(table.querySelectorAll("tbody tr:first-child > *")).toHaveLength(4);
+    expect(screen.getByText(/No wind is shown/)).toHaveTextContent(
+      "the forecast can read calm when the summit is not",
+    );
+    expect(screen.queryByText(/open ground/)).not.toBeInTheDocument();
+  });
+
+  it("does not claim the summit's height when it is unknown", async () => {
+    liveWeather.mockResolvedValue(parseWeather(capturedWeather.reply));
+    open(baseTrek);
+    await screen.findByRole("table", { name: "Forecast by day" });
+    expect(screen.queryByText(/summit's height/)).not.toBeInTheDocument();
+  });
+
+  it("shows only what the answer held", async () => {
+    liveWeather.mockResolvedValue(parseWeather({ current: { temperature_2m: 20 } }));
+    open(baseTrek);
+    expect(await screen.findByText("20°C")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("says a failed request and an empty answer apart", async () => {
+    liveWeather.mockRejectedValue(new Error("503"));
+    open(baseTrek);
+    expect(await screen.findByText("Couldn't load the forecast.")).toBeInTheDocument();
+    liveWeather.mockResolvedValue(parseWeather(capturedWeather.reply));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("table", { name: "Forecast by day" })).toBeInTheDocument();
+    cleanup();
+    liveWeather.mockResolvedValue(parseWeather({}));
+    open(baseTrek);
+    expect(await screen.findByText("There is no forecast for this place.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
+  it("says when the device is offline", async () => {
+    const onLine = vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
+    liveWeather.mockRejectedValue(new TypeError("Failed to fetch"));
+    open(baseTrek);
+    expect(
+      await screen.findByText("You're offline. The forecast needs a connection."),
+    ).toBeInTheDocument();
+    onLine.mockRestore();
   });
 });

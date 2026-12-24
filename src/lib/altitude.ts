@@ -49,6 +49,17 @@ export function gradedDifficulty(t: Parameters<typeof gradeOf>[0]): Difficulty |
   return "difficulty" in g ? g.difficulty : undefined;
 }
 
+/**
+ * From here up the forecast grid's wind is not shown (spec 06 "Wind"): it is
+ * for open ground in the wider area, and can read calm in a summit gale.
+ */
+export const NO_WIND_FROM_M = 2500;
+
+/** True where that wind could mislead, also when the height is unknown. */
+export function windWithheld(elevationM?: number): boolean {
+  return !Number.isFinite(elevationM) || elevationM! >= NO_WIND_FROM_M;
+}
+
 export const NOT_GRADED = "Not graded: high altitude";
 
 /** "Easy", "est. Easy", "Not graded: high altitude" or "Unverified". */

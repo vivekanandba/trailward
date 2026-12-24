@@ -9,11 +9,13 @@ import {
   seasonOf,
   seasonWithheld,
   UNGRADED_FROM_M,
+  windWithheld,
 } from "../lib/altitude";
 import { difficultyColor } from "../lib/difficulty";
 import { googleMapsDirectionsUrl } from "../lib/directions";
 import { toDms } from "../lib/coords";
-import { getWeather, type WeatherNow } from "../lib/weather";
+import { dayLabel, headingFor, rainText } from "../lib/weather";
+import { useWeather } from "../lib/useWeather";
 import { toGpx } from "../lib/gpx";
 import { fetchLiveEnrichment, type LiveEnrichment } from "../lib/enrich";
 import { nameSuggestionUrl } from "../lib/github";
@@ -359,6 +361,89 @@ function RainfallProfile({
   );
 }
 
+const WEATHER_NOTES = {
+  loading: "Loading the forecast…",
+  offline: "You're offline. The forecast needs a connection.",
+  failed: "Couldn't load the forecast.",
+  unavailable: "There is no forecast for this place.",
+};
+
+// Current weather and the days ahead (spec 06), in words rather than icons.
+function Weather({ lat, lng, elevationM }: { lat: number; lng: number; elevationM?: number }) {
+  const { status, weather, today, retry } = useWeather(lat, lng, elevationM);
+  if (status !== "ready" || !weather) {
+    return (
+      <p className="mt-4 text-xs text-trail-600 dark:text-slate-400">
+        {WEATHER_NOTES[status as keyof typeof WEATHER_NOTES]}
+        {(status === "failed" || status === "offline") && (
+          <button type="button" onClick={retry} className="min-h-11 px-2 font-medium underline">
+            Try again
+          </button>
+        )}
+      </p>
+    );
+  }
+  const noWind = windWithheld(elevationM);
+  const whole = (n?: number) => (n === undefined ? undefined : Math.round(n));
+  const now = [weather.tempC !== undefined && `${whole(weather.tempC)}°C`, weather.summary];
+  return (
+    <div className="mt-4 rounded-lg bg-trail-50 dark:bg-slate-800 p-3">
+      <div className="flex items-center justify-between">
+        <span className="text-sm font-medium text-trail-800 dark:text-slate-100">
+          {headingFor(weather, today)}
+        </span>
+        <span className="text-sm text-trail-700 dark:text-slate-300">
+          {now.filter(Boolean).join(" · ")}
+        </span>
+      </div>
+      {weather.days.length > 0 && (
+        <table
+          aria-label="Forecast by day"
+          className="mt-2 w-full text-left text-xs tabular-nums text-trail-700 dark:text-slate-300"
+        >
+          <thead>
+            <tr>
+              {["Day", "Sky", "Rain or snow", "°C", ...(noWind ? [] : ["Wind, km/h"])].map((h) => (
+                <th key={h} scope="col" className="pr-2 align-bottom font-medium">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {weather.days.map((d) => (
+              <tr key={d.date}>
+                <th scope="row" className="whitespace-nowrap py-0.5 pr-2 font-medium">
+                  {dayLabel(d.date, today)}
+                </th>
+                <td className="pr-2">{d.summary}</td>
+                <td className="pr-2">{rainText(d)}</td>
+                <td className="pr-2">
+                  {[whole(d.minC), whole(d.maxC)].filter((t) => t !== undefined).join(" to ")}
+                </td>
+                {!noWind && <td>{whole(d.windKmh)}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <p className="mt-1 text-[11px] text-trail-500 dark:text-slate-400">
+        {elevationM !== undefined &&
+          `Temperatures are adjusted to the summit's height, ${elevationM.toLocaleString("en-IN")} m. `}
+        Rain covers the wider area. The % is the day's highest hourly chance.{" "}
+        {noWind
+          ? "No wind is shown: up high, the forecast can read calm when the summit is not."
+          : "Wind is for open ground in the wider area: a summit can be far windier."}{" "}
+        Forecast:{" "}
+        <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline">
+          Open-Meteo
+        </a>
+        .
+      </p>
+    </div>
+  );
+}
+
 /** "31 Oct 2026", in India time: the app's clock for dates (spec 44 R5). */
 function printDate(): string {
   return new Date().toLocaleDateString("en-GB", {
@@ -376,8 +461,6 @@ export default function TrekDetail({
   climbedOn,
   onToggleClimbed,
 }: TrekDetailProps) {
-  const [weather, setWeather] = useState<WeatherNow | null>(null);
-  const [weatherFailed, setWeatherFailed] = useState(false);
   // Hide the hero if the image URL 404s so a dead photo never leaves a gap.
   const [imageFailed, setImageFailed] = useState(false);
   // Live, on-open enrichment (spec 19) for discovery pins that ship without a
@@ -386,16 +469,7 @@ export default function TrekDetail({
   const [enriching, setEnriching] = useState(false);
 
   useEffect(() => {
-    let active = true;
-    setWeather(null);
-    setWeatherFailed(false);
     setImageFailed(false);
-    getWeather(trek.lat, trek.lng)
-      .then((w) => active && setWeather(w))
-      .catch(() => active && setWeatherFailed(true));
-    return () => {
-      active = false;
-    };
   }, [trek.id, trek.lat, trek.lng]);
 
   useEffect(() => {
@@ -705,8 +779,8 @@ export default function TrekDetail({
             )}
             {noSeason && (
               <p className="mt-1 text-xs text-trail-700 dark:text-slate-300">
-                This is rainfall only, not a season to go. Snow and cold can matter here, and we
-                have no data on either.
+                This is rainfall only, not a season to go. Snow and cold can matter here, and
+                rainfall says nothing about either.
               </p>
             )}
             <p className="mt-1 text-[11px] text-trail-500 dark:text-slate-400">
@@ -880,33 +954,8 @@ export default function TrekDetail({
           </div>
         )}
 
-        {/* Weather (optional, fills in or degrades silently) */}
-        {weather && (
-          <div className="mt-4 rounded-lg bg-trail-50 dark:bg-slate-800 p-3">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-trail-800 dark:text-slate-100">
-                Weather now
-              </span>
-              <span className="text-sm text-trail-700 dark:text-slate-300">
-                {Math.round(weather.tempC)}°C · {weather.summary}
-              </span>
-            </div>
-            {weather.next3d.length > 0 && (
-              <div className="mt-2 flex gap-3 text-xs text-trail-600 dark:text-slate-400">
-                {weather.next3d.map((d) => (
-                  <span key={d.date} className="tabular-nums">
-                    {Math.round(d.minC)}–{Math.round(d.maxC)}°
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-        {weatherFailed && (
-          <p className="mt-4 text-xs text-trail-500 dark:text-slate-400">
-            Weather unavailable right now.
-          </p>
-        )}
+        {/* Weather (optional): the card never waits for it (spec 06). */}
+        <Weather lat={trek.lat} lng={trek.lng} elevationM={trek.elevationM ?? undefined} />
       </div>
 
       <div className="border-t border-trail-100 dark:border-slate-700 p-4">

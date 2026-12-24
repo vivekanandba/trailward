@@ -6,6 +6,7 @@ import {
   NOT_GRADED,
   seasonOf,
   seasonWithheld,
+  windWithheld,
 } from "./altitude";
 import { bestSeasonFrom, isDerivedSeason } from "./climate";
 
@@ -36,6 +37,17 @@ describe("gradeOf (spec 46 R1)", () => {
   it("tells no data apart from too high", () => {
     expect(gradeLabel({ elevationM: 900 })).toBe("Unverified");
     expect(gradeLabel({})).toBe("Unverified");
+  });
+});
+
+describe("windWithheld (spec 06)", () => {
+  it("withholds the grid's wind from the cut-off up, and where the height is unknown", () => {
+    expect(windWithheld(2499)).toBe(false);
+    expect(windWithheld(2500)).toBe(true);
+    expect(windWithheld(7816)).toBe(true);
+    for (const unknown of [undefined, NaN, null as unknown as undefined]) {
+      expect(windWithheld(unknown)).toBe(true);
+    }
   });
 });
 
