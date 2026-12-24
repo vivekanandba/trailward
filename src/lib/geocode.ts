@@ -32,12 +32,13 @@ const INDIA_VIEWBOX = "68,37.5,97.5,6";
 
 // Policy: at most 1 request a second, and no repeating a query already answered.
 const MIN_GAP_MS = 1000;
-let nextSlot = 0;
+const GIVE_UP_MS = 10_000;
+let lastSent = 0;
 const answered = new Map<string, GeocodeResult[]>();
 
 /** Forget the session's answers and pacing (tests). */
 export function resetGeocode(): void {
-  nextSlot = 0;
+  lastSent = 0;
   answered.clear();
 }
 
@@ -53,25 +54,39 @@ export async function geocode(query: string, signal?: AbortSignal): Promise<Geoc
   const known = answered.get(key);
   if (known) return known;
 
-  const now = Date.now();
-  const at = Math.max(now, nextSlot);
-  nextSlot = at + MIN_GAP_MS;
-  if (at > now) await new Promise((r) => setTimeout(r, at - now));
-  if (signal?.aborted) throw new Error("Search dropped.");
+  // Taken only when sending, so a search dropped while it waits costs no turn.
+  for (;;) {
+    if (signal?.aborted) throw new Error("Search dropped.");
+    const since = Date.now() - lastSent;
+    if (since < 0 || since >= MIN_GAP_MS) break; // < 0: the clock was set back
+    await new Promise((r) => setTimeout(r, MIN_GAP_MS - since));
+  }
+  lastSent = Date.now();
 
   const url =
     `${NOMINATIM_URL}?q=${encodeURIComponent(q)}&format=jsonv2&limit=5` +
     `&viewbox=${encodeURIComponent(INDIA_VIEWBOX)}`;
-  let res: Response;
+  const stop = new AbortController();
+  const drop = () => stop.abort();
+  signal?.addEventListener("abort", drop);
+  let late = false;
+  const timer = setTimeout(() => {
+    late = true;
+    stop.abort();
+  }, GIVE_UP_MS);
+  let body: unknown;
   try {
-    res = await fetch(url, {
+    const res = await fetch(url, {
       headers: { "Accept-Language": "en", "User-Agent": "Trailward/0.1 (trek map)" },
-      signal,
+      signal: stop.signal,
     });
+    body = res.ok ? await res.json().catch(() => null) : null;
   } catch {
-    throw new Error("Couldn't reach place search — check your connection.");
+    if (!late) throw new Error("Couldn't reach place search — check your connection.");
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", drop);
   }
-  const body: unknown = res.ok ? await res.json().catch(() => null) : null;
   if (!Array.isArray(body)) {
     throw new Error("Place search isn't answering right now — try again in a minute.");
   }
