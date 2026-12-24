@@ -4,6 +4,7 @@
  * results sheet compose the same list without duplication.
  */
 import type { Trek } from "../lib/trek";
+import { gradeLabel, UNGRADED_FROM_M } from "../lib/altitude";
 import { suggestTrekUrl } from "../lib/github";
 import { MountainIcon } from "./icons";
 
@@ -22,6 +23,8 @@ interface TrekListProps {
   /** Map cells of this area that failed to load (spec 44 R11). */
   missingCells?: number;
   onRetry?(): void;
+  /** Summits the difficulty filter drops because they have no grade (spec 46). */
+  ungradedHidden?: number;
 }
 
 export default function TrekList({
@@ -37,6 +40,7 @@ export default function TrekList({
   onWiden,
   missingCells = 0,
   onRetry,
+  ungradedHidden = 0,
 }: TrekListProps) {
   return (
     <>
@@ -47,6 +51,13 @@ export default function TrekList({
       <p className="sr-only" role="status">
         {loading ? `Loading peaks near ${originName}…` : ""}
       </p>
+      {!loading && ungradedHidden > 0 && (
+        <p className="px-4 py-2 text-xs text-trail-600 dark:text-slate-400">
+          {ungradedHidden === 1 ? "1 summit" : `${ungradedHidden.toLocaleString()} summits`} at{" "}
+          {UNGRADED_FROM_M.toLocaleString("en-IN")} m or higher left out: we do not grade them.
+          Clear the difficulty filter to see {ungradedHidden === 1 ? "it" : "them"}.
+        </p>
+      )}
       <ul
         id="results"
         tabIndex={-1}
@@ -143,8 +154,7 @@ export default function TrekList({
                     {t.name}
                   </span>
                   <span className="block text-xs text-trail-500 dark:text-slate-400">
-                    {t.difficulty ??
-                      (t.estimatedDifficulty ? `est. ${t.estimatedDifficulty}` : "Unverified")}
+                    {gradeLabel(t)}
                     {t.elevationM ? ` · ${t.elevationM} m` : ""}
                     {t.reliefM !== undefined
                       ? ` · ${t.reliefM} m relief`
