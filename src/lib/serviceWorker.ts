@@ -23,6 +23,8 @@ export interface Registration {
   waiting: WaitingWorker | null;
   /** The worker in charge. Null until the first install has finished. */
   active: object | null;
+  /** Ask the live site for a newer worker. Rejects when it cannot be reached. */
+  update(): Promise<unknown>;
   addEventListener(type: "updatefound", fn: () => void): void;
 }
 
@@ -41,8 +43,8 @@ export interface SwEnvironment {
   pageBuild: string | undefined;
   /** The build a worker came from; undefined when it does not say. */
   buildOf(worker: WaitingWorker): Promise<string | undefined>;
-  /** Called when a new version is ready and waiting. */
-  onUpdateReady(apply: () => void): void;
+  /** A new version is ready and waiting; undefined when that stops being true. */
+  onUpdateReady(apply: (() => void) | undefined): void;
   /** Reload after the new worker takes over. */
   onControllerChange(fn: () => void): void;
   reload(): void;
@@ -95,7 +97,24 @@ export async function registerServiceWorker(
   // the new build while its worker waits. Reloading would change nothing; that
   // worker takes over once every tab on the old build has closed.
   const promptUnlessCurrent = async (worker: WaitingWorker, pageBuild: string): Promise<void> => {
-    if ((await env.buildOf(worker)) !== pageBuild) prompt();
+    if ((await env.buildOf(worker)) === pageBuild) {
+      // Also takes back an offer made for the worker this one replaced.
+      env.onUpdateReady(undefined);
+      return;
+    }
+    // Different is not newer: a page opened after two deploys is ahead of a
+    // worker left waiting from the first. If the live site has a newer one,
+    // that one is offered, or not, when it finishes installing.
+    if (await isNewest(worker)) prompt();
+  };
+  const isNewest = async (worker: WaitingWorker): Promise<boolean> => {
+    try {
+      await reg.update();
+    } catch {
+      return false; // no signal: a reload would bring nothing either
+    }
+    // Nothing waiting means another tab has just applied it.
+    return !reg.installing && (reg.waiting === worker || !reg.waiting);
   };
   const prompt = (): void => {
     env.onUpdateReady(() => {
@@ -148,7 +167,7 @@ function watch(incoming: NonNullable<Registration["installing"]>, offer: () => v
 const BUILD_ANSWER_MS = 3000;
 
 /** The real browser environment. Thin on purpose — the logic is above. */
-export function browserEnvironment(onUpdateReady: (apply: () => void) => void): SwEnvironment {
+export function browserEnvironment(onUpdateReady: SwEnvironment["onUpdateReady"]): SwEnvironment {
   return {
     isProduction: import.meta.env.PROD,
     supported: typeof navigator !== "undefined" && "serviceWorker" in navigator,

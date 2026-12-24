@@ -38,15 +38,13 @@ const BASE = "/trailward/";
 const ASSET_RE = /\/trailward\/assets\/[^"' )]+/g;
 
 /**
- * Asset URLs the cached shell needs — from the HTML *and* from the CSS it
- * links. Scraping only the HTML misses the two self-hosted font files, which
- * are referenced by url() in the stylesheet, so the prune below was deleting
- * fonts that were very much still in use.
+ * Asset URLs a shell needs — from its HTML *and* from the CSS it links, once
+ * that is cached. Scraping only the HTML misses the two self-hosted font files,
+ * which are referenced by url() in the stylesheet, so the prune below was
+ * deleting fonts that were very much still in use. The one list both the
+ * precache and the prune work from: add a new kind of asset here.
  */
-async function shellAssets(cache) {
-  const shell = await cache.match(BASE);
-  if (!shell) return new Set();
-  const html = await shell.clone().text();
+async function shellAssets(cache, html) {
   const found = new Set([...html.matchAll(ASSET_RE)].map((m) => m[0]));
   for (const href of [...found].filter((u) => u.endsWith(".css"))) {
     const css = await cache.match(href, { ignoreVary: true });
@@ -56,6 +54,26 @@ async function shellAssets(cache) {
   return found;
 }
 
+/**
+ * Make this the offline shell, once everything it needs is held; reject and
+ * leave the old shell in place otherwise. The cache is shared with the worker
+ * in charge, so a shell stored ahead of its assets is a blank app for whoever
+ * loses signal in between.
+ */
+async function storeShell(cache, res) {
+  const html = await res.clone().text();
+  // The CSS names its fonts only once it is held, so one pass is not enough;
+  // the last pass finds nothing missing.
+  for (let pass = 0; pass < 4; pass++) {
+    const wanted = [...(await shellAssets(cache, html))];
+    const held = await Promise.all(wanted.map((u) => cache.match(u, { ignoreVary: true })));
+    const missing = wanted.filter((_, n) => !held[n]);
+    if (missing.length === 0) return cache.put(BASE, res);
+    await cache.addAll(missing);
+  }
+  throw new Error("the shell's assets would not stay cached");
+}
+
 self.addEventListener("install", (event) => {
   // Precache the shell AND the hashed assets it references. The first page load
   // happens before this worker controls the page, so without this the js/css
@@ -63,14 +81,12 @@ self.addEventListener("install", (event) => {
   // single visit would render a blank shell.
   event.waitUntil(
     caches.open(CACHE).then(async (cache) => {
-      await cache.addAll([BASE, BASE + "manifest.webmanifest", BASE + "icon.svg"]);
-      // TWO passes. The first scrape can only see the shell HTML, because the
-      // CSS is not cached yet — so the fonts, which are referenced by url()
-      // from the stylesheet, were never precached at all. Scraping again once
-      // the CSS is present picks them up. (The prune at activate always saw
-      // them, because by then everything is cached; this is the install half.)
-      await cache.addAll([...(await shellAssets(cache))]);
-      await cache.addAll([...(await shellAssets(cache))]);
+      await cache.addAll([BASE + "manifest.webmanifest", BASE + "icon.svg"]);
+      // Past the HTTP cache: Pages lets the shell be reused for ten minutes, so
+      // a new worker could otherwise store the shell of the build before.
+      const shell = await fetch(BASE, { cache: "reload" });
+      if (!shell.ok) throw new Error(`the shell answered ${shell.status}`);
+      await storeShell(cache, shell);
       // The cell INDEX, always needed and small: on a first visit the page
       // fetches cells before this worker controls it, so nothing it loaded
       // is cached and an offline reload finds no data at all. Precaching the
@@ -111,7 +127,8 @@ self.addEventListener("activate", (event) => {
       // cache name is stable across deploys, so without this every deploy's
       // assets would accumulate forever.
       const cache = await caches.open(CACHE);
-      const live = await shellAssets(cache);
+      const shell = await cache.match(BASE);
+      const live = shell ? await shellAssets(cache, await shell.text()) : new Set();
       // An EMPTY live set means we could not read a shell that references
       // anything — a missing shell, or one that legitimately has no assets.
       // Pruning on that basis deletes the entire app, which offline is a blank
@@ -164,7 +181,12 @@ self.addEventListener("fetch", (event) => {
           // deleted every asset the app has.
           if (res.ok && url.pathname === BASE) {
             const copy = res.clone();
-            caches.open(CACHE).then((cache) => cache.put(BASE, copy));
+            event.waitUntil(
+              caches
+                .open(CACHE)
+                .then((cache) => storeShell(cache, copy))
+                .catch(() => {}), // its assets did not all arrive: keep the old shell
+            );
           }
           return res;
         })

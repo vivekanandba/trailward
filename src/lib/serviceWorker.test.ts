@@ -12,7 +12,6 @@ function fakeRegistration(): Registration & {
   fireStateChange(state: string): void;
   posted: string[];
   setWaiting(present: boolean): void;
-  update(): Promise<unknown>;
 } {
   const posted: string[] = [];
   let updateFound: (() => void) | undefined;

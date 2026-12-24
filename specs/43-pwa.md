@@ -63,11 +63,24 @@ each deploy, which is what an offline reader most needs to keep.
 | Tab left open on the old build across a deploy | yes    | the ids differ, so Reload brings something new; seen when the browser next checks `sw.js`, or another tab does |
 | Waiting worker does not give its id in 3 s     | yes    | we cannot tell, and an unneeded reload costs less than an update nobody hears about                            |
 
+A page can also be ahead of the waiting worker: refresh after one deploy, and again after the
+next, and the first deploy's worker is still waiting. The ids differ, but there is nothing to
+offer. So before prompting, the page asks the live site for a newer worker and leaves the
+question to that one if there is; if it cannot ask, it says nothing, and the next visit asks
+again. A banner already showing is withdrawn when a worker of the page's own build arrives.
+
 A worker that is not offered takes over once every tab on the old one has closed, and prunes
 then. A change to `sw.js` alone also arrives that way, without a prompt: reloading would show
 the reader nothing different. A change to `index.html` alone, with no asset change, reaches
 people on their next visit and does not prompt an open tab. `climate.json` is bundled into the
 app, so a hand-run climate rebuild counts as a code change; the weekly refresh does not touch it.
+
+### A shell is never stored without its assets
+
+One cache serves the worker in charge and the one being installed. The shell is stored **last**,
+once every asset it references is held, both at install and when a visit brings a newer shell.
+If the signal drops half way, the old shell and its assets stay and the app still opens
+offline. The install reads the shell past the HTTP cache, which may be ten minutes old.
 
 ## C. Installability
 
@@ -133,7 +146,10 @@ Exercised in the **`static`** Playwright project, against a real production buil
 - a first-time visitor sees no update prompt, at any moment of the visit;
 - the served `sw.js` and the page carry the same build id;
 - with an update waiting, a page already on that build is not prompted, and a page from an older
-  build is, and Reload brings the new one.
+  build is, and Reload brings the new one;
+- across real successive deploys (`e2e/helpers/deploys.ts`), a page on the newest build is not
+  prompted while an older update waits, and an update that fails half way leaves the app opening
+  offline.
 
   The worker's **policy** is unit-tested by loading the real `public/sw.js` into a fake
   `ServiceWorkerGlobalScope` and driving its handlers. That is not belt-and-braces: review
@@ -143,7 +159,7 @@ Exercised in the **`static`** Playwright project, against a real production buil
   it (CON-COV-003 from one side only). Asserted there: no `skipWaiting` on install, `skipWaiting`
   on the message and only that message, `claim` on activate, root-only shell caching, prune
   keeps CSS-referenced fonts, prune does nothing on an empty live set, `version.json` untouched,
-  cross-origin untouched.
+  cross-origin untouched, the shell stored only after its assets.
 
 The prompt's decision table (§B) is unit-tested in `src/lib/serviceWorker.test.ts`, and the
 stamp, including that a changed summit count leaves the id alone, in
