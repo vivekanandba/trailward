@@ -36,8 +36,8 @@ test("find a trek near a place, then get directions to it", async ({ page }) => 
   const href = await directions.getAttribute("href");
   const params = new URL(href!).searchParams;
 
-  // The destination is the trek's own coordinates.
-  expect(params.get("destination")).toMatch(/^-?\d+\.\d+,-?\d+\.\d+$/);
+  // The destination is the mapped parking, not the summit (spec 48).
+  expect(params.get("destination")).toBe("13.4240763,77.6916755");
   expect(href).not.toContain("undefined");
   expect(href).not.toContain("NaN");
   // And the ORIGIN is deliberately absent (spec 06/34): Maps routes from

@@ -17,7 +17,7 @@ test("a trek page serves its facts in the HTML, without JavaScript", async ({ pa
 
   await expect(page.getByRole("heading", { level: 1, name: "Skandagiri" })).toBeVisible();
   const body = await page.locator("body").innerText();
-  expect(body).toContain("1350 m");
+  expect(body).toContain("1450 m");
   expect(body).toContain("Moderate");
   expect(body).toContain("Chikkaballapur");
 });
@@ -36,7 +36,7 @@ test("the trek page carries TouristAttraction structured data", async ({ page })
   const raw = await page.locator('script[type="application/ld+json"]').innerText();
   const ld = JSON.parse(raw) as { "@type": string; geo: { latitude: number } };
   expect(ld["@type"]).toBe("TouristAttraction");
-  expect(ld.geo.latitude).toBeCloseTo(13.5021, 3);
+  expect(ld.geo.latitude).toBeCloseTo(13.4173, 3);
 });
 
 test("every sampled page's JSON-LD url is its own canonical, as served (spec 44 R1)", async ({
