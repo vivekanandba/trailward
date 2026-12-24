@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import App from "./App";
+import { ORIGIN_STORAGE_KEY } from "./lib/origin";
 
 // Leaflet needs a real browser layout engine; stub the map in jsdom so the
 // rest of the app shell can be unit-tested. Real map behaviour is covered e2e.
@@ -115,6 +116,90 @@ describe("App feedback surfaces (spec 29)", () => {
       "href",
       "/trailward/about/",
     );
+  });
+});
+
+describe("choosing a peak in the palette (spec 38)", () => {
+  const HOME = { id: "pune", name: "Pune", lat: 18.52, lng: 73.86 };
+
+  async function choose(name: string) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (!String(url).includes("search-index")) throw new Error("offline");
+        return {
+          ok: true,
+          json: async () => [
+            { id: "nandi-hills", name: "Nandi Hills", lat: 13.3702, lng: 77.6835 },
+            { id: "skandagiri", name: "Skandagiri", lat: 13.5021, lng: 77.6911 },
+          ],
+        };
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Search any summit in India" }));
+    const palette = screen.getByRole("dialog", { name: "Search summits" });
+    fireEvent.change(within(palette).getByRole("combobox"), { target: { value: name } });
+    fireEvent.click(await within(palette).findByText(name));
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("looks at the peak without replacing the saved home", async () => {
+    localStorage.setItem(ORIGIN_STORAGE_KEY, JSON.stringify(HOME));
+    render(<App />);
+    await screen.findByText("Pune", { selector: "button" });
+    await choose("Nandi Hills");
+    // The view moved there…
+    await waitFor(() => expect(window.location.search).toContain("sel=nandi-hills"));
+    expect(window.location.search).toContain("on=Nandi+Hills");
+    // …and the next visit still starts from home.
+    expect(JSON.parse(localStorage.getItem(ORIGIN_STORAGE_KEY)!)).toEqual(HOME);
+  });
+
+  it("still saves a place chosen as the origin", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Pune" }));
+    expect(JSON.parse(localStorage.getItem(ORIGIN_STORAGE_KEY)!).name).toBe("Pune");
+  });
+
+  it("opens a peak the filters hide, says so, and offers to clear them", async () => {
+    window.history.replaceState(null, "", "/?d=Moderate");
+    render(<App />);
+    await screen.findByText("Skandagiri");
+    expect(screen.queryByText("Nandi Hills")).toBeNull(); // Easy, so filtered out
+    await choose("Nandi Hills");
+    const detail = await screen.findByRole("dialog", { name: "Nandi Hills" });
+    expect(detail).toHaveTextContent(/your filters hide this peak/i);
+    fireEvent.click(within(detail).getByRole("button", { name: "Clear filters" }));
+    expect(await screen.findByRole("dialog", { name: "Nandi Hills" })).not.toHaveTextContent(
+      /your filters hide/i,
+    );
+    expect(window.location.search).not.toContain("d=Moderate");
+  });
+
+  // The button must reveal the peak, so the exception ends when the view moves.
+  it("stops holding a peak open once you have looked somewhere else", async () => {
+    render(<App />);
+    await choose("Nandi Hills");
+    await screen.findByRole("dialog", { name: "Nandi Hills" });
+    fireEvent.click(screen.getByRole("button", { name: "Bengaluru" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Nandi Hills/ }));
+    await screen.findByRole("dialog", { name: "Nandi Hills" });
+    fireEvent.change(screen.getByLabelText("Search radius in kilometres"), {
+      target: { value: "10" },
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Nandi Hills" })).toBeNull());
+    expect(screen.queryByText(/your filters hide/i)).toBeNull();
+  });
+
+  it("says nothing about filters when the peak is in the list", async () => {
+    render(<App />);
+    await choose("Skandagiri");
+    const detail = await screen.findByRole("dialog", { name: "Skandagiri" });
+    expect(detail).not.toHaveTextContent(/your filters hide/i);
   });
 });
 

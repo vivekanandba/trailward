@@ -30,7 +30,8 @@ map and radius origin, and show curated data where we have it or live-discovered
 
 ```ts
 // src/lib/geocode.ts (Nominatim)
-geocode(query: string): Promise<GeocodeResult[]>; // { name, lat, lng, displayName }
+// [] = answered, no such place; a failure throws with a message fit to show
+geocode(query: string, signal?: AbortSignal): Promise<GeocodeResult[]>; // { name, lat, lng, displayName }
 // src/lib/overpass.ts (shares parsePeaks with the pipeline)
 discoverPeaks(origin: Origin, radiusKm: number): Promise<Trek[]>; // tier: "discovery"
 
@@ -40,14 +41,22 @@ loadOrigin(): Origin;        // returns DEFAULT_ORIGIN if none/invalid
 saveOrigin(o: Origin): void;
 ```
 
-- Nominatim usage policy honored: debounce input (≥400 ms), ≤1 req/s, descriptive `User-Agent`/
-  `Referer`, cache results per query string in-memory + `localStorage`.
+- **Searches only when asked** (Enter, the phone keyboard's search key, or the hint under the
+  box). [Nominatim's policy](https://operations.osmfoundation.org/policies/nominatim/) strictly
+  forbids auto-complete; until December 2026 this spec asked for a 450 ms debounce, which is
+  auto-complete. Also ≤1 req/s, enforced in `geocode`, and a query answered this session is not
+  sent again.
+- **Prefers India** with a `viewbox` over it, unbounded: "Salem" gives Tamil Nadu's before
+  Oregon's, and "London" still works.
 - Overpass discovery reuses `parsePeaks` from 02 to keep one parser.
 
 ## Edge cases & error states
 
 - Geocode returns no results → inline "no place found", origin unchanged.
-- Geocode/Overpass network error → toast/inline notice; keep the last good origin + curated data.
+- Editing the text drops the search in flight; its late answer is ignored.
+- Geocode failure → inline notice that says whether the service could not be reached or did not
+  answer properly, never "no place found"; Enter retries.
+- Overpass network error → toast/inline notice; keep the last good origin + curated data.
 - `localStorage` unavailable (private mode) → fall back to in-memory; default origin each load.
 - Discovery returns 0 peaks (flat region) → show "no peaks found within X km", suggest widening
   radius.
@@ -60,7 +69,8 @@ saveOrigin(o: Origin): void;
 - Default load path triggers **zero** geocode/Overpass calls (mocked + asserted).
 - Selecting a curated city shows curated treks; selecting a non-curated place calls
   `discoverPeaks` (mocked) and renders discovery-tier pins with the badge.
-- Debounce: rapid typing fires at most the throttled number of geocode calls.
+- Typing alone fires no geocode call; two asked-for searches are at least 1 s apart
+  (`OriginSearch.test.tsx`, `geocode.test.ts`).
 - Error paths render a notice and preserve prior state.
 
 ## Out of scope

@@ -12,12 +12,15 @@ import { nearestNames } from "../lib/nearest";
 import { useDialogFocus } from "../lib/useDialogFocus";
 import { Scrim } from "./ui/Scrim";
 
-interface CommandPaletteProps {
-  open: boolean;
+interface PaletteDialogProps {
   onClose(): void;
   onChoose(entry: IndexEntry): void;
   /** Injectable for tests; defaults to fetching the committed index. */
   loadIndex?: () => Promise<IndexEntry[]>;
+}
+
+interface CommandPaletteProps extends PaletteDialogProps {
+  open: boolean;
 }
 
 const base = (): string => {
@@ -42,12 +45,18 @@ async function defaultLoad(): Promise<IndexEntry[]> {
   return cached;
 }
 
-export default function CommandPalette({
-  open,
-  onClose,
-  onChoose,
-  loadIndex = defaultLoad,
-}: CommandPaletteProps) {
+/**
+ * The dialog exists only while open. useDialogFocus works on mount and unmount,
+ * so a palette that stayed mounted while closed never got its Escape, its Tab
+ * trap or its focus restore: the hook had run once, against nothing.
+ */
+export default function CommandPalette({ open, ...dialog }: CommandPaletteProps) {
+  return open ? <PaletteDialog {...dialog} /> : null;
+}
+
+const optionId = (i: number): string => `palette-opt-${i}`;
+
+function PaletteDialog({ onClose, onChoose, loadIndex = defaultLoad }: PaletteDialogProps) {
   const ref = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -59,13 +68,10 @@ export default function CommandPalette({
 
   // useDialogFocus focuses the dialog container; for a palette the caret
   // belongs in the input, or the user must Tab before they can type.
-  useEffect(() => {
-    if (open) inputRef.current?.focus();
-  }, [open]);
+  useEffect(() => inputRef.current?.focus(), []);
 
   // Lazy: the index is only worth its bytes once somebody actually searches.
   useEffect(() => {
-    if (!open) return;
     let alive = true;
     loadIndex()
       .then((i) => alive && setIndex(i))
@@ -74,15 +80,19 @@ export default function CommandPalette({
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, []);
 
-  if (!open) return null;
+  // The active row can sit below the fold of the list on a short screen.
+  useEffect(() => {
+    document.getElementById(optionId(active))?.scrollIntoView?.({ block: "nearest" });
+  }, [active]);
 
   const results = index ? searchIndex(index, query) : [];
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActive((a) => Math.min(results.length - 1, a + 1));
+      // Never below 0: with no rows yet this would leave none active when they come.
+      setActive((a) => Math.max(0, Math.min(results.length - 1, a + 1)));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActive((a) => Math.max(0, a - 1));
@@ -125,7 +135,8 @@ export default function CommandPalette({
           ref={inputRef}
           role="combobox"
           aria-expanded={results.length > 0}
-          aria-controls="palette-results"
+          aria-controls={results.length > 0 ? "palette-results" : undefined}
+          aria-activedescendant={results[active] ? optionId(active) : undefined}
           aria-label="Search summits by name"
           aria-autocomplete="list"
           value={query}
@@ -138,11 +149,17 @@ export default function CommandPalette({
           className="w-full border-b border-trail-100 bg-transparent px-4 py-3.5 text-base outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-trail-400 dark:border-slate-700"
         />
         {results.length > 0 && (
-          <ul id="palette-results" role="listbox" className="max-h-80 overflow-y-auto">
+          <ul
+            id="palette-results"
+            role="listbox"
+            aria-label="Summits"
+            className="max-h-80 overflow-y-auto"
+          >
             {results.map((e, i) => (
-              <li key={e.id} role="option" aria-selected={i === active}>
+              <li key={e.id} id={optionId(i)} role="option" aria-selected={i === active}>
                 <button
                   type="button"
+                  tabIndex={-1} // the arrow keys move between rows, not Tab
                   onMouseEnter={() => setActive(i)}
                   onClick={() => onChoose(e)}
                   className={`flex w-full items-baseline justify-between gap-3 px-4 py-2.5 text-left ${
@@ -173,7 +190,12 @@ export default function CommandPalette({
               <li key={name}>
                 <button
                   type="button"
-                  onClick={() => (entries.length === 1 ? onChoose(entries[0]) : setQuery(name))}
+                  onClick={() => {
+                    if (entries.length === 1) return onChoose(entries[0]);
+                    setQuery(name);
+                    // This button is about to go; focus must not go with it.
+                    inputRef.current?.focus();
+                  }}
                   className="w-full rounded px-2 py-1.5 text-left text-sm font-medium text-trail-800 hover:bg-trail-50 dark:text-slate-100 dark:hover:bg-slate-800"
                 >
                   {name}

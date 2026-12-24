@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { geocode, parseGeocode } from "./geocode";
+import { geocode, parseGeocode, resetGeocode } from "./geocode";
 
 // A trimmed Nominatim /search response (lat/lon are strings in the real API).
 const fixture = [
@@ -24,6 +24,8 @@ const fixture = [
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
+  resetGeocode();
 });
 
 describe("parseGeocode (pure)", () => {
@@ -72,8 +74,91 @@ describe("geocode (fetch wrapper)", () => {
     expect(out[0].name).toBe("Pune");
   });
 
-  it("returns [] on a non-ok response", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 500 }));
-    expect(await geocode("Pune")).toEqual([]);
+  it("prefers India without excluding the rest of the world", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => fixture });
+    vi.stubGlobal("fetch", fetchMock);
+    await geocode("Salem");
+    const p = new URL(fetchMock.mock.calls[0][0]).searchParams;
+    expect(p.get("viewbox")).toBe("68,37.5,97.5,6");
+    expect(p.get("bounded")).toBeNull(); // bounded=1 would hide every other country
+    expect(p.get("countrycodes")).toBeNull();
+  });
+
+  // [] means "searched, and there is no such place". A failure is not that.
+  it("throws, naming the connection, when the request never got out", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    await expect(geocode("Pune")).rejects.toThrow(/check your connection/i);
+  });
+
+  it("throws, naming the service, on a refusal or an unreadable answer", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 429 }));
+    await expect(geocode("Pune")).rejects.toThrow(/isn't answering/i);
+    resetGeocode();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }));
+    await expect(geocode("Pune")).rejects.toThrow(/isn't answering/i);
+  });
+
+  it("answers a repeated search from memory, but asks again after a failure", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockResolvedValue({ ok: true, json: async () => fixture });
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(geocode("Pune")).rejects.toThrow();
+    const again = geocode("Pune");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect((await again)[0].name).toBe("Pune");
+    expect((await geocode(" pune "))[0].name).toBe("Pune");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("never sends two requests within a second (Nominatim policy)", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => fixture });
+    vi.stubGlobal("fetch", fetchMock);
+    void geocode("Pune");
+    void geocode("Salem");
+    void geocode("Manali");
+    await vi.advanceTimersByTimeAsync(999);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not send a search that was dropped while it waited its turn", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => fixture });
+    vi.stubGlobal("fetch", fetchMock);
+    await geocode("Pune");
+    const dropped = new AbortController();
+    const waiting = geocode("Salem", dropped.signal).catch(() => "dropped");
+    dropped.abort();
+    // Nor does it hold a turn: the search that replaced it goes at one second.
+    void geocode("Manali");
+    await vi.advanceTimersByTimeAsync(999);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await waiting).toBe("dropped");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][0]).toContain("Manali");
+  });
+
+  it("gives up on a service that never answers, and says so", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise((_, fail) =>
+            init.signal!.addEventListener("abort", () => fail(new Error("aborted"))),
+          ),
+      ),
+    );
+    const said = geocode("Pune").catch((e: Error) => e.message);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await said).toMatch(/isn't answering/i);
   });
 });

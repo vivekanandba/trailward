@@ -292,6 +292,9 @@ export default function App() {
   const shown = useMemo(() => visible.slice(0, LIST_CAP), [visible]);
   const overflow = visible.length - shown.length;
 
+  // The peak last chosen in the palette. Someone who asked for it by name gets
+  // it even when the filters exclude it (spec 38).
+  const [soughtId, setSoughtId] = useState<string | undefined>();
   // Look up the selection among the currently-visible treks so the detail panel
   // closes automatically when active filters exclude the selected trek (#6).
   // Except the "been there" filter: unticking the open peak must not close
@@ -303,9 +306,13 @@ export default function App() {
         ? applyFilters(baseTreks, origin, { ...filters, climbedOnly: false }, climbedIds).find(
             (t) => t.id === selectedId,
           )
-        : undefined),
-    [visible, selectedId, filters, baseTreks, origin, climbedIds],
+        : undefined) ??
+      (selectedId === soughtId ? baseTreks.find((t) => t.id === selectedId) : undefined),
+    [visible, selectedId, soughtId, filters, baseTreks, origin, climbedIds],
   );
+  const hiddenByFilters = selected !== undefined && !visible.includes(selected);
+  // The radius stays: it is where you are looking, not what you left out.
+  const showHidden = () => setFilters((f) => ({ ...DEFAULT_FILTERS, radiusKm: f.radiusKm }));
   // Whether the detail panel slides in is decided the moment it opens and held
   // while it stays open: adding the class later would replay the slide.
   const panelWasOpen = useRef(false);
@@ -329,8 +336,12 @@ export default function App() {
   );
 
   const pickOrigin = (o: typeof origin) => {
-    setOrigin(o);
     saveOrigin(o);
+    lookFrom(o);
+  };
+  // Move the view without making the place home for the next visit.
+  const lookFrom = (o: typeof origin) => {
+    setOrigin(o);
     setSelectedId(undefined);
     if (filters.radiusKm > MAX_RADIUS_KM) setFilters((f) => ({ ...f, radiusKm: MAX_RADIUS_KM }));
   };
@@ -373,10 +384,12 @@ export default function App() {
   }, [paletteOpen]);
 
   // Choosing a result moves the origin there AND selects it, so the map
-  // actually travels to the summit rather than filtering in place.
+  // actually travels to the summit rather than filtering in place. Looking at
+  // a peak is not moving house: the saved origin is left alone.
   const choosePaletteResult = (e: IndexEntry) => {
-    pickOrigin({ id: `geo:${e.lat},${e.lng}`, name: e.name, lat: e.lat, lng: e.lng });
+    lookFrom({ id: `geo:${e.lat},${e.lng}`, name: e.name, lat: e.lat, lng: e.lng });
     setSelectedId(e.id);
+    setSoughtId(e.id);
     setPaletteOpen(false);
   };
   const activeFilterCount = useMemo(() => {
@@ -702,6 +715,7 @@ export default function App() {
                     onClose={() => setSelectedId(undefined)}
                     climbedOn={climbed.get(selected.id)}
                     onToggleClimbed={(on) => toggleClimbed(selected.id, on)}
+                    onShowHidden={hiddenByFilters ? showHidden : undefined}
                   />
                 </Panel>
               </>
@@ -798,6 +812,7 @@ export default function App() {
                 onClose={() => setSelectedId(undefined)}
                 climbedOn={climbed.get(selected.id)}
                 onToggleClimbed={(on) => toggleClimbed(selected.id, on)}
+                onShowHidden={hiddenByFilters ? showHidden : undefined}
               />
             </Sheet>
           )}

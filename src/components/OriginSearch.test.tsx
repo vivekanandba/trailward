@@ -2,14 +2,16 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 import OriginSearch from "./OriginSearch";
 
-// Geocoding is network I/O; the component's debounce, listbox and keyboard
-// navigation are what these tests are about.
-const geo = vi.hoisted(() => ({ results: [] as { name: string; lat: number; lng: number }[] }));
-vi.mock("../lib/geocode", () => ({ geocode: async () => geo.results }));
+// Geocoding is network I/O; when the component asks, and what it does with the
+// answer, are what these tests are about.
+type Place = { name: string; lat: number; lng: number; displayName: string };
+const geocode = vi.hoisted(() => vi.fn<(q: string, signal?: AbortSignal) => Promise<unknown>>());
+vi.mock("../lib/geocode", () => ({ geocode }));
 import type { Origin } from "../lib/trek";
 
 afterEach(() => {
   cleanup();
+  geocode.mockReset();
   vi.unstubAllGlobals();
 });
 
@@ -64,41 +66,103 @@ describe("OriginSearch — use my location", () => {
 });
 
 describe("OriginSearch — geocode results and keyboard navigation (spec 03)", () => {
-  const RESULTS = [
-    { name: "Manali, Himachal Pradesh", lat: 32.2432, lng: 77.1892 },
-    { name: "Mandi, Himachal Pradesh", lat: 31.7084, lng: 76.9319 },
-  ];
+  const place = (name: string): Place => ({ name, lat: 32, lng: 77, displayName: name });
+  const RESULTS = [place("Manali, Himachal Pradesh"), place("Mandi, Himachal Pradesh")];
 
-  async function typeAndWait(value: string) {
-    geo.results = RESULTS;
+  function ask(value: string) {
     const input = screen.getByRole("combobox");
     fireEvent.change(input, { target: { value } });
-    await waitFor(() => expect(screen.getAllByRole("option").length).toBe(2), { timeout: 3000 });
+    fireEvent.keyDown(input, { key: "Enter" });
+    return input;
+  }
+  async function askAndWait(value: string) {
+    geocode.mockResolvedValue(RESULTS);
+    const input = ask(value);
+    await waitFor(() => expect(screen.getAllByRole("option").length).toBe(2));
     return input;
   }
 
-  it("lists geocode results as options once the debounce elapses", async () => {
-    render(<OriginSearch origin={origin} onPick={vi.fn()} />);
-    const input = screen.getByRole("combobox");
-    geo.results = RESULTS;
-    fireEvent.change(input, { target: { value: "manali" } });
-    // Nothing immediately — Nominatim policy requires a gap between calls.
-    expect(screen.queryAllByRole("option")).toHaveLength(0);
-    await waitFor(() => expect(screen.getAllByRole("option").length).toBe(2), { timeout: 3000 });
+  it("searches when asked and never while typing (Nominatim policy)", async () => {
+    vi.useFakeTimers();
+    try {
+      render(<OriginSearch origin={origin} onPick={vi.fn()} />);
+      const input = screen.getByRole("combobox");
+      for (const value of ["man", "mana", "manali"]) {
+        fireEvent.change(input, { target: { value } });
+        await vi.advanceTimersByTimeAsync(2000);
+      }
+      expect(geocode).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+    geocode.mockResolvedValue(RESULTS);
+    // The hint says how, and is itself pressable.
+    fireEvent.click(screen.getByRole("button", { name: /press enter to search for “manali”/i }));
+    await waitFor(() => expect(screen.getAllByRole("option").length).toBe(2));
+    expect(geocode).toHaveBeenCalledOnce();
   });
 
-  it("does not search for a fragment shorter than three characters", async () => {
+  it("ignores a slow answer to a question that has been replaced", async () => {
+    const answers: ((r: Place[]) => void)[] = [];
+    geocode.mockImplementation(() => new Promise((done) => answers.push(done)));
     render(<OriginSearch origin={origin} onPick={vi.fn()} />);
-    geo.results = RESULTS;
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "ma" } });
-    await new Promise((r) => setTimeout(r, 700));
+    ask("manali");
+    ask("mandya");
+    expect(geocode.mock.calls[0][1]?.aborted).toBe(true);
+    answers[1]([place("Mandya")]);
+    await screen.findByRole("option", { name: /Mandya/ });
+    answers[0]([place("Manali")]);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+    expect(screen.getByRole("option")).toHaveTextContent("Mandya");
+  });
+
+  it("does not reopen for an answer that arrives after the box was cleared", async () => {
+    let answer: (r: Place[]) => void = () => {};
+    geocode.mockImplementation(() => new Promise((done) => (answer = done)));
+    render(<OriginSearch origin={origin} onPick={vi.fn()} />);
+    const input = ask("manali");
+    fireEvent.change(input, { target: { value: "" } });
+    answer(RESULTS);
+    await new Promise((r) => setTimeout(r, 0));
     expect(screen.queryAllByRole("option")).toHaveLength(0);
+  });
+
+  it("announces the count from the same element that said it was searching", async () => {
+    geocode.mockResolvedValue(RESULTS);
+    render(<OriginSearch origin={origin} onPick={vi.fn()} />);
+    const status = screen.getByRole("status");
+    ask("manali");
+    expect(status).toHaveTextContent("Searching…");
+    await screen.findAllByRole("option");
+    expect(status).toHaveTextContent("2 results");
+    expect(status).toBeInTheDocument();
+  });
+
+  it("does not search on the Enter that ends an input method's word", () => {
+    render(<OriginSearch origin={origin} onPick={vi.fn()} />);
+    const input = screen.getByRole("combobox");
+    fireEvent.change(input, { target: { value: "manali" } });
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    expect(geocode).not.toHaveBeenCalled();
+  });
+
+  it("tells a failed search from a place that does not exist", async () => {
+    render(<OriginSearch origin={origin} onPick={vi.fn()} />);
+    geocode.mockRejectedValueOnce(new Error("Couldn't reach place search"));
+    const input = ask("manali");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/couldn't reach/i));
+    expect(screen.queryByText("No place found.")).toBeNull();
+    // Enter again is the retry.
+    geocode.mockResolvedValueOnce([]);
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("No place found."));
   });
 
   it("arrow keys move the highlight and Enter picks the highlighted place", async () => {
     const onPick = vi.fn();
     render(<OriginSearch origin={origin} onPick={onPick} />);
-    const input = await typeAndWait("man");
+    const input = await askAndWait("man");
 
     fireEvent.keyDown(input, { key: "ArrowDown" }); // first
     fireEvent.keyDown(input, { key: "ArrowDown" }); // second
@@ -114,7 +178,7 @@ describe("OriginSearch — geocode results and keyboard navigation (spec 03)", (
   it("Escape closes the listbox without picking anything", async () => {
     const onPick = vi.fn();
     render(<OriginSearch origin={origin} onPick={onPick} />);
-    const input = await typeAndWait("man");
+    const input = await askAndWait("man");
     fireEvent.keyDown(input, { key: "Escape" });
     await waitFor(() => expect(screen.queryAllByRole("option")).toHaveLength(0));
     expect(onPick).not.toHaveBeenCalled();

@@ -77,6 +77,106 @@ describe("CommandPalette (spec 38)", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  // The app keeps the palette rendered and flips `open`, so every test that
+  // renders it already open misses what a person actually does.
+  it("opened from closed: Escape closes it and focus goes back to the opener", async () => {
+    const opener = document.createElement("button");
+    document.body.appendChild(opener);
+    opener.focus();
+    const onClose = vi.fn();
+    const props = { onClose, onChoose: vi.fn(), loadIndex: async () => INDEX };
+    const { rerender } = render(<CommandPalette open={false} {...props} />);
+    rerender(<CommandPalette open {...props} />);
+    const input = await screen.findByRole("combobox");
+    expect(input).toHaveFocus();
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledOnce();
+    rerender(<CommandPalette open={false} {...props} />);
+    expect(opener).toHaveFocus();
+    opener.remove();
+  });
+
+  it("tells assistive tech which result is active", async () => {
+    setup();
+    const input = await screen.findByRole("combobox");
+    expect(input).not.toHaveAttribute("aria-activedescendant");
+    expect(input).not.toHaveAttribute("aria-controls"); // no list yet to point at
+    fireEvent.change(input, { target: { value: "i" } });
+    const options = await screen.findAllByRole("option");
+    expect(input).toHaveAttribute("aria-controls", screen.getByRole("listbox").id);
+    expect(input).toHaveAttribute("aria-activedescendant", options[0].id);
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(options[1].id).not.toBe(options[0].id);
+    expect(input).toHaveAttribute("aria-activedescendant", options[1].id);
+  });
+
+  it("follows a pointer that moves, not rows that move under a resting one", async () => {
+    setup();
+    const input = await screen.findByRole("combobox");
+    fireEvent.change(input, { target: { value: "i" } });
+    const rows = await screen.findAllByRole("option");
+    const at = { clientX: 50, clientY: 300 };
+    // What a browser reports when rows appear or scroll under a still mouse.
+    fireEvent.mouseOver(rows[2], at);
+    fireEvent.mouseMove(rows[2], at);
+    expect(rows[0]).toHaveAttribute("aria-selected", "true");
+    fireEvent.mouseMove(rows[1], at);
+    expect(rows[0]).toHaveAttribute("aria-selected", "true");
+    fireEvent.mouseMove(rows[1].querySelector("button")!, { clientX: 50, clientY: 301 });
+    expect(rows[1]).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("leaves Enter and the arrows to an input method while it is composing", async () => {
+    const { onChoose } = setup();
+    const input = await screen.findByRole("combobox");
+    fireEvent.change(input, { target: { value: "i" } });
+    const rows = await screen.findAllByRole("option");
+    fireEvent.keyDown(input, { key: "ArrowDown", isComposing: true });
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    expect(onChoose).not.toHaveBeenCalled();
+    expect(rows[0]).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("scrolls the active row into view", async () => {
+    const scrolled: string[] = [];
+    Element.prototype.scrollIntoView = function () {
+      scrolled.push(this.id);
+    };
+    try {
+      setup();
+      const input = await screen.findByRole("combobox");
+      fireEvent.change(input, { target: { value: "i" } });
+      const rows = await screen.findAllByRole("option");
+      fireEvent.keyDown(input, { key: "ArrowDown" });
+      expect(scrolled).toEqual([rows[1].id]);
+    } finally {
+      // jsdom has none of its own to put back.
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
+  });
+
+  it("an arrow pressed before the names load still leaves the first one active", async () => {
+    let load: (i: IndexEntry[]) => void = () => {};
+    setup({ loadIndex: () => new Promise((done) => (load = done)) });
+    const input = await screen.findByRole("combobox");
+    fireEvent.change(input, { target: { value: "i" } });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    load(INDEX);
+    expect((await screen.findAllByRole("option"))[0]).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("announces how many results there are, from an element already on the page", async () => {
+    setup();
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("");
+    const input = screen.getByRole("combobox");
+    fireEvent.change(input, { target: { value: "kumara" } });
+    await waitFor(() => expect(status).toHaveTextContent("1 result"));
+    fireEvent.change(input, { target: { value: "i" } });
+    expect(status).toHaveTextContent("3 results");
+    expect(status).toBeInTheDocument(); // updated, not replaced
+  });
+
   it("says so when the index cannot be loaded, instead of looking broken", async () => {
     setup({ loadIndex: async () => Promise.reject(new Error("offline")) });
     fireEvent.change(await screen.findByRole("combobox"), { target: { value: "kumara" } });
@@ -110,9 +210,12 @@ describe("CommandPalette (spec 38)", () => {
     const offers = await screen.findAllByRole("button", { name: /Nalla Konda/ });
     expect(offers).toHaveLength(1); // not three identical buttons
     expect(offers[0]).toHaveTextContent("(3 peaks)");
+    offers[0].focus(); // a real press focuses the button; fireEvent does not
     fireEvent.click(offers[0]);
     expect(onChoose).not.toHaveBeenCalled();
     expect(box).toHaveValue("Nalla Konda"); // the search now lists all three
+    // The pressed button is gone; without the caret back, Escape reaches nothing.
+    expect(box).toHaveFocus();
   });
 
   it("offers none when nothing is close: a guess is not an answer", async () => {
