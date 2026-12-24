@@ -24,7 +24,10 @@ question the filters assume you can already phrase.
   prefix-match first, then by terrain score; capped at 8 rows. No search dependency: the
   corpus is one array and the match is predictable.
 - Choosing a result sets the origin to that summit's location _and_ selects it, so the map
-  moves there — the palette is navigation, not just filtering.
+  moves there — the palette is navigation, not just filtering. The move is for this view only:
+  the **saved** origin (spec 03) is untouched, so the next visit still starts from home.
+- A chosen peak that the current filters exclude opens anyway. Its detail says "Your filters hide
+  this peak from the list and the map" and offers to clear them, keeping the radius.
 - Full keyboard: ↑↓ move, Enter chooses, Esc closes. Focus is saved on open, trapped while
   open (the input is the only tabbable control beside "did you mean" offers) and restored on
   close — `aria-modal` is a claim; those effects are what make it true. The dialog is therefore
