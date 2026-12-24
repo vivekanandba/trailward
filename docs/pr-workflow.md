@@ -53,7 +53,7 @@ live in [`scripts/ship.sh`](../scripts/ship.sh):
 | `ship.sh unresolved [pr]`  | Count of unresolved review threads.                                        |
 | `ship.sh resolve-all [pr]` | Resolve every open review thread.                                          |
 | `ship.sh approve [pr]`     | Submit an approving review (best-effort).                                  |
-| `ship.sh merge [pr]`       | Squash-merge and delete the branch (refuses if threads are unresolved).    |
+| `ship.sh merge [pr]`       | Squash-merge, delete the branch; refuses on open threads or CI not green.  |
 
 The **judgement** — what to flag and how to fix it — is the reviewer's/dev's;
 the script only performs the mechanical, repeatable GitHub actions.
@@ -74,6 +74,10 @@ the script only performs the mechanical, repeatable GitHub actions.
   why** — resolving a thread doesn't require a code change.
 - CI gates the merge: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)
   runs validate-data, typecheck, unit tests, and e2e on every pull request, and
-  `ship.sh merge` refuses unless those checks are green (or genuinely absent).
+  `ship.sh merge` refuses unless every check passed. A cancelled or skipped
+  check is not a pass (no job there is conditional), and neither is a PR with no
+  checks at all, or an error from `gh`: nothing says it was tested. It merges
+  only the commit whose checks it read, and reads the PR back to say whether it
+  merged, because `gh pr merge` can exit 1 after a merge that worked.
   Merging `main` then runs [`deploy.yml`](../.github/workflows/deploy.yml), which
   re-runs the same gates and redeploys the site.

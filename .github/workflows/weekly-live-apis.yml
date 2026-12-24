@@ -7,7 +7,8 @@ name: Weekly live API contract check
 #
 # ADVISORY — it never blocks. Upstream reorganising its API is not something a
 # revert here can fix. On drift it opens (or updates) an issue instead, because
-# a red scheduled run is easy to scroll past.
+# a red scheduled run is easy to scroll past, and closes it when a run finds every
+# source back in shape.
 on:
   schedule:
     - cron: "0 4 * * 3" # Wednesdays 04:00 UTC — off both the link check and the refresh
@@ -15,7 +16,7 @@ on:
 
 permissions:
   contents: read
-  issues: write # to file the drift issue
+  issues: write # to file the drift issue, and close it once the drift is gone
 
 # A weekly job: a second run waits rather than racing the first.
 concurrency:
