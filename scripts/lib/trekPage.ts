@@ -6,6 +6,10 @@
  * Styling is a small inline stylesheet rather than the app bundle — these
  * pages must render standalone, and shipping 600 KB of React to show a fact
  * table would be absurd.
+ *
+ * `overflow-wrap:anywhere` on body: credits and sources are printed as bare
+ * URLs, which otherwise widen the page past a phone. `anywhere`, not
+ * `break-word`, because only it lets a table cell shrink to fit (spec 35).
  */
 import { toDms } from "../../src/lib/coords";
 import { googleMapsDirectionsUrl } from "../../src/lib/directions";
@@ -37,7 +41,7 @@ const STYLE = `
 :root{color-scheme:light dark;--ink:#1c3927;--bg:#f0f7f1;--muted:#4b5f52;--card:#fff;--line:#d9e6dc}
 @media(prefers-color-scheme:dark){:root{--ink:#e6eeea;--bg:#0f172a;--muted:#9fb3a6;--card:#1e293b;--line:#334155}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-wrap:anywhere}
 .wrap{max-width:46rem;margin:0 auto;padding:2rem 1.25rem 4rem}
 a{color:inherit}
 h1{font-size:clamp(1.8rem,5vw,2.6rem);line-height:1.15;margin:.2em 0 .1em}
