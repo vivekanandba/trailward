@@ -51,6 +51,35 @@ const MIN_GAP_MS = 1000;
 // hanging on undici's multi-minute defaults.
 const REQUEST_TIMEOUT_MS = 15_000;
 
+/** The start of a body on one line, so an error can say what the host said. */
+function excerpt(body: string): string {
+  // Tags out: an XHTML error page opens with 200+ characters of doctype.
+  const text = body
+    .replace(/<(style|head)\b[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return text.length > 300 ? `${text.slice(0, 300)}…` : text;
+}
+
+/**
+ * A host that answered, but not with what was asked for: a 5xx, or a 2xx whose
+ * body is not JSON. Named with the status and what it said, because "Unexpected
+ * token '<'" hid which host was refusing and why (spec 31).
+ */
+export class UpstreamError extends Error {
+  constructor(
+    readonly url: string,
+    readonly status: number,
+    what: string,
+    body: string,
+  ) {
+    const said = excerpt(body);
+    super(`HTTP ${status}${what} for ${url}${said ? `: ${said}` : ""}`);
+    this.name = "UpstreamError";
+  }
+}
+
 /** A failure that must not be retried (e.g. a 4xx that won't change on retry). */
 class NonRetryableError extends Error {}
 
@@ -64,7 +93,7 @@ class RateLimitError extends Error {}
 // into hours.
 export const RATE_LIMIT_BACKOFF_MS = 65_000;
 
-function sleep(ms: number): Promise<void> {
+export function sleep(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
 }
 
@@ -91,8 +120,11 @@ interface GetOptions {
   waitOutRateLimit?: boolean;
 }
 
-/** Fetch a URL's text, enforcing the allowlist, rate limit, and retries. */
-export async function fetchText(url: string, opts: GetOptions = {}): Promise<string> {
+/** Fetch a 2xx answer, enforcing the allowlist, rate limit, and retries. */
+async function fetchAnswer(
+  url: string,
+  opts: GetOptions,
+): Promise<{ status: number; body: string }> {
   assertAllowedHost(url);
   const host = new URL(url).hostname;
   const retries = opts.retries ?? 2;
@@ -121,8 +153,9 @@ export async function fetchText(url: string, opts: GetOptions = {}): Promise<str
       if (res.statusCode >= 300 && res.statusCode < 500) {
         throw new NonRetryableError(`HTTP ${res.statusCode} for ${url}`);
       }
-      if (res.statusCode >= 500) throw new Error(`HTTP ${res.statusCode} for ${url}`);
-      return await res.body.text();
+      const body = await res.body.text();
+      if (res.statusCode >= 500) throw new UpstreamError(url, res.statusCode, "", body);
+      return { status: res.statusCode, body };
     } catch (err) {
       lastErr = err;
       if (err instanceof NonRetryableError) break;
@@ -135,9 +168,23 @@ export async function fetchText(url: string, opts: GetOptions = {}): Promise<str
   throw lastErr instanceof Error ? lastErr : new Error(`fetch failed: ${url}`);
 }
 
-/** Fetch and JSON-parse a URL. */
+/** Fetch a URL's text. */
+export async function fetchText(url: string, opts: GetOptions = {}): Promise<string> {
+  return (await fetchAnswer(url, opts)).body;
+}
+
+/**
+ * Fetch and JSON-parse a URL. A 2xx body that is not JSON is the host's error
+ * page (Overpass answers 2xx with XML when busy), so it is named as one. Not
+ * retried here: trails.ts asks per peak, and an outage would triple each miss.
+ */
 export async function fetchJson<T = unknown>(url: string, opts: GetOptions = {}): Promise<T> {
-  return JSON.parse(await fetchText(url, opts)) as T;
+  const { status, body } = await fetchAnswer(url, opts);
+  try {
+    return JSON.parse(body) as T;
+  } catch {
+    throw new UpstreamError(url, status, " but the body is not JSON", body);
+  }
 }
 
 /**

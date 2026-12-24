@@ -54,15 +54,16 @@ function list(items: string[]): string {
  */
 export function regionSentence(stats: RegionStats, place: string): string {
   const { Easy, Moderate, Hard } = stats.spread;
-  const graded = Easy + Moderate + Hard;
+  const sorted = Easy + Moderate + Hard + stats.tooHigh;
   let head = `${stats.count} peak${stats.count === 1 ? "" : "s"} around ${place}`;
-  if (graded > 0) {
+  if (sorted > 0) {
     const levels = [
       ["easy", Easy],
       ["moderate", Moderate],
       ["hard", Hard],
+      ["too high to grade", stats.tooHigh],
     ] as const;
-    const major = levels.find(([, n]) => n / graded > 0.5);
+    const major = levels.find(([, n]) => n / sorted > 0.5);
     head += major
       ? `, most of them ${major[0]}`
       : `, a mix of ${list(levels.filter(([, n]) => n > 0).map(([l]) => l))}`;

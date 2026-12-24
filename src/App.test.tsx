@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import App from "./App";
 
 // Leaflet needs a real browser layout engine; stub the map in jsdom so the
@@ -37,6 +37,19 @@ vi.mock("./lib/cells", () => ({
         sources: ["https://en.wikipedia.org/wiki/Nandi_Hills,_Karnataka"],
         verified: true,
       },
+      // Close by only so the default radius holds it (spec 46).
+      {
+        id: "high",
+        name: "High Summit",
+        lat: 13.4,
+        lng: 77.7,
+        cityId: "bangalore",
+        tier: "discovery",
+        elevationM: 6081,
+        estimatedDifficulty: "Easy",
+        sources: [],
+        verified: false,
+      },
     ],
   }),
 }));
@@ -62,6 +75,16 @@ describe("App", () => {
     const sentence = await screen.findByTestId("region-sentence");
     expect(sentence.textContent).toMatch(/^\d+ peaks? around Bengaluru[,.;]/);
     expect(sentence.textContent).not.toMatch(/undefined|NaN/);
+  });
+
+  it("leaves a high summit out of Easy, and says so (spec 46 R4)", async () => {
+    render(<App />);
+    expect(await screen.findByText("High Summit")).toBeInTheDocument();
+    expect(screen.getByText("1 not graded (3,500 m or higher)")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Easy" }));
+    expect(screen.getByText("Nandi Hills")).toBeInTheDocument();
+    expect(screen.queryByText("High Summit")).not.toBeInTheDocument();
+    expect(screen.getByText(/^1 summit at 3,500 m or higher left out/)).toBeInTheDocument();
   });
 
   it("renders the filter controls and a reset action", () => {
