@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Trek } from "./lib/trek";
 import { loadOrigin, saveOrigin } from "./lib/origin";
-import { DEFAULT_FILTERS, applyFilters, ungradedHidden, type FilterState } from "./lib/filters";
+import {
+  DEFAULT_FILTERS,
+  applyFilters,
+  hiddenGemIds,
+  highestInRange,
+  ungradedHidden,
+  type FilterState,
+} from "./lib/filters";
 import { decodeState, encodeState } from "./lib/urlState";
 import { PRESET_ORIGINS } from "./lib/cities";
 import TrekMap from "./components/TrekMap";
@@ -277,7 +284,15 @@ export default function App() {
     () => baseTreks.some((t) => t.discoveryScore !== undefined || t.reliefM !== undefined),
     [baseTreks],
   );
-  const stats = useMemo(() => regionStats(visible), [visible]);
+  const gems = useMemo(
+    () => hiddenGemIds(baseTreks, origin, filters.radiusKm),
+    [baseTreks, origin, filters.radiusKm],
+  );
+  const stats = useMemo(() => regionStats(visible, gems), [visible, gems]);
+  const highestM = useMemo(
+    () => highestInRange(baseTreks, origin, filters.radiusKm),
+    [baseTreks, origin, filters.radiusKm],
+  );
   // Summits a difficulty filter drops for having no grade (spec 46).
   const hiddenUngraded = useMemo(
     () => ungradedHidden(baseTreks, origin, filters, climbedIds),
@@ -423,6 +438,7 @@ export default function App() {
       showDuration={showDuration}
       maxRadiusKm={maxRadiusKm}
       showTerrainFilters={showTerrainFilters}
+      highestM={highestM}
     />
   );
 

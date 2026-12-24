@@ -716,7 +716,7 @@ export default function TrekDetail({
             )}
             {noSeason && (
               <p className="mt-1 text-xs text-trail-700 dark:text-slate-300">
-                This is rainfall only, not a season to go. Snow and cold can matter here, and we
+                This is rainfall only, not a season to go. Snow and cold may matter here, and we
                 have no data on either.
               </p>
             )}

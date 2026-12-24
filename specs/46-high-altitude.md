@@ -18,8 +18,8 @@ On 2026-12-24 that covers 9,084 of 120,696 summits for the grade (168 were "Easy
 - **R1. No computed grade from 3,500 m up.** `gradeOf` returns `high-altitude`; every surface
   shows "Not graded: high altitude". A summit whose height is not known gets no computed grade
   either, and reads "Unverified". A grade a person gave (`difficulty`) always stands.
-- **R2. No computed season from 2,480 m up, north of 20°N.** The season reads "Not given: depends
-  on snow, not only rain". Rainfall is still charted, labelled as rainfall only, without
+- **R2. No computed season from 2,480 m up, north of 20°N.** The season reads "Not given: may
+  depend on snow, not only rain". Rainfall is still charted, labelled as rainfall only, without
   the shaded driest stretch or the line about the present month: both would read as a season. In
   the north, an unknown height is treated as high. A season a person wrote for a curated trek always stands.
 - **R3. The decision is made when a record is read**, in `src/lib/altitude.ts`, never in the
@@ -29,7 +29,7 @@ On 2026-12-24 that covers 9,084 of 120,696 summits for the grade (168 were "Easy
   them, so a new one fails until it is looked at.
 - **R4. An ungraded summit is not hidden silently.** It matches no difficulty filter, so
   "My first hill" cannot offer one. While a difficulty filter is on, the list says how many such
-  summits were left out, also when nothing is left. The legend and the region card count them
+  summits, and summits of unknown height, were left out, also when nothing is left. The legend and the region card count them
   apart, and the region sentence weighs them, so a few graded hills never read as "most of them
   easy".
 

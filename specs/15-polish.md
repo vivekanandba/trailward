@@ -31,10 +31,25 @@ Summits too high to grade are counted apart from the spread (spec 46).
 
 ## D. Filters + map legend (client-only)
 
-- `filters.ts`/`FilterBar.tsx`: a **"Hidden gems only"** toggle (`discoveryScore ≥ 0.7`) and a
+- `filters.ts`/`FilterBar.tsx`: a **"Hidden gems only"** toggle (rule below) and a
   **min-relief** slider (rugged filter, applies to any peak with `reliefM`).
 - `TrekMap.tsx`: a small **legend** overlay (bottom-left) — difficulty colours + the dashed
   "unverified/discovery" style.
+
+### What counts as a hidden gem
+
+The score saturates: 83,002 of 120,696 records reach 0.7 and 30,150 tie at 0.94, Kangchenjunga
+Central among them. So a gem is picked at runtime by `hiddenGemIds`, against the peaks within the
+radius, and is all of:
+
+- named, with `discoveryScore ≥ 0.7`;
+- not documented already: not curated, no heritage listing, no Wikidata source;
+- not among the tallest 5% of summits in range. No field records fame; an area's highest peaks are
+  its landmarks. A famous peak that is not tall for its area can still get through;
+- in the best tenth of the named peaks in range, by score, then relief, then id.
+
+Other filters narrow the gems and never promote new ones. The "top hidden gem" in the area sentence
+(spec 44 R8) is the best gem in view, or is left out.
 
 ## Interfaces & data contracts
 
@@ -51,7 +66,7 @@ fetchTrailAndPois(summit, fetchElev): Promise<{ trail?; pois? }>;
 fetchNearbyPhotos(lat, lng, radiusM, limit=3): Promise<TrekImage[]>;  // geosearch + 1 multi imageinfo
 
 // src/lib/filters.ts — FilterState gains:
-hiddenGemsOnly: boolean;   // discoveryScore >= 0.7
+hiddenGemsOnly: boolean;   // in hiddenGemIds(treks, origin, radiusKm)
 minReliefM?: number;       // keep peaks with reliefM >= this (excludes unknown-relief when set)
 ```
 
@@ -59,7 +74,10 @@ minReliefM?: number;       // keep peaks with reliefM >= this (excludes unknown-
 
 - `parsePois`: nodes → nearest parking/water/viewpoint, one per kind, with distM.
 - `parseCommonsImages` (multi): imageinfo with N pages → N TrekImages.
-- `filters`: `hiddenGemsOnly` keeps only high-score discovery peaks; `minReliefM` excludes
+- `src/lib/filters.test.ts` → `hiddenGemIds`: the share cap on a tie, order independence, tallest
+  and documented peaks left out, radius only, never promoted by another filter.
+  `src/lib/regionStats.test.ts`: the top gem is a gem, or absent.
+- `filters`: `minReliefM` excludes
   low/unknown-relief peaks only when set; defaults keep everything.
 - `trek`: `pois`/`gallery` validate (kind enum, distM ≥ 0, image attribution).
 - Region-stats aggregate helper (pure): counts + spread + max relief from a trek list.

@@ -40,6 +40,24 @@ describe("urlState", () => {
     expect(s.selectedId).toBe("skandagiri");
   });
 
+  it("round-trips a minimum elevation with no upper limit", () => {
+    const filters: FilterState = { ...DEFAULT_FILTERS, elevation: [500, Infinity] };
+    expect(encodeState(origin, filters)).toMatch(/(^|&)e=500-(&|$)/);
+    expect(roundTrip(origin, filters).filters.elevation).toEqual([500, Infinity]);
+  });
+
+  it("an old link keeps the exact range it was shared with", () => {
+    const s = decodeState(new URLSearchParams("e=500-2000"));
+    expect(s.filters.elevation).toEqual([500, 2000]);
+  });
+
+  it("drops an elevation range that excludes nothing or cannot be read", () => {
+    for (const e of ["0-", "-", "500", "x-", "500-x"]) {
+      const s = decodeState(new URLSearchParams({ e }));
+      expect(s.filters.elevation, e).toBeUndefined();
+    }
+  });
+
   it("rejects garbage terrain-filter params (spec 33)", () => {
     const s = decodeState(new URLSearchParams("hg=yes&nm=0&mr=-5"));
     expect(s.filters.hiddenGemsOnly).toBe(false);

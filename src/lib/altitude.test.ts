@@ -3,6 +3,7 @@ import {
   gradedDifficulty,
   gradeLabel,
   gradeOf,
+  NO_SEASON,
   NOT_GRADED,
   seasonOf,
   seasonWithheld,
@@ -64,6 +65,10 @@ describe("seasonOf (spec 46 R2)", () => {
       const byHand = { tier: "curated", lat: HIMALAYA, elevationM, bestSeason: "May–Jun" } as const;
       expect(seasonOf(byHand)).toBe("May–Jun");
     }
+  });
+
+  it("claims no more than it knows: a height may be unknown", () => {
+    expect(NO_SEASON).toBe("Not given: may depend on snow, not only rain");
   });
 
   it("withholds even where no season was baked, so the reason can be shown", () => {

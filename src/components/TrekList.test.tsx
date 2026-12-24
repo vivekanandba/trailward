@@ -66,7 +66,9 @@ describe("TrekList empty state (spec 44 R11)", () => {
 describe("TrekList and high summits (spec 46)", () => {
   it("says how many a difficulty filter left out, even when nothing is left", () => {
     const { rerender } = render(<TrekList {...props} loading={false} empty ungradedHidden={12} />);
-    expect(screen.getByText(/^12 summits at 3,500 m or higher left out/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/^12 summits at 3,500 m or higher, or of unknown height, left out/),
+    ).toBeInTheDocument();
     rerender(<TrekList {...props} loading={false} empty ungradedHidden={0} />);
     expect(screen.queryByText(/left out/)).not.toBeInTheDocument();
   });

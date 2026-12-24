@@ -37,10 +37,12 @@ Curated entry points, authored as data, each a filter preset plus a one-line rea
 | Path           | What it sets                                        |
 | -------------- | --------------------------------------------------- |
 | Sunrise trek   | night-trek treks, moderate or easier, within 100 km |
-| My first hill  | Easy, relief under 300 m, named pins only           |
+| My first hill  | Easy, named pins only, within 100 km                |
 | Something hard | Hard, relief over 500 m                             |
 | Hidden gems    | hidden-gems filter, named pins only                 |
 
+- A path's reason says only what its filter guarantees. "My first hill" used to promise "a known
+  way up", but 6 of 56,982 easy records have a mapped trail; it now says many have none.
 - Shown as chips when the result list is at its default (they are an answer to "where do I
   start", not a permanent fixture).
 - Choosing one applies its filters and announces the new count through the existing live
@@ -62,6 +64,8 @@ Curated entry points, authored as data, each a filter preset plus a one-line rea
   appears; cap respected; empty query returns nothing.
 - `pathPresets`: each produces a valid FilterState; applying one is equivalent to setting those
   filters by hand; none hides data irreversibly.
+- `src/lib/paths.test.ts`: each claim in a reason is backed by the preset; "My first hill" admits
+  hills with no mapped trail and says so.
 - Palette: opens on ⌘K, closes on Esc, ↑↓ moves the active row, Enter chooses, focus restores
   to the opener, renders nothing when closed.
 - Index build: one entry per named trek, no "Unnamed", slug agrees with the static page's slug.
