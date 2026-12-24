@@ -12,6 +12,7 @@ const dir = resolve(__dirname, "../.github/workflows");
 
 interface Job {
   "runs-on"?: unknown;
+  uses?: string;
   steps?: {
     id?: string;
     run?: string;
@@ -95,7 +96,10 @@ describe("Playwright jobs run on one pinned image (spec 42 §E)", () => {
     // Pinning only the Playwright jobs left the deploy's build on whatever
     // ubuntu-latest became that week.
     const image = playwrightJobs[0].job["runs-on"];
-    const shipping = jobs.filter((j) => j.file === "ci.yml" || j.file === "deploy.yml");
+    // A job that calls a reusable workflow has no image of its own.
+    const shipping = jobs
+      .filter((j) => j.file === "ci.yml" || j.file === "deploy.yml")
+      .filter((j) => j.job.uses === undefined);
     expect(shipping.filter((j) => j.job["runs-on"] !== image).map((j) => j.id)).toEqual([]);
   });
 
@@ -277,6 +281,45 @@ describe("Playwright jobs run on one pinned image (spec 42 §E)", () => {
     }
   });
 
+  it("a refresh that missed a region lands what it has, then ends red (spec 10)", () => {
+    const steps = (jobs.find((j) => j.id === "refresh-data.yml:refresh")?.job.steps ?? []) as {
+      id?: string;
+      run?: string;
+      if?: string;
+      "continue-on-error"?: unknown;
+    }[];
+    const at = (re: RegExp) => steps.findIndex((st) => re.test(st.run ?? ""));
+    const discovery = steps[at(/^npm run build:discovery$/)];
+    expect(discovery?.id).toBe("discovery");
+    const gate = steps.findIndex((st) => /outputs\.regions/.test(st.if ?? ""));
+    // != 'complete', so a missing output is red too. Last, after the landing and
+    // the publish, so failing discards no region that worked.
+    expect(steps[gate]?.if).toBe("steps.discovery.outputs.regions != 'complete'");
+    expect(steps[gate]?.run).toMatch(/^exit 1$/m);
+    expect(steps[gate]?.["continue-on-error"]).toBeUndefined();
+    expect(gate).toBe(steps.length - 1);
+    expect(at(/check:refresh$/)).toBeLessThan(at(/push-data\.sh/));
+    expect(at(/push-data\.sh/)).toBeLessThan(at(/gh workflow run deploy\.yml/));
+  });
+
+  it("a failed or cut-short deploy is reported, whichever job it was (spec 09)", () => {
+    const { report, others } = (() => {
+      const wf = load(readFileSync(resolve(dir, "deploy.yml"), "utf8")) as {
+        jobs: Record<string, Record<string, unknown>>;
+      };
+      const { "report-failure": report, ...rest } = wf.jobs;
+      return { report, others: Object.keys(rest) };
+    })();
+    expect(report?.uses).toBe("./.github/workflows/report-failure.yml");
+    expect([...(report.needs as string[])].sort()).toEqual(others.sort());
+    expect(report.if).toBe("always() && github.ref == 'refs/heads/main'");
+    expect(report.permissions).toEqual({ contents: "read", issues: "write" });
+    // A failed gate leaves verify-deploy skipped, which the reporter ignores.
+    expect((report.with as { result: string }).result).toMatch(
+      /^\$\{\{ contains\(needs\.\*\.result, 'failure'\) && 'failure' \|\| contains\(needs\.\*\.result, 'cancelled'\) && 'cancelled' \|\|/,
+    );
+  });
+
   it("CI runs the named e2e scripts, never `npm run e2e -- <flags>`", () => {
     // npm appends extra arguments only to the LAST command of a compound
     // script: `npm run e2e -- --project=static` ran the app suite, then static
@@ -354,5 +397,123 @@ describe("name suggestions are closed after landing (spec 29, issue #99)", () =>
       .filter((j) => j.id.startsWith("apply-suggestions.yml:"))
       .map((j) => JSON.stringify((j.job as { env?: unknown }).env ?? {}));
     for (const e of jobEnv) expect(e).not.toMatch(/runner\./);
+  });
+});
+
+interface Workflow {
+  on: Record<string, unknown>;
+  permissions?: Record<string, string>;
+  concurrency?: { group?: string; "cancel-in-progress"?: unknown };
+  jobs: Record<string, WorkflowJob>;
+}
+interface WorkflowJob extends Job {
+  steps?: (NonNullable<Job["steps"]>[number] & { env?: Record<string, string> })[];
+  if?: string;
+  needs?: string | string[];
+  with?: Record<string, unknown>;
+  permissions?: Record<string, string>;
+  outputs?: Record<string, string>;
+}
+const workflow = (f: string) => load(readFileSync(resolve(dir, f), "utf8")) as Workflow;
+
+describe("dead links reach a person (spec 37)", () => {
+  const { permissions, jobs: all } = workflow("weekly-links.yml");
+
+  it("the check hands its verdict to a job that files it under its own title", () => {
+    const check = all.links.steps?.find((s) => s.id === "check");
+    expect(check?.run).toBe("npm run check:links -- --all");
+    expect(all.links.outputs).toEqual({
+      result: "${{ steps.check.outputs.result }}",
+      message: "${{ steps.check.outputs.message }}",
+    });
+    const report = all["report-dead-links"];
+    expect(report.needs).toBe("links");
+    // No always(): a crashed check has no verdict, and report-failure files that.
+    expect(report.if).toBe("github.ref == 'refs/heads/main'");
+    const step = report.steps?.find((s) => /report-finding\.sh/.test(s.run ?? ""));
+    expect(step?.run).toBe('bash scripts/report-finding.sh "$DEAD_LINKS_TITLE" "$RESULT"');
+    expect(step?.env).toMatchObject({
+      RESULT: "${{ needs.links.outputs.result }}",
+      MESSAGE: "${{ needs.links.outputs.message }}",
+    });
+  });
+
+  it("only that job may write issues, and its own failure is reported", () => {
+    // The hours-long job runs npm ci and reads the open web: no write token.
+    expect(permissions).toEqual({ contents: "read" });
+    // It reads the issue, to know which links must be seen alive before it closes.
+    expect(all.links.permissions).toEqual({ contents: "read", issues: "read" });
+    const check = all.links.steps?.find((s) => s.id === "check");
+    expect(check?.env).toEqual({ GH_TOKEN: "${{ github.token }}" });
+    const text = readFileSync(resolve(dir, "weekly-links.yml"), "utf8");
+    expect((load(text) as { env: unknown }).env).toEqual({
+      DEAD_LINKS_TITLE: "Dead links in the data",
+      GH_REPO: "${{ github.repository }}",
+    });
+    expect(all["report-dead-links"].permissions).toEqual({ contents: "read", issues: "write" });
+    expect(all["report-failure"].needs).toEqual(["links", "report-dead-links"]);
+    expect(all["report-failure"].with?.result).toBe(
+      "${{ needs.report-dead-links.result == 'failure' && 'failure' || needs.links.result }}",
+    );
+  });
+});
+
+describe("workflow hygiene", () => {
+  it("a deploy is queued, never cancelled part-way (CON-PROC-017)", () => {
+    // Run 43517791258 had published the site when a newer push cancelled its
+    // verify-deploy, so nothing read that deploy back.
+    const { concurrency, jobs: all } = workflow("deploy.yml");
+    expect(concurrency).toEqual({ group: "pages", "cancel-in-progress": false });
+    // Pinned together: always() reports a cancelled deploy, so if a newer push
+    // could cancel a running one again, every superseded run would be an alarm.
+    expect(all["report-failure"].if).toMatch(/^always\(\) &&/);
+  });
+
+  it("the baseline run needs no reporter: only a person can start it", () => {
+    // GitHub emails whoever dispatched it. A schedule would need one (spec 10).
+    expect(Object.keys(workflow("visual-baselines.yml").on)).toEqual(["workflow_dispatch"]);
+  });
+
+  it("only the job that publishes may write Pages or mint an identity token", () => {
+    const wf = workflow("deploy.yml");
+    expect(wf.permissions).toEqual({ contents: "read" });
+    expect(wf.jobs.deploy.permissions).toEqual({ pages: "write", "id-token": "write" });
+    const holders = Object.entries(wf.jobs)
+      .filter(([, j]) =>
+        /pages:write|id-token/.test(JSON.stringify(j.permissions ?? {}).replace(/"/g, "")),
+      )
+      .map(([n]) => n);
+    expect(holders).toEqual(["deploy"]);
+    // configure-pages reads the site's settings; job permissions replace the
+    // workflow's, so the checkout needs contents spelt out.
+    expect(wf.jobs.build.permissions).toEqual({ contents: "read", pages: "read" });
+  });
+
+  it("checkout and setup-node are the same version in every workflow", () => {
+    for (const action of ["actions/checkout", "actions/setup-node"]) {
+      const used = jobs.flatMap(({ job }) =>
+        (job.steps ?? []).flatMap((s) => (s.uses?.startsWith(`${action}@`) ? [s.uses] : [])),
+      );
+      expect(new Set(used), action).toEqual(new Set([`${action}@v6`]));
+    }
+  });
+
+  it("the spec gate is given the PR's base, and a clone that holds it (spec 37)", () => {
+    // `origin/main` was not in the shallow clone, and the gate skipped on every PR.
+    const steps = workflow("ci.yml").jobs.quality.steps ?? [];
+    const run = steps.find((s) => /check-spec-discipline/.test(s.run ?? ""))?.run;
+    expect(run).toBe("bash scripts/check-spec-discipline.sh HEAD^1");
+    const checkout = steps.find((s) => s.uses?.startsWith("actions/checkout@"));
+    expect(checkout?.with?.["fetch-depth"]).toBe(2);
+    // HEAD^1 is the base only on a pull_request run's merge commit.
+    expect(Object.keys(workflow("ci.yml").on)).toEqual(["pull_request"]);
+  });
+
+  it("CI runs on every pull request, whatever its base (CON-PROC-014)", () => {
+    // `branches: [main]` ran nothing on a stacked PR, and an empty check list
+    // looks like a repo without CI.
+    const on = workflow("ci.yml").on;
+    expect(Object.keys(on)).toContain("pull_request");
+    expect(on.pull_request ?? {}).toEqual({});
   });
 });

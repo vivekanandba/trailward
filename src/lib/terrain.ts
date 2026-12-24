@@ -88,7 +88,8 @@ export function computeTerrain(
 /**
  * A coarse difficulty estimate from terrain alone — deliberately conservative
  * and stored as `estimatedDifficulty` (never the curated `difficulty`), since
- * relief + slope can't capture exposure, scrambling, or trail condition.
+ * relief + slope can't capture exposure, scrambling, or trail condition. Nor
+ * altitude: read it through `gradeOf` (altitude.ts), which drops it up high.
  */
 export function estimateDifficulty(
   m: Pick<TerrainMetrics, "reliefM" | "meanSlopeDeg">,

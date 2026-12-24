@@ -6,7 +6,7 @@
 import type { Origin } from "../../src/lib/trek";
 import { parsePeaks, type ParsedPeak } from "../../src/lib/overpass";
 import type { LatLng } from "../../src/lib/terrain";
-import { fetchText } from "./http";
+import { fetchJson, RATE_LIMIT_BACKOFF_MS, sleep } from "./http";
 
 export { parsePeaks };
 
@@ -19,12 +19,14 @@ const OVERPASS_URLS = [
 
 export async function fetchOverpass(
   query: string,
-  fetchImpl: typeof fetchText = fetchText,
+  fetchImpl: typeof fetchJson = fetchJson,
 ): Promise<unknown> {
-  let lastErr: unknown;
+  // Every endpoint's reason, not only the last one's: the mirror's error page
+  // once hid what the primary had said for a whole refresh (spec 10).
+  const failures: string[] = [];
   for (const url of OVERPASS_URLS) {
     try {
-      const text = await fetchImpl(url, {
+      const json = await fetchImpl<{ remark?: string }>(url, {
         method: "POST",
         body: query,
         headers: { "content-type": "text/plain" },
@@ -32,20 +34,60 @@ export async function fetchOverpass(
         // 500 km, peaks+hills); give it well over the query's server-side timeout.
         timeoutMs: 240_000,
       });
-      const json = JSON.parse(text) as { remark?: string };
       // Overpass reports server-side failures as HTTP 200 + a "remark" and an
       // EMPTY elements array — returning that as success silently turns a
       // timed-out sweep into "this region has no peaks". Treat it as a failure
       // so the mirror failover (and callers' band-splitting) engage.
-      if (typeof json.remark === "string" && /error|timed out/i.test(json.remark)) {
+      if (typeof json?.remark === "string" && /error|timed out/i.test(json.remark)) {
         throw new Error(`overpass remark: ${json.remark}`);
       }
       return json;
     } catch (err) {
-      lastErr = err;
+      failures.push(`${new URL(url).hostname}: ${(err as Error).message}`);
     }
   }
-  throw lastErr instanceof Error ? lastErr : new Error("overpass request failed");
+  throw new Error(`every Overpass endpoint failed: ${failures.join(" | ")}`);
+}
+
+/** Time a whole run may still spend waiting for Overpass; shared by its queries. */
+export interface Patience {
+  leftMs: number;
+}
+
+// Doubling from one rate-limit window: a busy instance says `Retry-After: 60`.
+const PATIENT_WAITS_MS = [1, 2, 4].map((n) => n * RATE_LIMIT_BACKOFF_MS);
+
+/**
+ * `fetchOverpass`, asked again after a real wait. For the few queries a whole
+ * region rests on: both public instances turn requests away for a minute or so
+ * at a time, and the seconds-long backoff in http.ts only sees one such moment.
+ * Not for the per-peak queries, where minutes each would never finish.
+ *
+ * Bounded twice: by the waits above, and by `patience`, which waits and failed
+ * retries both spend and no new wait may overrun, so a day-long outage cannot
+ * push the run into its job timeout and lose the regions that did succeed.
+ */
+export async function fetchOverpassPatiently(
+  query: string,
+  patience: Patience,
+  attempt: (query: string) => Promise<unknown> = fetchOverpass,
+  clock: { now(): number; sleep(ms: number): Promise<void> } = { now: Date.now, sleep },
+): Promise<unknown> {
+  for (let i = 0; ; i++) {
+    const started = clock.now();
+    try {
+      return await attempt(query);
+    } catch (err) {
+      // The first try costs what it always did; only retries are charged, and
+      // before deciding whether there is time for another.
+      if (i > 0) patience.leftMs -= clock.now() - started;
+      const wait = PATIENT_WAITS_MS[i];
+      if (wait === undefined || wait > patience.leftMs) throw err;
+      console.warn(`[overpass] waiting ${wait / 1000} s to retry: ${(err as Error).message}`);
+      await clock.sleep(wait);
+      patience.leftMs -= wait;
+    }
+  }
 }
 
 /**
@@ -54,11 +96,15 @@ export async function fetchOverpass(
  * kondas) are tagged `hill`, so peaks-only misses them (spec 11). Server-side
  * timeout scales with radius so a large sweep doesn't return empty.
  */
-export async function fetchPeaks(origin: Origin, radiusKm: number): Promise<ParsedPeak[]> {
+export async function fetchPeaks(
+  origin: Origin,
+  radiusKm: number,
+  patience: Patience,
+): Promise<ParsedPeak[]> {
   const serverTimeout = radiusKm >= 300 ? 180 : 60;
   const around = `around:${radiusKm * 1000},${origin.lat},${origin.lng}`;
   const query = `[out:json][timeout:${serverTimeout}];(node(${around})[natural=peak];node(${around})[natural=hill];);out;`;
-  return parsePeaks(await fetchOverpass(query));
+  return parsePeaks(await fetchOverpassPatiently(query, patience));
 }
 
 /** Pure parser: Overpass JSON → the lat/lng of every element (node or centroid). */
@@ -82,10 +128,14 @@ export function parseLatLngs(json: unknown): LatLng[] {
  * Tourism POIs (viewpoints, attractions, lodging, …) within radiusKm — an
  * amenity-density proxy for how developed/known an area is (spec 11 obscurity).
  */
-export async function fetchTourismPoints(origin: Origin, radiusKm: number): Promise<LatLng[]> {
+export async function fetchTourismPoints(
+  origin: Origin,
+  radiusKm: number,
+  patience: Patience,
+): Promise<LatLng[]> {
   // A high-signal subset of tourism tags (lodging + attractions), so the query
   // stays light enough not to trip Overpass rate limits over a 150 km radius.
   const tags = "hotel|guest_house|hostel|resort|attraction|viewpoint|museum|camp_site|theme_park";
   const query = `[out:json][timeout:60];node(around:${radiusKm * 1000},${origin.lat},${origin.lng})[tourism~"^(${tags})$"];out;`;
-  return parseLatLngs(await fetchOverpass(query));
+  return parseLatLngs(await fetchOverpassPatiently(query, patience));
 }

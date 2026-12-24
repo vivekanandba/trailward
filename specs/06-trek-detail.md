@@ -16,7 +16,8 @@ weather, directions, and the sources behind the data.
 
 - **Given** a selected trek, **when** the detail opens, **then** it shows name, type badges,
   difficulty, distance + drive time from the **current origin**, elevation, trail length/duration,
-  best season, permit + fee, night-trek flag, highlights, nearest town.
+  best season, permit + fee, night-trek flag, highlights, nearest town. A high summit without
+  a curated value says it has no grade or season, and why (spec 46).
 - **Given** a curated trek with an image, **when** shown, **then** the photo renders **with its
   attribution** visible.
 - **Given** a trek, **when** shown, **then** a "Directions" link opens Google Maps routing from

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { parseCommonsFiles, parseCommonsImages, parseCommonsImageInfo } from "./commons";
+import replies from "../../src/lib/__fixtures__/commons-nearby.json";
 
 describe("parseCommonsFiles", () => {
   it("keeps File: titles from a geosearch response", () => {
@@ -18,8 +19,10 @@ describe("parseCommonsImages (multi-title imageinfo)", () => {
     query: {
       pages: {
         "1": {
+          title: "File:A.jpg",
           imageinfo: [
             {
+              mime: "image/jpeg",
               thumburl: "https://upload.wikimedia.org/a/thumb.jpg",
               descriptionurl: "https://commons.wikimedia.org/wiki/File:A.jpg",
               extmetadata: {
@@ -29,7 +32,10 @@ describe("parseCommonsImages (multi-title imageinfo)", () => {
             },
           ],
         },
-        "2": { imageinfo: [{ url: "https://upload.wikimedia.org/b.jpg" }] },
+        "2": {
+          title: "File:B.jpg",
+          imageinfo: [{ mime: "image/jpeg", url: "https://upload.wikimedia.org/b.jpg" }],
+        },
       },
     },
   };
@@ -41,6 +47,26 @@ describe("parseCommonsImages (multi-title imageinfo)", () => {
     expect(imgs[0].attribution).toContain("Jane");
     expect(imgs[0].attribution).toContain("CC BY-SA 4.0");
     expect(imgs[0].attribution).toContain("commons.wikimedia.org/wiki/File:A.jpg");
+  });
+
+  it("puts the nearest first, in geosearch order, not page-id order", () => {
+    const imgs = parseCommonsImages(info, ["File:B.jpg", "File:A.jpg"]);
+    expect(imgs.map((i) => i.url)).toEqual([
+      "https://upload.wikimedia.org/b.jpg",
+      "https://upload.wikimedia.org/a/thumb.jpg",
+    ]);
+  });
+
+  it("bakes no maps and no views from orbit (recorded replies)", () => {
+    const hampi = parseCommonsImages(replies.hampi.reply);
+    expect(hampi).toHaveLength(1);
+    expect(hampi[0].attribution).toContain("Hemakuta");
+    expect(parseCommonsImages(replies.orbit.reply)).toEqual([]);
+  });
+
+  it("credits the author without the place template (recorded reply)", () => {
+    const [img] = parseCommonsImages(replies.savandurga.reply);
+    expect(img.attribution).toMatch(/^Firos AK, CC BY 4\.0 — Wikimedia Commons https:/);
   });
 
   it("parseCommonsImageInfo returns the first image", () => {

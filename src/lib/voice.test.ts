@@ -65,6 +65,7 @@ describe("regionSentence", () => {
   const full: RegionStats = {
     count: 601,
     spread: { Easy: 324, Moderate: 232, Hard: 45 },
+    tooHigh: 0,
     highestM: 1712,
     maxReliefM: 373,
     topGem: { name: "Kumbārachi Kallu", score: 0.92 },
@@ -83,6 +84,11 @@ describe("regionSentence", () => {
     );
   });
 
+  it("counts summits too high to grade, so a graded few never read as most (spec 46)", () => {
+    const high = { ...full, spread: { Easy: 5, Moderate: 1, Hard: 0 }, tooHigh: 90 };
+    expect(regionSentence(high, "Leh")).toMatch(/around Leh, most of them too high to grade;/);
+  });
+
   it("never leads a clause with an Unnamed peak", () => {
     const s = regionSentence(
       { ...full, topGem: { name: "Unnamed peak (~912 m)", score: 0.9 } },
@@ -93,9 +99,9 @@ describe("regionSentence", () => {
   });
 
   it("is singular for one peak", () => {
-    expect(regionSentence({ count: 1, spread: { Easy: 0, Moderate: 0, Hard: 0 } }, "X")).toBe(
-      "1 peak around X.",
-    );
+    expect(
+      regionSentence({ count: 1, spread: { Easy: 0, Moderate: 0, Hard: 0 }, tooHigh: 0 }, "X"),
+    ).toBe("1 peak around X.");
   });
 
   it("drops each missing clause cleanly, in every combination (D1)", () => {

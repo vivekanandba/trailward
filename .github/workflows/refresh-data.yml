@@ -31,7 +31,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:data
-      - run: npm run build:discovery
+      # Regions Overpass refused keep their prior records, and the step says so in
+      # its `regions` output, which the last step turns into a red run.
+      - id: discovery
+        run: npm run build:discovery
       # Validation and the drift guard (spec 31): a rebake can "succeed" while
       # silently stripping enrichment. The same npm script the landing step
       # reruns on top of a moved main.
@@ -55,6 +58,15 @@ jobs:
         run: gh workflow run deploy.yml --ref "$GITHUB_REF_NAME"
         env:
           GH_TOKEN: ${{ github.token }}
+      # Last, so the regions that worked are already landed and published. Every
+      # region is due every week, so any that failed makes the run red and the
+      # reporter files it: 2026-12-21 recomputed none and was green (spec 10).
+      # Anything but "complete" fails, a missing output included.
+      - name: Fail if any region was not recomputed
+        if: steps.discovery.outputs.regions != 'complete'
+        run: |
+          echo "::error::Not every discovery region was recomputed; the build:discovery step names each and why."
+          exit 1
 
   # A red scheduled run emails only whoever last edited the cron (spec 10):
   # file a failure, close the issue on the next success.

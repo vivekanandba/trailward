@@ -80,7 +80,8 @@ consistent with the no-backend architecture (→ 00, 02).
      found vs kept and surface truncation in the banner (as → 03).
 6. **Estimated difficulty** (`estimateDifficulty` in `terrain.ts`) — relief + mean slope →
    `Easy | Moderate | Hard`. Stored as **`estimatedDifficulty`**, distinct from the
-   curated `difficulty`, to preserve the honest "unverified" distinction.
+   curated `difficulty`, to preserve the honest "unverified" distinction. It knows nothing of
+   altitude, so it is an input, never shown directly: `gradeOf` drops it up high (spec 46).
 
 ## Interfaces & data contracts
 

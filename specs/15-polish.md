@@ -27,6 +27,7 @@ small thumbnail strip when `gallery.length > 1`.
 A compact card in the list rail summarising the current origin's peaks (from `visible`):
 count, difficulty spread (Easy/Moderate/Hard incl. estimated), highest elevation, most-rugged
 (max relief), top hidden-gem. Difficulty spread as a tiny stacked bar (follow `dataviz`).
+Summits too high to grade are counted apart from the spread (spec 46).
 
 ## D. Filters + map legend (client-only)
 

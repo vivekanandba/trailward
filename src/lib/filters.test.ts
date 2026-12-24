@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { DEFAULT_FILTERS, applyFilters, countByDifficulty, type FilterState } from "./filters";
+import {
+  DEFAULT_FILTERS,
+  applyFilters,
+  countByDifficulty,
+  ungradedHidden,
+  type FilterState,
+} from "./filters";
 import { DEFAULT_ORIGIN, type Origin, type Trek } from "./trek";
 
 const origin = DEFAULT_ORIGIN;
@@ -91,8 +97,20 @@ describe("applyFilters — difficulty (unknown excluded only when active)", () =
 
   it("matches a discovery trek by its terrain-estimated difficulty", () => {
     const disc = [
-      trek({ id: "est-mod", distanceKm: 1, tier: "discovery", estimatedDifficulty: "Moderate" }),
-      trek({ id: "est-easy", distanceKm: 1, tier: "discovery", estimatedDifficulty: "Easy" }),
+      trek({
+        id: "est-mod",
+        distanceKm: 1,
+        tier: "discovery",
+        elevationM: 1000,
+        estimatedDifficulty: "Moderate",
+      }),
+      trek({
+        id: "est-easy",
+        distanceKm: 1,
+        tier: "discovery",
+        elevationM: 1000,
+        estimatedDifficulty: "Easy",
+      }),
     ];
     const out = applyFilters(disc, origin, filters({ difficulties: ["Moderate"] }));
     expect(out.map((t) => t.id)).toEqual(["est-mod"]);
@@ -273,5 +291,27 @@ describe("applyFilters — your peaks (spec 44 R16)", () => {
 
   it("is off by default", () => {
     expect(DEFAULT_FILTERS.climbedOnly).toBe(false);
+  });
+});
+
+describe("difficulty filter and high summits (spec 46)", () => {
+  const treks = [
+    trek({ id: "low", distanceKm: 5, elevationM: 900, estimatedDifficulty: "Easy" }),
+    trek({ id: "high", distanceKm: 5, elevationM: 6081, estimatedDifficulty: "Easy" }),
+    trek({ id: "far", distanceKm: 900, elevationM: 6081, estimatedDifficulty: "Easy" }),
+    trek({ id: "none", distanceKm: 5, elevationM: 900 }),
+  ];
+
+  it("never returns a high summit for a grade, and shows it with no grade filter", () => {
+    for (const d of ["Easy", "Moderate", "Hard"] as const) {
+      const ids = applyFilters(treks, origin, filters({ difficulties: [d] })).map((t) => t.id);
+      expect(ids).not.toContain("high");
+    }
+    expect(applyFilters(treks, origin, filters()).map((t) => t.id)).toContain("high");
+  });
+
+  it("counts what it left out for having no grade, within the other filters", () => {
+    expect(ungradedHidden(treks, origin, filters({ difficulties: ["Easy"] }))).toBe(1);
+    expect(ungradedHidden(treks, origin, filters())).toBe(0);
   });
 });

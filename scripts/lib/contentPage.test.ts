@@ -70,11 +70,12 @@ describe("renderContentPage (spec 36/40)", () => {
 });
 
 describe("datasetStats (spec 36 — counted, never typed by hand)", () => {
-  const treks = [
-    { name: "Skandagiri", tier: "curated", bestSeason: "Oct–Feb", landCover: "Forest" },
-    { name: "Nandi Hills", tier: "curated", bestSeason: "Sep–Feb" },
-    { name: "Unnamed peak (~912 m)", tier: "discovery", landCover: "Grassland" },
-    { name: "Unnamed hill (~400 m)", tier: "discovery" },
+  const at = { lat: 13, elevationM: 1000 };
+  const treks: Parameters<typeof datasetStats>[0] = [
+    { ...at, name: "Skandagiri", tier: "curated", bestSeason: "Oct–Feb", landCover: "Forest" },
+    { ...at, name: "Nandi Hills", tier: "curated", bestSeason: "Sep–Feb" },
+    { ...at, name: "Unnamed peak (~912 m)", tier: "discovery", landCover: "Grassland" },
+    { ...at, name: "Unnamed hill (~400 m)", tier: "discovery" },
   ];
 
   it("counts totals, named vs unnamed, and each enrichment field", () => {
@@ -90,6 +91,11 @@ describe("datasetStats (spec 36 — counted, never typed by hand)", () => {
     });
   });
 
+  it("does not count a season that is withheld up high (spec 46)", () => {
+    const high = { name: "H", tier: "discovery", bestSeason: "Oct–Jan (driest)", elevationM: 5000 };
+    expect(datasetStats([{ ...high, lat: 34, tier: "discovery" }], 0).withSeason).toBe(0);
+  });
+
   it("handles an empty dataset without dividing by anything", () => {
     expect(datasetStats([], 0)).toMatchObject({ total: 0, named: 0, unnamed: 0 });
   });
@@ -97,7 +103,7 @@ describe("datasetStats (spec 36 — counted, never typed by hand)", () => {
 
 describe("dataPageMarkdown (spec 36)", () => {
   const stats = datasetStats(
-    [{ name: "A", tier: "curated", bestSeason: "x", landCover: "Forest" }],
+    [{ name: "A", tier: "curated", bestSeason: "x", landCover: "Forest", lat: 13 }],
     7,
   );
 

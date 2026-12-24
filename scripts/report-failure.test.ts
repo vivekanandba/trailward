@@ -104,7 +104,7 @@ describe("report-failure.sh", () => {
     const out = run("Weekly data refresh is failing", "cancelled");
     expect(out).toMatch(/^issue create /);
     // ...said as what it was, not as a failure (CON-VER-005).
-    expect(out).toContain("This scheduled run was cancelled");
+    expect(out).toContain("This run was cancelled");
     expect(out).not.toContain("run failed");
   });
 
@@ -151,7 +151,7 @@ describe("report-failure.sh", () => {
     // apply-suggestions may close suggestion issues before a later step fails.
     fakeGh([]);
     const out = run("Weekly data refresh is failing");
-    expect(out).toContain("This scheduled run failed:");
+    expect(out).toContain("This run failed:");
     expect(out).not.toMatch(/changed nothing/);
   });
 

@@ -60,7 +60,7 @@ export interface Trek {
   meanSlopeDeg?: number;
   terrainConfidence?: number; // [0,1]; low for sub-DEM-noise-floor relief
   discoveryScore?: number; // [0,1]; topography × obscurity rank
-  estimatedDifficulty?: Difficulty; // terrain-derived; NOT the curated difficulty
+  estimatedDifficulty?: Difficulty; // terrain-derived; read via gradeOf (spec 46)
   // Nearest OSM walking path to the summit (spec 14): polyline + measures +
   // optional per-vertex elevation (aligned to coords) for the profile chart.
   trail?: { coords: [number, number][]; lengthKm: number; gainM: number; profile?: number[] };
@@ -68,7 +68,7 @@ export interface Trek {
   // Classification & planning (rich = curated)
   difficulty?: Difficulty;
   type?: TrekType[];
-  bestSeason?: string; // "Oct–Feb"
+  bestSeason?: string; // "Oct–Feb"; read via seasonOf (spec 46)
   permitRequired?: boolean;
   entryFee?: string; // "₹250 / head" | "Free"
   nightTrek?: boolean;

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Report a scheduled run's outcome where someone will see it (spec 10). A red
+# Report a workflow run's outcome where someone will see it (spec 10). A red
 # scheduled run emails only whoever last edited the cron, which is how every
 # weekly data refresh from 2026-08-10 to 2026-10-26 failed unseen.
 #
@@ -46,10 +46,10 @@ number=$(printf '%s\n' "$numbers" | sed -n 1p)
 if [ "$result" = "success" ]; then
   # Every match: a duplicate left open would say the job is still failing.
   for n in $numbers; do
-    gh issue close "$n" --comment "Recovered: this scheduled run succeeded: $run"
+    gh issue close "$n" --comment "Recovered: this run succeeded: $run"
   done
 elif [ -n "$number" ]; then
-  gh issue comment "$number" --body "This scheduled run $what: $run"
+  gh issue comment "$number" --body "This run $what: $run"
 else
-  gh issue create --title "$title" --body "This scheduled run $what: $run"
+  gh issue create --title "$title" --body "This run $what: $run"
 fi
