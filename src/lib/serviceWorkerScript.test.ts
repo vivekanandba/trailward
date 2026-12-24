@@ -312,12 +312,26 @@ describe("sw.js never holds a shell without its assets (spec 43 §B)", () => {
     expect(h.cache.store.get(BASE)?.body).toBe(script("A"));
   });
 
-  it("an install reads the shell past the HTTP cache", async () => {
-    // Pages lets it be reused for ten minutes, so the new worker could store
-    // the shell of the build before.
+  it("an install neither reads the shell from the HTTP cache nor leaves it there", async () => {
+    // Pages lets it be reused for ten minutes. Read, it may be the build
+    // before; left there, a worker already in charge serves it offline.
     publishB();
     await fire(h, "install");
-    expect(h.modes.get(BASE)).toBe("reload");
+    expect(h.modes.get(BASE)).toBe("no-store");
+  });
+
+  it("opening the app checks the shell with the site, never the HTTP cache alone", async () => {
+    // Offline that cache still answers, with a shell whose assets we may lack.
+    await fire(h, "fetch", { request: request(BASE, "navigate") });
+    expect(h.modes.get(BASE)).toBe("no-cache");
+  });
+
+  it("opening a trek page is left to the HTTP cache, since it needs no assets", async () => {
+    const trek = BASE + "t/skandagiri/";
+    h.network.set(trek, fakeResponse("<html>trek</html>"));
+    await fire(h, "fetch", { request: request(trek, "navigate") });
+    expect(h.fetched).toContain(trek);
+    expect(h.modes.has(trek)).toBe(false);
   });
 
   it("a visit after a deploy keeps the old shell until the new assets are held", async () => {

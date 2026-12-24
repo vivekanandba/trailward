@@ -45,6 +45,8 @@ export interface SwEnvironment {
   buildOf(worker: WaitingWorker): Promise<string | undefined>;
   /** A new version is ready and waiting; undefined when that stops being true. */
   onUpdateReady(apply: (() => void) | undefined): void;
+  /** Called each time the browser is back online. */
+  onOnline(fn: () => void): void;
   /** Reload after the new worker takes over. */
   onControllerChange(fn: () => void): void;
   reload(): void;
@@ -194,6 +196,7 @@ export function browserEnvironment(onUpdateReady: SwEnvironment["onUpdateReady"]
     onControllerChange: (fn) => {
       navigator.serviceWorker.addEventListener("controllerchange", fn);
     },
+    onOnline: (fn) => window.addEventListener("online", fn),
     whenIdle: (fn) => {
       if (document.readyState === "complete") fn();
       else window.addEventListener("load", fn, { once: true });

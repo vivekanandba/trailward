@@ -63,7 +63,8 @@ export async function serveDeploys(first: string): Promise<Deploys> {
     read(path || "index.html").then(
       (body) => {
         const type = TYPES[extname(path) || ".html"] ?? "application/octet-stream";
-        res.writeHead(200, { "content-type": type, "cache-control": "no-cache" }).end(body);
+        // As Pages does. The browser may reuse a shell for ten minutes, even offline.
+        res.writeHead(200, { "content-type": type, "cache-control": "max-age=600" }).end(body);
       },
       () => res.writeHead(404).end(),
     );

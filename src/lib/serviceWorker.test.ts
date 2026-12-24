@@ -52,9 +52,11 @@ function env(over: Partial<SwEnvironment> = {}): SwEnvironment & {
   reloads: number;
   controllerChange?: () => void;
   banner: boolean;
+  online(): void;
 } {
   const updates: Array<() => void> = [];
   let banner = false;
+  let online: (() => void) | undefined;
   let reloads = 0;
   let controllerChange: (() => void) | undefined;
   return {
@@ -68,6 +70,10 @@ function env(over: Partial<SwEnvironment> = {}): SwEnvironment & {
       banner = Boolean(apply);
       if (apply) updates.push(apply);
     },
+    onOnline: (fn) => {
+      online = fn;
+    },
+    online: () => online?.(),
     onControllerChange: (fn) => {
       controllerChange = fn;
     },
@@ -90,6 +96,7 @@ function env(over: Partial<SwEnvironment> = {}): SwEnvironment & {
     reloads: number;
     controllerChange?: () => void;
     banner: boolean;
+    online(): void;
   };
 }
 
@@ -267,6 +274,34 @@ describe("registerServiceWorker (spec 43 §B)", () => {
     await registerServiceWorker(e, "/sw.js");
     await settle();
     expect(e.updates).toHaveLength(0);
+  });
+
+  it("asks again once back online, and offers then", async () => {
+    const { reg, e } = olderUpdateWaiting();
+    reg.update = async () => {
+      throw new TypeError("Failed to fetch");
+    };
+    await registerServiceWorker(e, "/sw.js");
+    await settle();
+    reg.update = async () => undefined;
+    e.online();
+    await settle();
+    e.online(); // already offered: not a second prompt
+    await settle();
+    expect(e.updates).toHaveLength(1);
+  });
+
+  it("asks again once back online after a newer worker failed to install", async () => {
+    const { reg, e, startInstall } = olderUpdateWaiting();
+    reg.update = async () => startInstall();
+    await registerServiceWorker(e, "/sw.js");
+    await settle();
+    reg.installing = null; // the signal went half way
+    reg.fireStateChange("redundant");
+    reg.update = async () => undefined;
+    e.online();
+    await settle();
+    expect(e.updates).toHaveLength(1);
   });
 
   it("offers when another tab applies the update while we were asking", async () => {

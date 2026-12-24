@@ -248,6 +248,32 @@ test.describe("successive deploys (spec 43 §B)", () => {
       await site.close();
     }
   });
+
+  test("a visit whose new assets never arrive leaves the app opening offline", async ({
+    page,
+    context,
+  }) => {
+    // The visit itself puts the new shell in the browser's own cache.
+    const site = await serveDeploys("A");
+    try {
+      await page.goto(site.url);
+      await workerReady(page);
+
+      site.deploy("B", { broken: true });
+      await page.reload();
+      expect(await pageBuild(page)).toBe("B");
+      await expect.poll(() => site.refused()).toBeGreaterThan(0);
+
+      await context.setOffline(true);
+      await page.goto("about:blank");
+      await page.goto(site.url);
+      await expect(page.getByRole("heading", { name: "Trailward" })).toBeVisible();
+      expect(await pageBuild(page)).toBe("A");
+    } finally {
+      await context.setOffline(false);
+      await site.close();
+    }
+  });
 });
 
 test.describe("service worker", () => {
