@@ -3,6 +3,7 @@ import type { Trek } from "./lib/trek";
 import { loadOrigin, saveOrigin } from "./lib/origin";
 import { DEFAULT_FILTERS, applyFilters, type FilterState } from "./lib/filters";
 import { decodeState, encodeState } from "./lib/urlState";
+import { writeUrl } from "./lib/viewUrl";
 import { PRESET_ORIGINS } from "./lib/cities";
 import TrekMap from "./components/TrekMap";
 import FilterBar from "./components/FilterBar";
@@ -71,6 +72,9 @@ function RegionStatsCard({ stats, place }: { stats: RegionStats; place: string }
     </div>
   );
 }
+
+// How long to wait before writing the URL again after the browser refused.
+const URL_RETRY_MS = 1000;
 
 // The dataset is nationwide (spec 30) — every origin gets the same reach.
 const MAX_RADIUS_KM = 500;
@@ -221,8 +225,14 @@ export default function App() {
       !poppingRef.current && prevSelectedRef.current === undefined && selectedId !== undefined;
     prevSelectedRef.current = selectedId;
     poppingRef.current = false;
-    if (opening) window.history.pushState(null, "", url);
-    else window.history.replaceState(null, "", url);
+    let timer: number | undefined;
+    const write = () => {
+      if (!writeUrl(url, opening ? "push" : "replace")) {
+        timer = window.setTimeout(write, URL_RETRY_MS);
+      }
+    };
+    write();
+    return () => window.clearTimeout(timer);
   }, [origin, filters, selectedId]);
 
   // Back/forward restores the encoded view and closes any open panel.

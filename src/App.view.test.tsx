@@ -118,3 +118,27 @@ describe("one of several map cells fails (spec 44 R11)", () => {
     expect(screen.queryByText(/could not load/)).not.toBeInTheDocument();
   });
 });
+
+describe("a browser that refuses URL writes (spec 05)", () => {
+  it.each([
+    [
+      "throws, as Safari and Firefox do",
+      () => {
+        throw new DOMException("too many calls", "SecurityError");
+      },
+    ],
+    ["silently ignores the call, as Chrome does", () => {}],
+  ])("keeps running and catches the URL up when it %s", async (_how, refuse) => {
+    render(<App />);
+    await screen.findByText("Alpha Hill");
+    vi.useFakeTimers();
+    const spy = vi.spyOn(window.history, "replaceState").mockImplementation(refuse);
+    setRadius(90);
+    setRadius(80);
+    expect(screen.getByLabelText("Search radius in kilometres")).toHaveValue("80");
+    expect(window.location.search).not.toContain("r=");
+    spy.mockRestore();
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(window.location.search).toContain("r=80");
+  });
+});
