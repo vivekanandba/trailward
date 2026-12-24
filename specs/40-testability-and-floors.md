@@ -98,7 +98,16 @@ merging it, so setting that array dropped the default `**/*.test.ts` exclusion;
 test files are ~100% covered by construction, which inflated every directory by
 roughly ten points. Proving a floor enforces cannot catch this — setting a
 threshold to 100 only shows the glob matches _something_. `coverageConfig.test.ts`
-is the gate that catches it now (CON-PROC-003).
+is the gate that catches it now (CON-PROC-003). Since December 2026 the
+config names tests and `*.d.ts` itself instead of spreading vitest's list, which is empty from
+vitest 4 on, and `coverage.include` names `.ts`/`.tsx`.
+
+**Vitest stays on 3.x, and the reason is these floors.** Vitest 4 counts statements and branches
+from the syntax tree rather than from V8's ranges. The same 1,335 passing tests then read 80.3%
+of branches against a floor of 87%, and ten thresholds fail. The code did not get worse; the
+measure changed, so moving means re-deriving every floor on purpose (CON-COV-002), not lowering
+them inside an upgrade. Vitest 3 asks for `tinypool` 1.x, which has two critical advisories with
+no fix in that line, so `overrides` in `package.json` gives it 2.x.
 
 **Exclusions, each with its reason** — the constitution permits an exclusion only with one:
 
@@ -133,8 +142,8 @@ floor reads as protection while providing none.
   in the first draft, which would have left the spec overstating its own evidence.
 - `buildIO.test.ts`: both implementations through one conformance table, plus `nodeIO.removeDir`
   refusing a symlinked target and a symlinked parent.
-- `coverageConfig.test.ts`: the default exclusions are still in place, so test files can never
-  again be counted as covered source.
+- `coverageConfig.test.ts`: the exclusions are exactly tests, declarations and the two files
+  above, so test files can never again be counted as covered source.
 - `contentPage.ts`: page shell renders title/canonical/OG, `datasetStats` counts from a fixture,
   `dataPageMarkdown` reports those counts.
 - Floors: each proven to enforce, as above.

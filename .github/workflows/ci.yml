@@ -132,3 +132,28 @@ jobs:
           path: test-results/
           retention-days: 7
           if-no-files-found: ignore
+
+  security:
+    # Three independent questions, each its own step and each always asked: one
+    # red must not hide another (spec 42 §F).
+    timeout-minutes: 15
+    runs-on: ubuntu-24.04 # pinned with the baselines: spec 42 §E
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0 # the scan reads every commit, and refuses a shallow clone
+      - name: Secrets in the full history
+        run: bash scripts/scan-secrets.sh HEAD
+      - uses: actions/setup-node@v6
+        if: ${{ !cancelled() }}
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        if: ${{ !cancelled() }}
+      - name: Advisories in the shipped tree (any severity)
+        if: ${{ !cancelled() }}
+        run: npm run check:audit -- shipped
+      - name: Advisories in the build tree (high and above)
+        if: ${{ !cancelled() }}
+        run: npm run check:audit -- build
