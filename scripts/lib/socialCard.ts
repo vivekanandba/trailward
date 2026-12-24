@@ -11,6 +11,7 @@
 import { Resvg } from "@resvg/resvg-js";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
+import { gradeLabel, gradeOf } from "../../src/lib/altitude";
 import type { Trek } from "../../src/lib/trek";
 
 const FONT = resolve(dirname(fileURLToPath(import.meta.url)), "../cards/DejaVuSans-Bold.ttf");
@@ -97,8 +98,7 @@ export function titleLayout(name: string): { lines: string[]; size: number } {
 
 /** The facts line, from fields the record holds; empty when it holds none. */
 function facts(t: Trek): string {
-  const kind =
-    t.difficulty ?? (t.estimatedDifficulty ? `est. ${t.estimatedDifficulty}` : undefined);
+  const kind = gradeOf(t).kind === "unknown" ? undefined : gradeLabel(t);
   return [
     t.elevationM !== undefined ? `${t.elevationM} m` : undefined,
     kind,

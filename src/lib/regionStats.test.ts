@@ -48,3 +48,15 @@ describe("regionStats", () => {
     expect(s.topGem).toBeUndefined();
   });
 });
+
+describe("regionStats up high (spec 46)", () => {
+  it("counts a summit too high to grade apart from the spread", () => {
+    const s = regionStats([
+      t({ id: "a", estimatedDifficulty: "Easy", elevationM: 5200 }),
+      t({ id: "b", estimatedDifficulty: "Easy", elevationM: 900 }),
+      t({ id: "c", elevationM: 900 }),
+    ]);
+    expect(s.spread).toEqual({ Easy: 1, Moderate: 0, Hard: 0 });
+    expect(s.tooHigh).toBe(1);
+  });
+});

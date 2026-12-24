@@ -1,6 +1,11 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   precomputeRegion,
+  recomputeRegions,
+  reportRegions,
   dedupeAgainstCurated,
   enrichCuratedTerrain,
   mergeManualPeaks,
@@ -570,5 +575,103 @@ describe("human-supplied names survive regeneration (spec 29)", () => {
   it("leaves other summits untouched", () => {
     const [t] = toDetectedTreks([det], [], {});
     expect(t.name).toBe("Unnamed peak (~500 m)");
+  });
+});
+
+// The 2026-12-21 refresh skipped all five regions and ended green, so nobody was
+// told; 2026-12-07 skipped four (spec 10).
+describe("recomputeRegions (spec 10, spec 11)", () => {
+  const MUMBAI: Origin = { id: "geo:19.076,72.8777", name: "Mumbai", lat: 19.076, lng: 72.8777 };
+  const HYDERABAD: Origin = {
+    id: "geo:17.385,78.4867",
+    name: "Hyderabad",
+    lat: 17.385,
+    lng: 78.4867,
+  };
+  let prior: Trek;
+
+  beforeEach(async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const [trek] = await precomputeRegion(PUNE, fetchers(), CFG);
+    prior = { ...trek, id: "osm-900", name: "Prior Hill", lat: 17.4, lng: 78.5 };
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Pune answers; every other region gets `other`. */
+  const only = (other: () => Promise<ParsedPeak[]>) =>
+    fetchers({
+      peaks: async (o) => (o.name === "Pune" ? [ruggedUnknown, flatFamous] : other()),
+    });
+
+  it("keeps the good region's peaks and the failed region's prior ones, and names the failure", async () => {
+    const out = await recomputeRegions(
+      [PUNE, HYDERABAD],
+      [prior],
+      only(async () => {
+        throw new Error("HTTP 502");
+      }),
+    );
+    expect(out.succeeded.map((o) => o.name)).toEqual(["Pune"]);
+    expect(out.failed).toEqual([{ name: "Hyderabad", reason: "HTTP 502" }]);
+    expect(out.records.map((t) => t.id).sort()).toEqual(["osm-1", "osm-2", "osm-900"]);
+  });
+
+  it("counts a region that came back empty as failed, not as emptied", async () => {
+    const out = await recomputeRegions(
+      [PUNE, HYDERABAD],
+      [prior],
+      only(async () => []),
+    );
+    expect(out.failed.map((f) => f.name)).toEqual(["Hyderabad"]);
+    expect(out.records).toContainEqual(prior);
+  });
+
+  it("drops a prior record a recomputed region no longer finds", async () => {
+    const gone = { ...prior, lat: PUNE.lat, lng: PUNE.lng };
+    const out = await recomputeRegions([PUNE], [gone], fetchers());
+    expect(out.failed).toEqual([]);
+    expect(out.records.map((t) => t.id)).not.toContain("osm-900");
+  });
+
+  it("loses nothing when every region fails", async () => {
+    const down = fetchers({
+      peaks: async () => {
+        throw new Error("down");
+      },
+    });
+    const out = await recomputeRegions([PUNE, MUMBAI], [prior], down);
+    expect(out.succeeded).toEqual([]);
+    expect(out.failed).toHaveLength(2);
+    expect(out.records).toEqual([prior]);
+  });
+});
+
+describe("reportRegions (spec 10)", () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "regions-"));
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("says incomplete when even one region failed, annotating which and why", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const out = join(dir, "out");
+    reportRegions([{ name: "Pune", reason: "HTTP 502\nbusy" }], 5, out);
+    expect(readFileSync(out, "utf8")).toBe("regions=incomplete\n");
+    expect(error.mock.calls).toEqual([
+      ["::error::[discover] 1 of 5 regions failed: Pune (HTTP 502 busy)"],
+    ]);
+  });
+
+  it("says complete, and nothing else, when every region was recomputed", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const out = join(dir, "out");
+    reportRegions([], 5, out);
+    expect(readFileSync(out, "utf8")).toBe("regions=complete\n");
+    expect(error).not.toHaveBeenCalled();
   });
 });

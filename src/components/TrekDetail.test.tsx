@@ -446,6 +446,49 @@ describe("TrekDetail sun and season (spec 44 R6, R7)", () => {
   });
 });
 
+describe("TrekDetail up high (spec 46)", () => {
+  // In the bundled rainfall grid, so the chart is drawn.
+  const high: Trek = {
+    ...baseTrek,
+    id: "high",
+    tier: "discovery",
+    lat: 30.5,
+    lng: 79.5,
+    elevationM: 6081,
+    reliefM: 200,
+    difficulty: undefined,
+    estimatedDifficulty: "Easy",
+    bestSeason: "Oct–Jan (driest)",
+  };
+
+  it("gives no grade and no season, says why, and keeps rainfall as rainfall", () => {
+    render(<TrekDetail trek={high} origin={origin} onClose={vi.fn()} />);
+    expect(screen.getByText("Not graded: high altitude")).toBeInTheDocument();
+    expect(screen.getByText(/We do not grade summits at 3,500 m or higher/)).toBeInTheDocument();
+    expect(screen.getByText("Not given: depends on snow, not only rain")).toBeInTheDocument();
+    expect(screen.getByText(/This is rainfall only, not a season to go/)).toBeInTheDocument();
+    expect(screen.queryByText(/\bEasy\b/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\(driest\)|^Now is/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Estimated difficulty")).not.toBeInTheDocument();
+  });
+
+  it("marks no driest stretch on the rainfall chart, which would read as a season", () => {
+    const { container, unmount } = render(
+      <TrekDetail trek={high} origin={origin} onClose={vi.fn()} />,
+    );
+    expect(container.querySelector("[data-month-now]")).not.toBeNull(); // the chart is there
+    expect(container.querySelector("[data-dry-band]")).toBeNull();
+    expect(screen.queryByText(/driest stretch/)).not.toBeInTheDocument();
+    unmount();
+    // The same place lower down keeps both.
+    const low = render(
+      <TrekDetail trek={{ ...high, elevationM: 1500 }} origin={origin} onClose={vi.fn()} />,
+    );
+    expect(low.container.querySelector("[data-dry-band]")).not.toBeNull();
+    expect(screen.getByText(/driest stretch/)).toBeInTheDocument();
+  });
+});
+
 describe("TrekDetail been there (spec 44 R16)", () => {
   it("offers a toggle that is off for a peak not yet ticked", () => {
     render(
