@@ -101,6 +101,7 @@ describe("authorText: only the author, or where to find them", () => {
     expect(by(`${raw} Photo: A. Person`)).toBe("the author named on the file page");
     expect(by(raw.replace("</p>", ""))).toBe("the author named on the file page");
     expect(by(raw.replace("Firos AK", ""))).toBe("the author named on the file page");
+    expect(by("<p>A. Person</p> Depicted place: A Hill")).toBe("the author named on the file page");
     expect(by("Please credit me. ".repeat(20))).toBe("the author named on the file page");
   });
 
