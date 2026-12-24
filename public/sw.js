@@ -82,9 +82,10 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE).then(async (cache) => {
       await cache.addAll([BASE + "manifest.webmanifest", BASE + "icon.svg"]);
-      // Past the HTTP cache: Pages lets the shell be reused for ten minutes, so
-      // a new worker could otherwise store the shell of the build before.
-      const shell = await fetch(BASE, { cache: "reload" });
+      // Pages lets the browser reuse a shell for ten minutes. Do not read that
+      // copy: it may be the build before. Nor replace it: a worker from before
+      // this rule opens the app from it, even offline and without its assets.
+      const shell = await fetch(BASE, { cache: "no-store" });
       if (!shell.ok) throw new Error(`the shell answered ${shell.status}`);
       await storeShell(cache, shell);
       // The cell INDEX, always needed and small: on a first visit the page
