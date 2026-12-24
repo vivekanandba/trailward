@@ -35,7 +35,7 @@ data never enters ours.
 A button on detected pins opening the existing feedback form (`suggest-trek`) **prefilled** with
 the pin's id, coordinates and current placeholder name. People who climb these hills are the real
 naming authority; each submission can be added to the manual naming path, and `build:names` will
-never clobber it. This is how OSM itself got built.
+never clobber it. Submissions are checked against public records before they are used (spec 47). This is how OSM itself got built.
 
 ## Verification
 
