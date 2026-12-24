@@ -294,6 +294,7 @@ describe("Wikimedia Commons photos (spec 12)", () => {
             title: `File:${i}.jpg`,
             imageinfo: [
               {
+                mime: "image/jpeg",
                 thumburl: u,
                 url: u,
                 extmetadata: {

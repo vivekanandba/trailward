@@ -101,6 +101,7 @@ const HILL_FEATURE_LABELS: Record<HillFeature, string> = {
 // reopening a pin (or clicking between pins and back) is instant and doesn't
 // re-hit the APIs.
 const liveEnrichCache = new Map<string, LiveEnrichment>();
+const NOTHING_LIVE: LiveEnrichment = { failed: [] };
 
 // Safe hostname for a source link; falls back to the raw string if the URL is
 // malformed, so one bad source never blanks the panel (spec 00).
@@ -363,7 +364,7 @@ export default function TrekDetail({
   const [imageFailed, setImageFailed] = useState(false);
   // Live, on-open enrichment (spec 19) for discovery pins that ship without a
   // baked photo / summary / town — most of the GeoNames set.
-  const [live, setLive] = useState<LiveEnrichment>({});
+  const [live, setLive] = useState<LiveEnrichment>(NOTHING_LIVE);
   const [enriching, setEnriching] = useState(false);
 
   useEffect(() => {
@@ -384,8 +385,9 @@ export default function TrekDetail({
     // fully-baked discovery pin still benefits (wildlife is never baked), but
     // curated treks skip the network entirely.
     const needs = trek.tier === "discovery";
+    setEnriching(false); // the last pin's lookup, if any, no longer counts
     if (!needs) {
-      setLive({});
+      setLive(NOTHING_LIVE);
       return;
     }
     const cached = liveEnrichCache.get(trek.id);
@@ -394,11 +396,12 @@ export default function TrekDetail({
       return;
     }
     let active = true;
-    setLive({});
+    setLive(NOTHING_LIVE);
     setEnriching(true);
     fetchLiveEnrichment(trek.lat, trek.lng)
       .then((e) => {
-        liveEnrichCache.set(trek.id, e);
+        // A failed source is asked again next time, not remembered as "none".
+        if (e.failed.length === 0) liveEnrichCache.set(trek.id, e);
         if (active) setLive(e);
       })
       .catch(() => {})
@@ -551,7 +554,7 @@ export default function TrekDetail({
           <figure className="mb-3">
             <img
               src={image.url}
-              alt={`${trek.name}`}
+              alt={trek.image ? trek.name : `Photo taken near ${trek.name}`}
               loading="lazy"
               onError={() => setImageFailed(true)}
               className="h-44 w-full rounded-lg object-cover"
@@ -624,6 +627,11 @@ export default function TrekDetail({
         {enriching && !highlights && !image && (
           <p className="text-xs italic text-trail-500 dark:text-slate-400" role="status">
             Looking for nearby photos & notes…
+          </p>
+        )}
+        {!image && live.failed.includes("photo") && (
+          <p className="text-xs italic text-trail-500 dark:text-slate-400" role="status">
+            Couldn't check for nearby photos. Reopen to try again.
           </p>
         )}
 

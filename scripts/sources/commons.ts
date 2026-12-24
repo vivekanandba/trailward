@@ -4,6 +4,7 @@
  * attribution — the best free source of pictures for otherwise-undocumented
  * places. parse* are pure; fetchNearbyPhoto is the best-effort network wrapper.
  */
+import { isPhoto, metaText, plainText, type CommonsPage } from "../../src/lib/commons";
 import type { TrekImage } from "../../src/lib/trek";
 import { fetchJson } from "./http";
 
@@ -22,17 +23,6 @@ export function parseCommonsFiles(json: unknown): string[] {
 
 interface ImageInfoResponse {
   query?: { pages?: Record<string, unknown> | unknown[] };
-}
-
-// Strip HTML tags/entities from a Commons "Artist"/attribution field.
-function plainText(html: string): string {
-  return html
-    .replace(/<[^>]*>/g, "")
-    .replace(/&amp;/g, "&")
-    .replace(/&#0?39;|&apos;/g, "'")
-    .replace(/&quot;/g, '"')
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 function imageFromPage(page: { imageinfo?: unknown[] }): TrekImage | undefined {
@@ -56,11 +46,18 @@ function imageFromPage(page: { imageinfo?: unknown[] }): TrekImage | undefined {
   return { url: src, attribution: credit.trim() };
 }
 
-/** Pure parser: Commons imageinfo JSON → all TrekImages (one per page). */
-export function parseCommonsImages(json: unknown): TrekImage[] {
+/**
+ * Pure parser: Commons imageinfo JSON → a TrekImage per photograph; maps, scans
+ * and views from orbit are dropped. imageinfo answers in page-id order, so pass
+ * the geosearch titles as `nearestFirst` to get the nearest first.
+ */
+export function parseCommonsImages(json: unknown, nearestFirst: string[] = []): TrekImage[] {
   const pages = (json as ImageInfoResponse)?.query?.pages;
   const list = pages ? (Array.isArray(pages) ? pages : Object.values(pages)) : [];
-  return (list as { imageinfo?: unknown[] }[])
+  const rank = (p: CommonsPage) => nearestFirst.indexOf(p.title ?? "");
+  return (list as CommonsPage[])
+    .filter((p) => isPhoto(p.title ?? "", p.imageinfo?.[0]?.mime, metaText(p, "Categories")))
+    .sort((a, b) => rank(a) - rank(b))
     .map(imageFromPage)
     .filter((i): i is TrekImage => i !== undefined);
 }
@@ -89,13 +86,14 @@ export async function fetchNearbyPhotos(
     const coord = encodeURIComponent(`${lat}|${lng}`);
     const geo =
       `https://commons.wikimedia.org/w/api.php?action=query&list=geosearch` +
-      `&gsnamespace=6&gscoord=${coord}&gsradius=${radiusM}&gslimit=${Math.max(limit, 5)}&format=json`;
-    const titles = parseCommonsFiles(await fetchJson(geo)).slice(0, limit);
+      `&gsnamespace=6&gscoord=${coord}&gsradius=${radiusM}&gslimit=20&format=json`;
+    // All of them, not the first `limit`: the nearest may not be photographs.
+    const titles = parseCommonsFiles(await fetchJson(geo));
     if (titles.length === 0) return [];
     const info =
       `https://commons.wikimedia.org/w/api.php?action=query&prop=imageinfo` +
-      `&iiprop=url|extmetadata&iiurlwidth=800&titles=${encodeURIComponent(titles.join("|"))}&format=json`;
-    return parseCommonsImages(await fetchJson(info));
+      `&iiprop=url|mime|extmetadata&iiurlwidth=800&titles=${encodeURIComponent(titles.join("|"))}&format=json`;
+    return parseCommonsImages(await fetchJson(info), titles).slice(0, limit);
   } catch {
     return [];
   }

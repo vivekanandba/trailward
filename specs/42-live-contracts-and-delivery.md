@@ -27,6 +27,7 @@ Once a week, hit each real endpoint **once** and assert only the shape we depend
 | Nominatim reverse    | an `address` object                                                                                     |
 | Wikipedia GeoSearch  | `query.geosearch` array                                                                                 |
 | Wikimedia Commons    | `query.geosearch` array for namespace 6                                                                 |
+| Commons nearby photo | the app's own request and parser find at least one photo at Nandi Hills (spec 19)                       |
 | Wikidata SPARQL      | `results.bindings` array                                                                                |
 | Terrarium tiles      | a PNG magic number in the first bytes                                                                   |
 | WorldCover COG       | a TIFF magic number in the first bytes                                                                  |
@@ -37,7 +38,11 @@ can fix by reverting. But a scheduled red run is easy to scroll past, so on drif
 reopened and updated rather than duplicated weekly, so a persistent outage is one thread.
 
 The check asserts _shape_, never _values_: a summit's elevation changing is not drift, and a
-test that asserts it would fail for the wrong reason forever.
+test that asserts it would fail for the wrong reason forever. The nearby-photo probe is the one
+exception: "none" is a legal answer in most places, so the live lookup returned none everywhere
+for months unnoticed. It asks at a place with many geotagged photos and treats none as drift.
+
+A MediaWiki "too busy" reply (HTTP 200 with an `error` body) is **unverified**, not drift.
 
 ## B. The delivery path — assert the deployed version
 

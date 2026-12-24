@@ -19,7 +19,7 @@ vi.mock("../lib/weather", async () => {
 const { liveEnrich } = vi.hoisted(() => ({ liveEnrich: vi.fn() }));
 vi.mock("../lib/enrich", () => ({ fetchLiveEnrichment: liveEnrich }));
 
-beforeEach(() => liveEnrich.mockReset().mockResolvedValue({}));
+beforeEach(() => liveEnrich.mockReset().mockResolvedValue({ failed: [] }));
 afterEach(cleanup);
 
 const origin: Origin = { id: "bangalore", name: "Bengaluru", lat: 12.97, lng: 77.59 };
@@ -90,17 +90,58 @@ describe("TrekDetail lazy enrichment (spec 19)", () => {
 
   it("fetches and shows a nearby photo, summary, and town for a bare discovery pin", async () => {
     liveEnrich.mockResolvedValueOnce({
+      failed: [],
       image: { url: "https://upload.wikimedia.org/live.jpg", attribution: "Wikimedia Commons" },
       highlights: "A quiet granite dome.",
       nearestTown: "Chikkaballapur",
     });
     render(<TrekDetail trek={gnTrek} origin={origin} onClose={vi.fn()} />);
     expect(await screen.findByText("A quiet granite dome.")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Some Listed Hill" })).toHaveAttribute(
+    expect(screen.getByRole("img", { name: "Photo taken near Some Listed Hill" })).toHaveAttribute(
       "src",
       "https://upload.wikimedia.org/live.jpg",
     );
     expect(screen.getByText("Chikkaballapur")).toBeInTheDocument();
+  });
+
+  const at = (id: string): Trek => ({ ...gnTrek, id, name: id });
+  const panel = (trek: Trek) => <TrekDetail trek={trek} origin={origin} onClose={vi.fn()} />;
+
+  it("asks again on reopening after a failed lookup, and says it failed", async () => {
+    liveEnrich.mockResolvedValueOnce({ nearestTown: "Kolar", failed: ["photo"] });
+    const first = render(panel(at("gn-fail")));
+    expect(await screen.findByText(/Couldn't check for nearby photos/)).toBeInTheDocument();
+    expect(screen.getByText("Kolar")).toBeInTheDocument();
+    first.unmount();
+    render(panel(at("gn-fail")));
+    await act(async () => {});
+    expect(liveEnrich).toHaveBeenCalledTimes(2);
+  });
+
+  it("remembers an answer of none, and says nothing about failure", async () => {
+    liveEnrich.mockResolvedValue({ failed: [] });
+    const first = render(panel(at("gn-none")));
+    await act(async () => {});
+    first.unmount();
+    render(panel(at("gn-none")));
+    await act(async () => {});
+    expect(liveEnrich).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/Couldn't check/)).not.toBeInTheDocument();
+  });
+
+  it("stops saying it is looking when the panel moves on before the answer", async () => {
+    liveEnrich.mockResolvedValueOnce({ failed: [] });
+    const { rerender } = render(panel(at("gn-seen")));
+    await act(async () => {});
+    liveEnrich.mockReturnValueOnce(new Promise(() => {}));
+    rerender(panel(at("gn-slow")));
+    expect(screen.getByText(/Looking for nearby photos/)).toBeInTheDocument();
+    rerender(panel(at("gn-seen"))); // remembered: nothing to look for
+    expect(screen.queryByText(/Looking for nearby photos/)).not.toBeInTheDocument();
+    liveEnrich.mockReturnValueOnce(new Promise(() => {}));
+    rerender(panel(at("gn-slow")));
+    rerender(panel(baseTrek)); // curated: never looks
+    expect(screen.queryByText(/Looking for nearby photos/)).not.toBeInTheDocument();
   });
 
   it("does not fetch enrichment for a curated trek", () => {
@@ -188,6 +229,7 @@ describe("TrekDetail wildlife (spec 23)", () => {
 
   it("lists species fetched live, with the records count and a caveat", async () => {
     liveEnrich.mockResolvedValueOnce({
+      failed: [],
       wildlife: {
         records: 29484,
         species: [

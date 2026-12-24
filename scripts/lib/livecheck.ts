@@ -7,8 +7,10 @@
  * the scheduled job is not the only thing that has ever executed it.
  *
  * Shape only, never values. A summit's elevation changing is not drift, and a
- * probe asserting it would fail for the wrong reason forever.
+ * probe asserting it would fail for the wrong reason forever. The one exception
+ * is `checkNearbyPhoto`, which says why.
  */
+import { commonsPhotoUrl, parseNearbyPhoto, wikiError } from "../../src/lib/commons";
 
 export type ProbeVerdict =
   | { state: "ok"; detail?: string }
@@ -48,6 +50,12 @@ function json(body: string | Buffer): { value: unknown } | ProbeVerdict {
   }
 }
 
+/** MediaWiki saying it is overloaded, with a 200: no answer, so not drift. */
+function wikiBusy(value: unknown): ProbeVerdict | undefined {
+  const error = wikiError(value);
+  return error?.busy ? { state: "unverified", detail: error.code } : undefined;
+}
+
 const isVerdict = (v: unknown): v is ProbeVerdict =>
   typeof v === "object" && v !== null && "state" in v;
 
@@ -55,6 +63,8 @@ const isVerdict = (v: unknown): v is ProbeVerdict =>
 export function expectArrayAt(body: string | Buffer, path: string): ProbeVerdict {
   const parsed = json(body);
   if (isVerdict(parsed)) return parsed;
+  const busy = wikiBusy(parsed.value);
+  if (busy) return busy;
   let node: unknown = parsed.value;
   for (const key of path.split(".")) {
     if (typeof node !== "object" || node === null || !(key in node)) {
@@ -133,6 +143,22 @@ export function checkAddress(body: string | Buffer): ProbeVerdict {
   return ok(`${Object.keys(address).length} field(s)`);
 }
 
+/**
+ * The app's own nearby-photo request, read by the app's own parser. "None" is a
+ * legal answer in most places, which is how a lookup that could never find one
+ * went unnoticed. So ask where there certainly are some, and expect one.
+ */
+export function checkNearbyPhoto(lat: number, lng: number) {
+  return (body: string | Buffer): ProbeVerdict => {
+    const parsed = json(body);
+    if (isVerdict(parsed)) return parsed;
+    const busy = wikiBusy(parsed.value);
+    if (busy) return busy;
+    const photo = parseNearbyPhoto(parsed.value, lat, lng);
+    return photo ? ok(photo.attribution) : drift("no usable photo at a place known to have many");
+  };
+}
+
 /** A file's leading bytes match a magic number. */
 export function checkMagic(name: string, magic: number[]) {
   return (body: string | Buffer): ProbeVerdict => {
@@ -208,6 +234,11 @@ export const PROBES: Probe[] = [
       `https://commons.wikimedia.org/w/api.php?action=query&list=geosearch&gsnamespace=6` +
       `&gscoord=${encodeURIComponent(`${LAT}|${LNG}`)}&gsradius=3000&gslimit=5&format=json`,
     check: (b) => expectArrayAt(b, "query.geosearch"),
+  },
+  {
+    name: "Commons nearby photo (as the app asks)",
+    url: commonsPhotoUrl(LAT, LNG),
+    check: checkNearbyPhoto(LAT, LNG),
   },
   {
     name: "Wikidata SPARQL",

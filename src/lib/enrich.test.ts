@@ -2,47 +2,12 @@ import { describe, it, expect, vi } from "vitest";
 import {
   parseWildlife,
   parseVoyage,
-  parseCommonsPhoto,
   parseWikiTitle,
   parseWikiSummary,
   parseNominatimTown,
   fetchLiveEnrichment,
 } from "./enrich";
-
-describe("parseCommonsPhoto", () => {
-  it("takes the first page's image, preferring the thumb URL, with a clean credit", () => {
-    const img = parseCommonsPhoto({
-      query: {
-        pages: {
-          "1": {
-            imageinfo: [
-              {
-                url: "https://upload.wikimedia.org/full.jpg",
-                thumburl: "https://upload.wikimedia.org/thumb.jpg",
-                descriptionurl: "https://commons.wikimedia.org/wiki/File:x.jpg",
-                extmetadata: { Artist: { value: '<a href="/wiki/User:Jo">Jo</a>' } },
-              },
-            ],
-          },
-        },
-      },
-    });
-    expect(img?.url).toBe("https://upload.wikimedia.org/thumb.jpg");
-    expect(img?.attribution).toBe("Jo https://commons.wikimedia.org/wiki/File:x.jpg");
-  });
-
-  it("falls back to 'Wikimedia Commons' when there's no artist, and skips pages without imageinfo", () => {
-    const img = parseCommonsPhoto({
-      query: { pages: { "1": { title: "no image" }, "2": { imageinfo: [{ url: "u" }] } } },
-    });
-    expect(img?.url).toBe("u");
-    expect(img?.attribution).toBe("Wikimedia Commons");
-  });
-
-  it("returns undefined with no pages", () => {
-    expect(parseCommonsPhoto({ query: {} })).toBeUndefined();
-  });
-});
+import replies from "./__fixtures__/commons-nearby.json";
 
 describe("parseWikiTitle / parseWikiSummary", () => {
   it("reads the nearest article title", () => {
@@ -75,8 +40,7 @@ describe("parseNominatimTown", () => {
 describe("fetchLiveEnrichment", () => {
   it("combines the three sources, chaining the summary off the article title", async () => {
     const getJson = vi.fn(async (url: string) => {
-      if (url.includes("commons.wikimedia.org"))
-        return { query: { pages: { "1": { imageinfo: [{ url: "photo.jpg" }] } } } };
+      if (url.includes("commons.wikimedia.org")) return replies.nandi.reply;
       if (url.includes("list=geosearch"))
         return { query: { geosearch: [{ title: "Nandi Hills" }] } };
       if (url.includes("en.wikipedia.org/api/rest_v1/page/summary/"))
@@ -94,7 +58,8 @@ describe("fetchLiveEnrichment", () => {
       return {};
     });
     const out = await fetchLiveEnrichment(13.37, 77.68, getJson);
-    expect(out.image?.url).toBe("photo.jpg");
+    expect(out.image?.attribution).toContain("Nearby photo");
+    expect(out.failed).toEqual([]);
     expect(out.highlights).toBe("A popular hill station.");
     expect(out.nearestTown).toBe("Nandi");
     expect(out.wildlife).toEqual({ records: 120, species: [{ name: "Bonnet Macaque" }] });
@@ -113,13 +78,58 @@ describe("fetchLiveEnrichment", () => {
       throw new Error("network");
     });
     const out = await fetchLiveEnrichment(1, 2, getJson);
+    out.failed.sort(); // they fail in no set order
     expect(out).toEqual({
       image: undefined,
       highlights: undefined,
       nearestTown: "Solo",
       wildlife: undefined,
       voyage: undefined,
+      failed: ["photo", "summary", "voyage", "wildlife"],
     });
+  });
+
+  // Every source answers, with nothing, except the one under test.
+  const quiet = (host: string, reply: () => unknown) =>
+    vi.fn(async (url: string) => (url.includes(host) ? reply() : {}));
+  const noWait = async () => {};
+
+  it("tells found none from failed: an empty answer is an answer", async () => {
+    const out = await fetchLiveEnrichment(
+      27,
+      70.5,
+      quiet("commons.wikimedia.org", () => replies.empty.reply),
+    );
+    expect(out.image).toBeUndefined();
+    expect(out.failed).toEqual([]);
+  });
+
+  it("counts a 200 that says too busy as failed, after one retry", async () => {
+    const getJson = quiet("commons.wikimedia.org", () => replies.busy.reply);
+    const out = await fetchLiveEnrichment(13.37, 77.68, getJson, noWait);
+    expect(out.failed).toEqual(["photo"]);
+    const asked = getJson.mock.calls.filter(([u]) => u.includes("commons.wikimedia.org"));
+    expect(asked).toHaveLength(2);
+  });
+
+  it("uses the retry's answer when Commons was only briefly busy", async () => {
+    const answers: unknown[] = [replies.busy.reply, replies.nandi.reply];
+    const getJson = quiet("commons.wikimedia.org", () => answers.shift());
+    const out = await fetchLiveEnrichment(13.37, 77.68, getJson, noWait);
+    expect(out.image).toBeDefined();
+    expect(out.failed).toEqual([]);
+  });
+
+  it("keeps a travel guide whose summary failed, but marks it to be asked again", async () => {
+    const getJson = vi.fn(async (url: string) => {
+      if (url.includes("wikivoyage.org/w/api.php"))
+        return { query: { geosearch: [{ title: "Nandi Hills" }] } };
+      if (url.includes("wikivoyage.org/api/rest_v1")) throw new Error("503");
+      return {};
+    });
+    const out = await fetchLiveEnrichment(13.37, 77.68, getJson);
+    expect(out.voyage?.title).toBe("Nandi Hills");
+    expect(out.failed).toEqual(["voyage"]);
   });
 });
 
