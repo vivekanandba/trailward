@@ -4,6 +4,7 @@
  * attribution — the best free source of pictures for otherwise-undocumented
  * places. parse* are pure; fetchNearbyPhoto is the best-effort network wrapper.
  */
+import { withoutEmail } from "../../src/lib/credit";
 import type { TrekImage } from "../../src/lib/trek";
 import { fetchJson } from "./http";
 
@@ -53,7 +54,7 @@ function imageFromPage(page: { imageinfo?: unknown[] }): TrekImage | undefined {
   const license = typeof licenseRaw === "string" ? plainText(licenseRaw) : "";
   const who = [artist, license].filter(Boolean).join(", ");
   const credit = `${who ? `${who} — ` : ""}Wikimedia Commons${page_ ? ` ${page_}` : ""}`;
-  return { url: src, attribution: credit.trim() };
+  return { url: src, attribution: withoutEmail(credit.trim()) };
 }
 
 /** Pure parser: Commons imageinfo JSON → all TrekImages (one per page). */

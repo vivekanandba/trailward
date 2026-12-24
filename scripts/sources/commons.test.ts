@@ -43,6 +43,13 @@ describe("parseCommonsImages (multi-title imageinfo)", () => {
     expect(imgs[0].attribution).toContain("commons.wikimedia.org/wiki/File:A.jpg");
   });
 
+  it("bakes the author's name but not their email address (spec 31)", () => {
+    const page = structuredClone(info.query.pages["1"]);
+    page.imageinfo[0].extmetadata!.Artist.value = "<b>Jane</b> (jane@example.org)";
+    const [img] = parseCommonsImages({ query: { pages: { "1": page } } });
+    expect(img.attribution).toMatch(/^Jane, CC BY-SA 4\.0 — Wikimedia Commons https:/);
+  });
+
   it("parseCommonsImageInfo returns the first image", () => {
     expect(parseCommonsImageInfo(info)?.url).toContain("thumb.jpg");
     expect(parseCommonsImages({})).toEqual([]);

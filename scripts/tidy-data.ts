@@ -58,6 +58,7 @@ export function runTidyData(io: BuildIO, repoRoot: string, dryRun = false): void
     io.log(`merged\t${m.dropped}\tinto ${m.kept}\t${m.name}\t${m.metres} m`);
   }
   for (const d of report.dropped) io.log(`dropped\t${d.id}\t${d.name}\t${d.reason}`);
+  for (const id of report.credits) io.log(`credit\t${id}\temail address removed`);
   for (const p of sameNamePairs(treks, 1).filter((x) => x.km > SAME_NAME_KM)) {
     io.log(`left apart\t${p.a.id}\t${p.b.id}\t${p.a.name}\t${Math.round(p.km * 1000)} m`);
   }

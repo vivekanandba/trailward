@@ -128,7 +128,20 @@ describe("tidyPlaces: one hill under one name is one record (spec 31)", () => {
     );
     const twice = tidy(once.treks, { summits });
     expect(twice.treks).toEqual(once.treks);
-    expect(twice.report).toEqual({ named: [], merged: [], dropped: [] });
+    expect(twice.report).toEqual({ named: [], merged: [], dropped: [], credits: [] });
+  });
+});
+
+describe("tidyPlaces: a photo credit loses an email address (spec 31)", () => {
+  it("keeps the photo, the author and the licence, and reports only the id", () => {
+    const photo = (n: number, who: string) => ({ url: `https://e.org/${n}`, attribution: who });
+    const dirty = photo(1, "Asha Rao (asha@example.org), CC0");
+    const other = photo(2, "Ravi, CC0");
+    const p = pin("osm-1", "Kota", 0, { image: dirty, gallery: [dirty, other] });
+    const { treks, report } = tidy([p, pin("osm-2", "Betta", 900, { image: other })]);
+    const clean = photo(1, "Asha Rao, CC0");
+    expect(treks[0]).toEqual({ ...p, image: clean, gallery: [clean, other] });
+    expect(report.credits).toEqual(["osm-1"]);
   });
 });
 

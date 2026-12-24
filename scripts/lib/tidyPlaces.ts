@@ -5,7 +5,8 @@
  * idempotent. Discovery runs it on every rebuild and `tidy:data` runs it on the
  * committed dataset, so the two cannot disagree. Curated records never change.
  */
-import type { Trek } from "../../src/lib/trek";
+import type { Trek, TrekImage } from "../../src/lib/trek";
+import { hasEmail, photosOf, withoutEmail } from "../../src/lib/credit";
 import { distanceFrom } from "../../src/lib/distance";
 import { onlyOtherScript, withAltNames } from "../../src/lib/sourcedName";
 import type { GeonamesSummit } from "../sources/geonames";
@@ -27,6 +28,8 @@ export interface TidyReport {
   named: { id: string; name: string; from: string }[];
   merged: { kept: string; dropped: string; name: string; metres: number }[];
   dropped: { id: string; name: string; reason: string }[];
+  /** Ids whose photo credits held an email address. */
+  credits: string[];
 }
 
 const NAME_REACH_KM = 0.25; // the listed dedupe distance: closer than this is one hill
@@ -196,6 +199,20 @@ function mergeSameName(
   return treks.flatMap((t) => now.get(t.id) ?? []);
 }
 
+/** A photo already in the dataset is carried over, so its credit is cleaned here too. */
+function cleanCredits(treks: Trek[], report: TidyReport): Trek[] {
+  const clean = (p: TrekImage): TrekImage => ({ ...p, attribution: withoutEmail(p.attribution) });
+  return treks.map((t) => {
+    if (!isOpen(t) || !photosOf(t).some((p) => hasEmail(p.attribution))) return t;
+    report.credits.push(t.id);
+    return {
+      ...t,
+      ...(t.image ? { image: clean(t.image) } : {}),
+      ...(t.gallery ? { gallery: t.gallery.map(clean) } : {}),
+    };
+  });
+}
+
 export function tidyPlaces(
   treks: Trek[],
   opts: {
@@ -207,7 +224,7 @@ export function tidyPlaces(
     hasPage: ReadonlySet<string>;
   },
 ): { treks: Trek[]; report: TidyReport } {
-  const report: TidyReport = { named: [], merged: [], dropped: [] };
+  const report: TidyReport = { named: [], merged: [], dropped: [], credits: [] };
   const listed = new Map(opts.notHills.map((n) => [n.id, n]));
   const whyNot = (id: string, p: { name: string; lat: number; lng: number }) => {
     if (outsideIndia(p)) return "outside India";
@@ -223,7 +240,8 @@ export function tidyPlaces(
   });
   const summits = opts.summits.filter((s) => !whyNot(summitId(s), s));
   const named = nameUnnamedPins(kept, summits, report);
-  return { treks: mergeSameName(named, opts.known, opts.hasPage, report), report };
+  const merged = mergeSameName(named, opts.known, opts.hasPage, report);
+  return { treks: cleanCredits(merged, report), report };
 }
 
 /**

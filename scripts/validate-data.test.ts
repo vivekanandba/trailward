@@ -69,6 +69,19 @@ describe("validate-data run (spec 01/40 — the deploy gate)", () => {
     expect(run([pin("osm-1", "ಬೆಟ್ಟ", { elevationM: 0 })])).toContain("ok");
   });
 
+  it("refuses an email address in any photo credit, without printing it (spec 31)", () => {
+    const photo = (attribution: string) => ({ url: "https://example.org/a.jpg", attribution });
+    const run = (extra: object) =>
+      runValidateData(memoryIO({ [P]: JSON.stringify([{ ...valid[0], ...extra }]) }), P);
+    const clean = photo("Asha Rao, CC0");
+    const leaky = photo("Asha Rao asha@example.org, CC0");
+    expect(run({ image: clean, gallery: [clean] })).toBe(1);
+    for (const extra of [{ image: leaky }, { image: clean, gallery: [clean, leaky] }]) {
+      expect(() => run(extra)).toThrow(/email address in the photo credit of skandagiri/);
+      expect(() => run(extra)).not.toThrow(/asha@/);
+    }
+  });
+
   it("fails on duplicate ids — two records claiming one summit", () => {
     const dupes = [valid[0], { ...valid[0] }];
     expect(() => runValidateData(memoryIO({ [P]: JSON.stringify(dupes) }), P)).toThrow(
