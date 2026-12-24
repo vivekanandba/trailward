@@ -83,8 +83,8 @@ screenshot suite locks the finished UI against regression.
   becomes count-row regex; Panel tests split modal/non-modal; App test gains a matchMedia-
   mocked mobile variant.
 - Visual: `e2e/visual.spec.ts` — 6 states × 2 projects = 12 committed linux baselines
-  (`e2e/__screenshots__/`), deterministic stubs (flat committed tiles, fixed weather, aborted
-  enrichment hosts), linux-only skip guard, `maxDiffPixelRatio: 0.01`,
+  (`e2e/__screenshots__/`), deterministic stubs (flat committed tiles and photo, fixed records,
+  weather and clock since spec 42 §C, aborted enrichment hosts), linux-only skip guard, `maxDiffPixelRatio: 0.01`,
   `contextOptions.reducedMotion` suite-wide; CI uploads `test-results/` on every outcome.
   Gate proven: a one-line cluster-colour change fails at 3% diff; two consecutive clean runs
   pass byte-identical.

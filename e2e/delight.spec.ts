@@ -60,8 +60,9 @@ test("nothing loops or runs long while a deep link loads, before any press (spec
     await route.continue();
   });
   await page.goto("/?sel=skandagiri");
-  await expect(page.locator('[aria-busy="true"]').first()).toBeVisible(); // still loading
-  await page.waitForTimeout(400); // past any short entrance, so what remains is long or looping
+  // Still loading, with all its placeholders drawn. An animation counts as
+  // running from the frame its element appears, so nothing needs time to start.
+  await expect(page.locator('#results[aria-busy="true"] > li[aria-hidden]')).toHaveCount(6);
   const running = () =>
     page.evaluate(() =>
       document

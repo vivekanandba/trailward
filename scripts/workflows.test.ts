@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { resolve } from "node:path";
+import { relative, resolve } from "node:path";
 import { load } from "js-yaml";
 import { serversFor } from "./lib/playwrightServers";
 
@@ -337,6 +337,12 @@ describe("the suite cannot hide a flake (spec 42 §E, CON-VER-008)", () => {
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/^\s*\/\/.*$/gm, "");
 
+  const walk = (dir: string): string[] =>
+    readdirSync(dir).flatMap((n) => {
+      const p = resolve(dir, n);
+      return statSync(p).isDirectory() ? walk(p) : p.endsWith(".ts") ? [p] : [];
+    });
+
   it("fails a run in CI when a test passed only on retry", () => {
     expect(config).toMatch(/failOnFlakyTests:\s*!!process\.env\.CI/);
   });
@@ -349,11 +355,6 @@ describe("the suite cannot hide a flake (spec 42 §E, CON-VER-008)", () => {
 
   it("no explicit bound anywhere in e2e is tighter than that default", () => {
     // Every `timeout: N` in the e2e tree: assertions, expect.poll, waitFor.
-    const walk = (dir: string): string[] =>
-      readdirSync(dir).flatMap((n) => {
-        const p = resolve(dir, n);
-        return statSync(p).isDirectory() ? walk(p) : p.endsWith(".ts") ? [p] : [];
-      });
     const tight = walk(resolve(__dirname, "../e2e")).flatMap((f) =>
       [...readFileSync(f, "utf8").matchAll(/\btimeout:\s*([\d_]+)/g)]
         .map((m) => Number(m[1].replace(/_/g, "")))
@@ -361,6 +362,30 @@ describe("the suite cannot hide a flake (spec 42 §E, CON-VER-008)", () => {
         .map((ms) => `${f}: ${ms}`),
     );
     expect(tight).toEqual([]);
+  });
+
+  it("no e2e test sleeps for a fixed time before it looks", () => {
+    // The one exception samples a count until it stops changing (settledCount).
+    const sleeps = walk(resolve(__dirname, "../e2e")).flatMap((f) =>
+      [...readFileSync(f, "utf8").matchAll(/waitForTimeout\(.*/g)].map(
+        (m) => `${relative(resolve(__dirname, ".."), f)}: ${m[0]}`,
+      ),
+    );
+    expect(sleeps).toEqual(["e2e/smoke.spec.ts: waitForTimeout(250);"]);
+  });
+
+  it("every app screenshot renders the captured records, never the live data (spec 42 §C)", () => {
+    const read = (f: string) => readFileSync(resolve(__dirname, "../e2e", f), "utf8");
+    // Each visual test opens its page through settled(), which stubs everything.
+    const visual = read("visual.spec.ts");
+    expect(visual.match(/page\.goto\(/g)).toHaveLength(1);
+    expect(visual).toMatch(/deterministicPage\(page\);\s*await page\.goto\(/);
+    const setup = read("helpers/deterministic.ts").match(
+      /export async function deterministicPage[\s\S]*?\n\}/,
+    )![0];
+    for (const call of ["clock.install(", "stubApis(", "stubPhotos(", "stubData("]) {
+      expect(setup).toContain(`await ${call.startsWith("clock") ? "page." : ""}${call}`);
+    }
   });
 });
 
