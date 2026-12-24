@@ -11,6 +11,7 @@ import { nameSuggestionUrl } from "../lib/github";
 import climateRaw from "../data/climate.json";
 import { climateCellKey, driestMonths, wettestMonth, MONTHS } from "../lib/climate";
 import { ExternalLinkIcon, XIcon } from "./icons";
+import Photo from "./Photo";
 import { sunTimes, type SunTimes } from "../lib/sun";
 import { seasonSentence, sunSentence } from "../lib/voice";
 import { prefersReducedMotion } from "../lib/motion";
@@ -549,11 +550,12 @@ export default function TrekDetail({
       <div className="flex-1 overflow-y-auto p-4">
         {image && !imageFailed && (
           <figure className="mb-3">
-            <img
-              src={image.url}
+            <Photo
+              url={image.url}
               alt={`${trek.name}`}
-              loading="lazy"
-              onError={() => setImageFailed(true)}
+              widths={[500, 960]}
+              sizes="(min-width: 640px) 22rem, calc(100vw - 2rem)"
+              onFail={() => setImageFailed(true)}
               className="h-44 w-full rounded-lg object-cover"
             />
             <figcaption className="mt-1 text-[11px] text-trail-500 dark:text-slate-400">
@@ -585,7 +587,14 @@ export default function TrekDetail({
                 title={splitAttribution(g.attribution).text || "Wikimedia Commons"}
                 className="block h-14 w-14 flex-none overflow-hidden rounded"
               >
-                <img src={g.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+                <Photo
+                  url={g.url}
+                  alt=""
+                  widths={[250]}
+                  width={56}
+                  height={56}
+                  className="h-full w-full object-cover"
+                />
               </a>
             ))}
           </div>

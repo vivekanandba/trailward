@@ -1,7 +1,8 @@
 /**
- * One static trek page (spec 35 §C). Plain HTML, no framework, no client JS:
- * a crawler and a reader on a dead signal both get the full facts, and the
- * page links into the live map via the deep-link contract of spec 30/33.
+ * One static trek page (spec 35 §C). Plain HTML, no framework, no client JS
+ * beyond one inline photo fallback: a crawler and a reader on a dead signal both
+ * get the full facts, and the page links into the live map via the deep-link
+ * contract of spec 30/33.
  *
  * Styling is a small inline stylesheet rather than the app bundle — these
  * pages must render standalone, and shipping 600 KB of React to show a fact
@@ -9,6 +10,7 @@
  */
 import { toDms } from "../../src/lib/coords";
 import { googleMapsDirectionsUrl } from "../../src/lib/directions";
+import { photoSrcSet, photoUrl } from "../../src/lib/photo";
 import type { Trek } from "../../src/lib/trek";
 import { absoluteUrl, jsonLdScript, trekJsonLd } from "../../src/lib/seo";
 
@@ -48,6 +50,7 @@ th{font-weight:500;color:var(--muted);width:45%}
 td{text-align:right}
 figure{margin:1.5rem 0}
 img{width:100%;height:auto;border-radius:.6rem;display:block}
+figure img{aspect-ratio:auto 4/3}
 figcaption,.note cite{font-size:.8rem;color:var(--muted)}
 .note{background:var(--card);border:1px solid var(--line);border-radius:.6rem;padding:1rem;margin:1.5rem 0}
 .note p{margin:0 0 .5rem}
@@ -65,6 +68,21 @@ const row = (label: string, value?: string | number | false): string =>
   value === undefined || value === false || value === ""
     ? ""
     : `<tr><th>${esc(label)}</th><td>${esc(String(value))}</td></tr>`;
+
+/**
+ * The photo's source: renditions for the 43.5rem column, not the original (spec
+ * 06). If one fails, the browser swaps in the original. That handler is the
+ * page's only script: a constant, so no record's text reaches it.
+ */
+function photoAttrs(url: string): string {
+  const srcset = photoSrcSet(url, [500, 960, 1280]);
+  if (!srcset) return ` src="${esc(url)}"`;
+  return (
+    ` src="${esc(photoUrl(url, 960))}" srcset="${esc(srcset)}"` +
+    ` sizes="(min-width: 46rem) 43.5rem, calc(100vw - 2.5rem)" data-original="${esc(url)}"` +
+    ` onerror="this.onerror=null;this.removeAttribute('srcset');this.src=this.dataset.original"`
+  );
+}
 
 /**
  * A trek's static page (spec 35). It prints as a field card (spec 44 R5): the
@@ -101,7 +119,7 @@ export function renderTrekPage(trek: Trek, slug: string, dataAsOf?: string): str
 
   const photo = trek.image?.url
     ? `<figure>
-        <img src="${esc(trek.image.url)}" alt="${esc(trek.name)}" loading="lazy" />
+        <img${photoAttrs(trek.image.url)} alt="${esc(trek.name)}" loading="lazy" />
         <figcaption>${esc(trek.image.attribution ?? "")}</figcaption>
       </figure>`
     : "";
