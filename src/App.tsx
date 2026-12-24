@@ -78,6 +78,8 @@ const RADIUS_SETTLE_MS = 300;
 
 // How long to wait before writing the URL again after the browser refused.
 const URL_RETRY_MS = 1000;
+// Marks the history entry an opened panel added, so closing can take it back.
+const PANEL_ENTRY = { trekPanel: true };
 
 // The dataset is nationwide (spec 30) — every origin gets the same reach.
 const MAX_RADIUS_KM = 500;
@@ -236,29 +238,63 @@ export default function App() {
   // closes it); everything else replaces, to avoid spamming history on every
   // filter nudge.
   const prevSelectedRef = useRef(selectedId);
+  const prevOriginRef = useRef(origin);
   const poppingRef = useRef(false); // set while applying a browser back/forward
+  // Set from "the panel was closed" until the Back that removes its entry has
+  // landed. The URL is not written meanwhile: it would hit the wrong entry.
+  const closingRef = useRef(false);
+  const [settled, setSettled] = useState(0);
   useEffect(() => {
+    if (closingRef.current) return;
     const qs = encodeState(origin, filters, selectedId);
     const url = `${window.location.pathname}?${qs}`;
     // Only a genuine user-initiated open pushes; a state change caused by
     // popstate must replace, or Forward-navigation would re-push a duplicate.
     const opening =
       !poppingRef.current && prevSelectedRef.current === undefined && selectedId !== undefined;
+    const closing =
+      !poppingRef.current && prevSelectedRef.current !== undefined && selectedId === undefined;
+    // Moving to another place is a step Back should return from, so an entry
+    // that changed place is an ordinary one: closing its panel keeps it.
+    const moved = !poppingRef.current && prevOriginRef.current !== origin;
     prevSelectedRef.current = selectedId;
+    prevOriginRef.current = origin;
     poppingRef.current = false;
+    const current: unknown = window.history.state;
+    const ownEntry = (current as typeof PANEL_ENTRY | null)?.trekPanel === true;
+    if (closing && ownEntry && !moved) {
+      closingRef.current = true;
+      window.history.back();
+      // If that Back never lands, go on writing to the entry we are on.
+      window.setTimeout(() => {
+        if (!closingRef.current) return;
+        closingRef.current = false;
+        setSettled((n) => n + 1);
+      }, URL_RETRY_MS);
+      return;
+    }
+    const keepsEntry = opening || ownEntry;
+    const state = selectedId !== undefined && keepsEntry && !moved ? PANEL_ENTRY : null;
     let timer: number | undefined;
     const write = () => {
-      if (!writeUrl(url, opening ? "push" : "replace")) {
+      if (!writeUrl(url, opening ? "push" : "replace", state)) {
         timer = window.setTimeout(write, URL_RETRY_MS);
       }
     };
     write();
     return () => window.clearTimeout(timer);
-  }, [origin, filters, selectedId]);
+  }, [origin, filters, selectedId, settled]);
 
   // Back/forward restores the encoded view and closes any open panel.
   useEffect(() => {
     const onPop = () => {
+      if (closingRef.current) {
+        // Our own Back after a close: the view on screen stays as it is, with
+        // any filters changed while the panel was open, and is written here.
+        closingRef.current = false;
+        setSettled((n) => n + 1);
+        return;
+      }
       poppingRef.current = true;
       placePicks.current++; // Back to a place is choosing it
       const s = decodeState(new URLSearchParams(window.location.search));

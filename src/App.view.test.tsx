@@ -177,3 +177,72 @@ describe("dragging the radius (spec 30)", () => {
     expect(loader.mock.calls[1][0]).toBeCloseTo(18.52, 1);
   });
 });
+
+describe("Back after a panel (spec 33)", () => {
+  const open = async (name: string) => {
+    fireEvent.click((await screen.findAllByText(name))[0]);
+    await waitFor(() => expect(window.location.search).toContain("sel="));
+  };
+  const close = () => fireEvent.click(screen.getByRole("button", { name: "Close details" }));
+  const closed = () => waitFor(() => expect(window.location.search).not.toContain("sel="));
+  const back = async () => {
+    const popped = new Promise((r) => window.addEventListener("popstate", r, { once: true }));
+    window.history.back();
+    await act(async () => void (await popped));
+  };
+
+  /** Start on an entry of our own, so "where Back lands" is readable. */
+  const start = async () => {
+    window.history.pushState(null, "", "/?r=60");
+    window.history.pushState(null, "", "/");
+    render(<App />);
+    await screen.findByText("Alpha Hill");
+  };
+
+  it("closing with the button leaves no dead entry behind", async () => {
+    await start();
+    for (const name of ["Alpha Hill", "Beta Hill"]) {
+      await open(name);
+      close();
+      await closed();
+    }
+    // One Back leaves this view; it used to take one more per panel closed.
+    await back();
+    expect(window.location.search).toContain("r=60");
+  });
+
+  it("keeps filters changed while the panel was open", async () => {
+    await start();
+    await open("Alpha Hill");
+    setRadius(50);
+    close();
+    await closed();
+    await waitFor(() => expect(window.location.search).toContain("r=50"));
+    expect(screen.getByLabelText("Search radius in kilometres")).toHaveValue("50");
+  });
+
+  it("Back closes the panel, and the place left behind stays reachable", async () => {
+    await start();
+    await open("Alpha Hill");
+    await back();
+    expect(screen.queryByRole("heading", { name: "Alpha Hill" })).not.toBeInTheDocument();
+    // Picking a place closes the panel too, but that is a move, not a close.
+    await open("Alpha Hill");
+    fireEvent.click(screen.getByRole("button", { name: "Pune" }));
+    await closed();
+    expect(window.location.search).toContain("on=Pune");
+    await back();
+    expect(window.location.search).toContain("on=Bengaluru");
+  });
+
+  it("a peak opened while the close is still settling gets its own entry", async () => {
+    await start();
+    await open("Alpha Hill");
+    close();
+    fireEvent.click(screen.getAllByText("Beta Hill")[0]);
+    await waitFor(() => expect(window.location.search).toContain("sel=b"));
+    await back();
+    expect(window.location.search).not.toContain("sel=");
+    expect(window.location.search).not.toContain("r=60");
+  });
+});
