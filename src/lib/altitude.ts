@@ -32,9 +32,7 @@ export type Grade =
   | { kind: "unknown" };
 
 /** A person's grade always stands; a computed one only below UNGRADED_FROM_M. */
-export function gradeOf(
-  t: Pick<Trek, "difficulty" | "estimatedDifficulty" | "elevationM">,
-): Grade {
+export function gradeOf(t: Pick<Trek, "difficulty" | "estimatedDifficulty" | "elevationM">): Grade {
   if (t.difficulty) return { kind: "curated", difficulty: t.difficulty };
   if (t.elevationM !== undefined && t.elevationM >= UNGRADED_FROM_M) {
     return { kind: "high-altitude" };

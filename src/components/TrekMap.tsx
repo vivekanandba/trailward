@@ -484,10 +484,7 @@ export default function TrekMap({
         {(["Not graded", "Unverified"] as const).map(
           (k) =>
             legendCounts[k] > 0 && (
-              <div
-                key={k}
-                className="flex items-center gap-1.5 text-trail-500 dark:text-slate-400"
-              >
+              <div key={k} className="flex items-center gap-1.5 text-trail-500 dark:text-slate-400">
                 <span
                   className="inline-block h-2.5 w-2.5 rounded-full"
                   style={{ backgroundColor: "#64748b", opacity: 0.7 }}

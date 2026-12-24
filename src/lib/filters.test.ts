@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { DEFAULT_FILTERS, applyFilters, countByDifficulty, ungradedHidden, type FilterState } from "./filters";
+import {
+  DEFAULT_FILTERS,
+  applyFilters,
+  countByDifficulty,
+  ungradedHidden,
+  type FilterState,
+} from "./filters";
 import { DEFAULT_ORIGIN, type Origin, type Trek } from "./trek";
 
 const origin = DEFAULT_ORIGIN;
