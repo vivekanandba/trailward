@@ -1,1 +1,187 @@
-[]
+[
+  { "id": "osm-5439115394", "name": "speed braker", "reason": "a road hump" },
+  { "id": "osm-12589756437", "name": "BR stadium", "reason": "a stadium" },
+  { "id": "osm-14286008670", "name": "play park", "reason": "a playground" },
+  {
+    "id": "osmx-10291067591",
+    "name": "TEMP REF",
+    "reason": "a mapper's placeholder, not a place name"
+  },
+  {
+    "id": "osmx-10041329195",
+    "name": "TEMP REF",
+    "reason": "a mapper's placeholder, not a place name"
+  },
+  {
+    "id": "osmx-10187926878",
+    "name": "TEMP REF",
+    "reason": "a mapper's placeholder, not a place name"
+  },
+  { "id": "osmx-13204716778", "name": "tank", "reason": "a tank" },
+  { "id": "osmx-8002401226", "reason": "a private house" },
+  { "id": "osmx-4984163374", "name": "Peak Sub Park", "reason": "a park" },
+  { "id": "osmx-5160535483", "name": "Mango Garden", "reason": "a garden" },
+  { "id": "osmx-4161773289", "name": "Janardan Resort Pangot, Nainital", "reason": "a resort" },
+  { "id": "gn-10685237", "name": "Motīlāl Nehru Park", "reason": "a park" },
+  { "id": "gn-10685280", "name": "Minta Park", "reason": "a park" },
+  { "id": "osm-13686267235", "name": "TV Tower", "reason": "a broadcast tower" },
+  {
+    "id": "osm-12744072701",
+    "name": "Torna Fort - Trek Start Point",
+    "reason": "a trailhead: Torna has its own record"
+  },
+  { "id": "osmx-477229387", "name": "Keokradong", "reason": "in Bangladesh" },
+  {
+    "id": "gn-1253255",
+    "name": "Vengurla Rocks",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "gn-1253663",
+    "name": "Ussapur Rock",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "gn-1255415",
+    "name": "Sunk Rock",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "gn-1255658",
+    "name": "Square Rock",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "gn-1257337",
+    "name": "Santapalle Rocks",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "gn-1257897",
+    "name": "Sacrifice Rock",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "gn-1258106",
+    "name": "Rocky Lumps",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "gn-1259884",
+    "name": "Perigee Rock",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "gn-1260300",
+    "name": "Parker Rock",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "gn-1260836",
+    "name": "Paira Rock",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "gn-1261432",
+    "name": "Cursetji Rocks",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "gn-1269711",
+    "name": "Investigator Rock",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "gn-1270107",
+    "name": "High Rock",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "gn-1270264",
+    "name": "Harvey Patches",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "gn-1271201",
+    "name": "Gillham Rock",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "gn-1272042",
+    "name": "Enciam Rocks",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "gn-1272072",
+    "name": "Elephanta Rock",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "gn-1272433",
+    "name": "Dolphin Rock",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "gn-1273805",
+    "name": "Crocodile Rock",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "gn-1275176",
+    "name": "Bubasir Rock",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "gn-1275288",
+    "name": "Bore Rocks",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "gn-1275408",
+    "name": "Boat Rock",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "gn-1275419",
+    "name": "Black Rocks",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "gn-1277079",
+    "name": "Barancle Rock",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "gn-1346678",
+    "name": "Twin Rock",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "gn-10979584",
+    "name": "Nancowry Rocks",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "gn-11612495",
+    "name": "Sail Rock",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "gn-11655716",
+    "name": "Kota",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "gn-11655717",
+    "name": "Adunda",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  {
+    "id": "osmx-293673979",
+    "name": "Talamurgu",
+    "reason": "a rock or shoal in the sea: 0 m, water, no relief"
+  },
+  { "id": "osmx-293674054", "name": "Kinserley Point", "reason": "a headland pinned in the sea" },
+  { "id": "osmx-293674057", "name": "Roper Point", "reason": "a headland pinned in the sea" },
+  { "id": "osmx-293674058", "name": "Cape Vestal", "reason": "a headland pinned in the sea" }
+]
