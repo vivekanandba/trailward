@@ -106,3 +106,15 @@ describe("a location that arrives late (spec 34)", () => {
     expect(originBox()).toHaveAttribute("placeholder", expect.stringContaining("Pune"));
   });
 });
+
+describe("one of several map cells fails (spec 44 R11)", () => {
+  it("keeps the peaks that loaded, says the list is partial, and retries", async () => {
+    loader.mockResolvedValueOnce({ treks: [TREKS[0]], wanted: 3, missing: 1 });
+    render(<App />);
+    expect(await screen.findByText("Alpha Hill")).toBeInTheDocument();
+    expect(screen.getByText(/1 part of this area could not load/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Beta Hill")).toBeInTheDocument();
+    expect(screen.queryByText(/could not load/)).not.toBeInTheDocument();
+  });
+});

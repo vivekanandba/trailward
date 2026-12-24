@@ -38,6 +38,7 @@ export default function TrekList({
   missingCells = 0,
   onRetry,
 }: TrekListProps) {
+  const partial = !loading && missingCells > 0;
   return (
     <>
       {/* The loading announcement sits OUTSIDE the busy list (aria-busy holds
@@ -45,7 +46,11 @@ export default function TrekList({
           screen readers announce only changes to a region that already
           exists, not one created with its text in it (spec 42 §E). */}
       <p className="sr-only" role="status">
-        {loading ? `Loading peaks near ${originName}…` : ""}
+        {loading
+          ? `Loading peaks near ${originName}…`
+          : partial
+            ? "Some peaks here may be missing."
+            : ""}
       </p>
       <ul
         id="results"
@@ -67,10 +72,13 @@ export default function TrekList({
               </div>
             </li>
           ))}
-        {empty && missingCells > 0 && (
-          // An empty list after a failed fetch is not proof the radius is
-          // empty (spec 44 R11): say what happened instead.
-          <li className="px-4 py-8 text-center text-sm text-trail-500 dark:text-slate-400">
+        {partial && (
+          // Neither an empty list nor a short one is proof of what is here
+          // after a failed fetch (spec 44 R11): say what happened, above the
+          // rows, where it is read before them.
+          <li
+            className={`px-4 text-center text-sm text-trail-500 dark:text-slate-400 ${empty ? "py-8" : "py-3"}`}
+          >
             {missingCells === 1 ? "1 part" : `${missingCells} parts`} of this area could not load,
             so this list may be missing peaks. Check your connection.
             <button
