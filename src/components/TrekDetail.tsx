@@ -257,8 +257,17 @@ function SunCompass({ times, label }: { times: SunTimes; label: string }) {
 // bars, so colouring them would hide exactly what we want to point at. The
 // season is also stated in text above and the full series sits in the
 // aria-label, so nothing depends on colour alone.
-function RainfallProfile({ monthly, now }: { monthly: number[]; now?: number }) {
-  const dry = driestMonths(monthly);
+// `noSeason` drops the band: up high it would read as a season (spec 46 R2).
+function RainfallProfile({
+  monthly,
+  now,
+  noSeason,
+}: {
+  monthly: number[];
+  now?: number;
+  noSeason: boolean;
+}) {
+  const dry = noSeason ? [] : driestMonths(monthly);
   const drySet = new Set(dry);
   const max = Math.max(...monthly, 1);
   const W = 300;
@@ -291,6 +300,7 @@ function RainfallProfile({ monthly, now }: { monthly: number[]; now?: number }) 
       {spans.map(([a, b]) => (
         <rect
           key={`band-${a}`}
+          data-dry-band
           x={a * slot}
           y={0}
           width={(b - a + 1) * slot}
@@ -763,18 +773,19 @@ export default function TrekDetail({
                 </span>
               )}
             </div>
-            <RainfallProfile monthly={monthlyRain} now={today.m - 1} />
+            <RainfallProfile monthly={monthlyRain} now={today.m - 1} noSeason={noSeason} />
             {seasonLine && (
               <p className="mt-1 text-xs text-trail-700 dark:text-slate-300">{seasonLine}</p>
             )}
             {noSeason && (
               <p className="mt-1 text-xs text-trail-700 dark:text-slate-300">
-                This is rainfall only, not a season to go. Snow and cold matter this high, and
+                This is rainfall only, not a season to go. Snow and cold can matter here, and
                 rainfall says nothing about either.
               </p>
             )}
             <p className="mt-1 text-[11px] text-trail-500 dark:text-slate-400">
-              Mean monthly rainfall, 2022–23 (Open-Meteo). The shaded band marks the driest stretch.
+              Mean monthly rainfall, 2022–23 (Open-Meteo).
+              {!noSeason && " The shaded band marks the driest stretch."}
             </p>
           </div>
         )}
@@ -944,7 +955,7 @@ export default function TrekDetail({
         )}
 
         {/* Weather (optional): the card never waits for it (spec 06). */}
-        <Weather lat={trek.lat} lng={trek.lng} elevationM={trek.elevationM} />
+        <Weather lat={trek.lat} lng={trek.lng} elevationM={trek.elevationM ?? undefined} />
       </div>
 
       <div className="border-t border-trail-100 dark:border-slate-700 p-4">

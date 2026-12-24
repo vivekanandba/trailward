@@ -476,11 +476,27 @@ describe("TrekDetail up high (spec 46)", () => {
     expect(screen.getByText("Not given: depends on snow, not only rain")).toBeInTheDocument();
     // The forecast further up shows snow and cold, so this must not say we have none.
     expect(screen.getByText(/This is rainfall only, not a season to go/)).toHaveTextContent(
-      "Snow and cold matter this high, and rainfall says nothing about either.",
+      "Snow and cold can matter here, and rainfall says nothing about either.",
     );
     expect(screen.queryByText(/\bEasy\b/)).not.toBeInTheDocument();
     expect(screen.queryByText(/\(driest\)|^Now is/)).not.toBeInTheDocument();
     expect(screen.queryByText("Estimated difficulty")).not.toBeInTheDocument();
+  });
+
+  it("marks no driest stretch on the rainfall chart, which would read as a season", () => {
+    const { container, unmount } = render(
+      <TrekDetail trek={high} origin={origin} onClose={vi.fn()} />,
+    );
+    expect(container.querySelector("[data-month-now]")).not.toBeNull(); // the chart is there
+    expect(container.querySelector("[data-dry-band]")).toBeNull();
+    expect(screen.queryByText(/driest stretch/)).not.toBeInTheDocument();
+    unmount();
+    // The same place lower down keeps both.
+    const low = render(
+      <TrekDetail trek={{ ...high, elevationM: 1500 }} origin={origin} onClose={vi.fn()} />,
+    );
+    expect(low.container.querySelector("[data-dry-band]")).not.toBeNull();
+    expect(screen.getByText(/driest stretch/)).toBeInTheDocument();
   });
 });
 

@@ -29,7 +29,7 @@ describe("cardSvg", () => {
   });
 
   it("marks a terrain-estimated difficulty as an estimate", () => {
-    expect(cardSvg(t({ estimatedDifficulty: "Hard" }))).toContain("est. Hard");
+    expect(cardSvg(t({ elevationM: 1000, estimatedDifficulty: "Hard" }))).toContain("est. Hard");
   });
 
   it("escapes the name: it is untrusted input in markup", () => {

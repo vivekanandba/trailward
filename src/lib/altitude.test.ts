@@ -26,6 +26,14 @@ describe("gradeOf (spec 46 R1)", () => {
     });
   });
 
+  it("gives no computed grade when the height is not known, and keeps a person's", () => {
+    // JSON can hold null, and the app does not validate what it fetches.
+    for (const elevationM of [undefined, NaN, null as unknown as number]) {
+      expect(gradeOf({ elevationM, estimatedDifficulty: "Easy" })).toEqual({ kind: "unknown" });
+      expect(gradeLabel({ elevationM, difficulty: "Hard" })).toBe("Hard");
+    }
+  });
+
   it("tells no data apart from too high", () => {
     expect(gradeLabel({ elevationM: 900 })).toBe("Unverified");
     expect(gradeLabel({})).toBe("Unverified");
@@ -37,7 +45,9 @@ describe("windWithheld (spec 06)", () => {
     expect(windWithheld(2499)).toBe(false);
     expect(windWithheld(2500)).toBe(true);
     expect(windWithheld(7816)).toBe(true);
-    expect(windWithheld(undefined)).toBe(true);
+    for (const unknown of [undefined, NaN, null as unknown as undefined]) {
+      expect(windWithheld(unknown)).toBe(true);
+    }
   });
 });
 
@@ -57,6 +67,15 @@ describe("seasonOf (spec 46 R2)", () => {
     const at = { tier: "curated", lat: HIMALAYA, elevationM: 4000 } as const;
     expect(seasonOf({ ...at, bestSeason: "May–Jun" })).toBe("May–Jun");
     expect(seasonOf({ ...at, bestSeason: "Oct–Jan (driest)" })).toBeUndefined();
+  });
+
+  it("withholds it in the north when the height is not known", () => {
+    for (const elevationM of [undefined, NaN, null as unknown as number]) {
+      expect(seasonOf({ ...derived, lat: HIMALAYA, elevationM })).toBeUndefined();
+      expect(seasonOf({ ...derived, lat: 13, elevationM })).toBe("Oct–Jan (driest)");
+      const byHand = { tier: "curated", lat: HIMALAYA, elevationM, bestSeason: "May–Jun" } as const;
+      expect(seasonOf(byHand)).toBe("May–Jun");
+    }
   });
 
   it("withholds even where no season was baked, so the reason can be shown", () => {
