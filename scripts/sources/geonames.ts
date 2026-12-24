@@ -4,11 +4,11 @@
  * ones near an origin. These are added to discovery as lightweight "listed"
  * pins — name + elevation only, no DEM scoring — so they cost nothing per peak.
  */
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import type { Difficulty, Origin, TrekImage } from "../../src/lib/trek";
 import { distanceFrom } from "../../src/lib/distance";
+import { readSnapshot } from "../lib/snapshot";
 
 export interface GeonamesSummit {
   id: string;
@@ -35,12 +35,7 @@ let cache: GeonamesSummit[] | null = null;
 function all(): GeonamesSummit[] {
   if (!cache) {
     const here = dirname(fileURLToPath(import.meta.url));
-    const file = resolve(here, "../geonames/india-summits.json");
-    try {
-      cache = JSON.parse(readFileSync(file, "utf8")) as GeonamesSummit[];
-    } catch {
-      cache = []; // subset not built yet → no listed summits
-    }
+    cache = readSnapshot<GeonamesSummit>(resolve(here, "../geonames/india-summits.json"));
   }
   return cache;
 }

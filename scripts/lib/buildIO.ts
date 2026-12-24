@@ -16,14 +16,18 @@ import {
   readFileSync,
   readdirSync,
   realpathSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 export interface BuildIO {
   readFile(path: string): string;
-  /** A string is written as UTF-8; bytes (a social card's PNG) as they are. */
+  /**
+   * A string is written as UTF-8; bytes (a social card's PNG) as they are.
+   * The file is replaced whole or, if the write fails, left as it was.
+   */
   writeFile(path: string, body: string | Uint8Array): void;
   exists(path: string): boolean;
   /**
@@ -41,8 +45,18 @@ export const nodeIO: BuildIO = {
   readFile: (p) => readFileSync(p, "utf8"),
   writeFile: (p, body) => {
     mkdirSync(dirname(p), { recursive: true });
-    if (typeof body === "string") writeFileSync(p, body, "utf8");
-    else writeFileSync(p, body);
+    // Written beside the target, then renamed over it: a run killed mid-write
+    // (a timeout, a full disk) leaves the old dataset, never half of a new one.
+    const target = existsSync(p) ? realpathSync(p) : p; // keep a symlink a symlink
+    const tmp = join(dirname(target), `.${basename(target)}.${process.pid}.tmp`);
+    try {
+      if (typeof body === "string") writeFileSync(tmp, body, "utf8");
+      else writeFileSync(tmp, body);
+      renameSync(tmp, target);
+    } catch (err) {
+      rmSync(tmp, { force: true });
+      throw err;
+    }
   },
   exists: (p) => existsSync(p),
   removeDir(p, within) {

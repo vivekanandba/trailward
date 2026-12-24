@@ -41,6 +41,12 @@ returned `[]` for a missing directory instead of throwing — which is how a
 build could exit 0 having written no `/about/` or `/sources/` while the sitemap
 still advertised them.
 
+**A write replaces the file whole or not at all.** `nodeIO.writeFile` writes a temporary file
+beside the target and renames it over, so a run killed mid-write (a timeout, a full disk) leaves
+the previous dataset rather than half of a new one; a failed write removes its temporary file,
+and a symlinked target stays a symlink (`buildIO.test.ts`). Tools that call `writeFileSync`
+themselves do not get this until they move onto the seam.
+
 ## B. What every build tool must be shown to do
 
 1. **Writes what it claims.** The count in its summary line equals the records it actually

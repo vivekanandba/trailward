@@ -68,11 +68,18 @@ Every network source module must satisfy, WITH TESTS:
 4. **Sweeps prove completeness** — a build tool that pages or bands a source
    runs the cheap count query first and fails below 95% fetched
    (`assertSweepComplete`; the Wikidata page-1-of-3 bug class).
+5. **A committed input that cannot be read stops the build** — a missing, truncated or empty
+   summit snapshot (`india-summits.json`, `india-extra-summits.json`, `india-detected.json`)
+   throws, naming the file (`scripts/lib/snapshot.ts`). All three readers used to turn any error
+   into "no summits", which drops the whole tier from the rebuilt dataset and leaves only the
+   drift guard's count to notice. `human-names.json` may be absent, because no name has been
+   accepted yet; present and unreadable, it throws too.
 
 ## Verification
 
 Unit: Overpass/SPARQL parsers (elevation sanity, WKT lng-first order, label-less Q-ids
 dropped), extras dedupe, `toListedTreks` id/source override + occupancy, village namer rule
 (hill-word gate, 1 km radius, loses to on-hill features), location carryover (40 m id-shift
-carries, 550 m doesn't), drift-guard counting + tolerance. Data: rebake counts diffed via the
+carries, 550 m doesn't), drift-guard counting + tolerance; snapshot readers refuse a missing, truncated, empty or
+mis-shaped file by name (`scripts/lib/snapshot.test.ts`). Data: rebake counts diffed via the
 drift guard itself. E2E: "Named pins only" hides unnamed rows.
