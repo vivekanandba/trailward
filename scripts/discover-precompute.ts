@@ -26,7 +26,13 @@ import { fetchPeaks, fetchTourismPoints } from "./sources/overpass";
 import { manualPeaksNear } from "./seed/manual-peaks";
 import { geonamesSummitsAll, type GeonamesSummit } from "./sources/geonames";
 import { extraSummitsAll } from "./sources/extrasummits";
-import { detectedSummitsAll, humanNames } from "./sources/detected";
+import {
+  communityHighlights,
+  detectedSummitsAll,
+  evidenceUrls,
+  humanNames,
+  type HumanNames,
+} from "./sources/detected";
 import type { DetectedSummit } from "./build-detect";
 import { fetchTrailAndPois } from "./sources/trails";
 import { fetchElevations } from "./sources/elevation";
@@ -422,7 +428,7 @@ const DETECTED_DEDUP_KM = 0.4;
 export function toDetectedTreks(
   summits: DetectedSummit[],
   existing: Trek[],
-  human: Record<string, { name: string; issue: number }> = humanNames(),
+  human: HumanNames = humanNames(),
 ): Trek[] {
   const { occupy, nearOccupied } = makeOccupancy(DETECTED_DEDUP_KM);
   for (const t of existing) occupy(t.lat, t.lng);
@@ -448,11 +454,11 @@ export function toDetectedTreks(
       discoveryScore: s.discoveryScore,
       ...(s.estimatedDifficulty ? { estimatedDifficulty: s.estimatedDifficulty } : {}),
       ...(h
-        ? { highlights: `Named by the community via issue #${h.issue}.` }
+        ? { highlights: communityHighlights(h) }
         : s.inferredFrom
           ? { highlights: s.inferredFrom } // name provenance (spec 28)
           : {}),
-      sources: [`https://opentopomap.org/#map=15/${s.lat}/${s.lng}`],
+      sources: [`https://opentopomap.org/#map=15/${s.lat}/${s.lng}`, ...(h ? evidenceUrls(h) : [])],
       verified: false,
     });
   }

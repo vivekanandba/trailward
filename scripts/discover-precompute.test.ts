@@ -543,6 +543,27 @@ describe("human-supplied names survive regeneration (spec 29)", () => {
     });
     expect(t.name).toBe("Bilikal Betta");
     expect(t.highlights).toBe("Named by the community via issue #57.");
+    expect(t.sources).toHaveLength(1);
+    expect(validateTrek(t).ok).toBe(true);
+  });
+
+  it("keeps the links to the records that bear the name out (spec 47)", () => {
+    const evidence = [
+      {
+        source: "Wikidata" as const,
+        url: "https://www.wikidata.org/wiki/Q1",
+        name: "Bilikal",
+        distanceM: 40,
+        checkedOn: "2026-12-27",
+      },
+    ];
+    const [t] = toDetectedTreks([det], [], {
+      "d12-9-9-9-9": { name: "Bilikal Betta", issue: 57, evidence },
+    });
+    expect(t.highlights).toBe(
+      "Named by the community via issue #57; Wikidata had the name on 2026-12-27.",
+    );
+    expect(t.sources[1]).toBe("https://www.wikidata.org/wiki/Q1");
     expect(validateTrek(t).ok).toBe(true);
   });
 

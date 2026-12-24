@@ -1,0 +1,391 @@
+{
+  "_captured": "2026-12-24, around 12.9197,77.2930 (Savandurga), from overpass-api.de, www.wikidata.org and en.wikipedia.org with the queries in scripts/sources/namecheck.ts. Trimmed to the fields read; OSM editors' names and ids removed.",
+  "overpass": {
+    "version": 0.6,
+    "generator": "Overpass API via overpass-rust v.0.3.6",
+    "osm3s": {
+      "timestamp_osm_base": "2026-12-24T18:34:49Z",
+      "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+    },
+    "elements": [
+      {
+        "type": "node",
+        "id": 658457698,
+        "lat": 12.9159605,
+        "lon": 77.2977719,
+        "timestamp": "2016-02-04T14:06:08Z",
+        "tags": {
+          "alt_name": "Savanadurga",
+          "name": "Savandurga",
+          "name:kn": "ಸಾವನದುರ್ಗ",
+          "place": "village"
+        }
+      },
+      {
+        "type": "node",
+        "id": 682012190,
+        "lat": 12.916451,
+        "lon": 77.2886629,
+        "timestamp": "2025-02-06T05:44:39Z",
+        "tags": {
+          "name": "Biligudda",
+          "name:kn": "ಬಿಳಿಗುಡ್ಡ",
+          "natural": "peak"
+        }
+      },
+      {
+        "type": "node",
+        "id": 682012201,
+        "lat": 12.9207153,
+        "lon": 77.294329,
+        "timestamp": "2025-02-06T05:44:39Z",
+        "tags": {
+          "name": "Karigudda",
+          "name:kn": "ಕರಿಗುಡ್ಡ",
+          "natural": "peak"
+        }
+      },
+      {
+        "type": "node",
+        "id": 10763170459,
+        "lat": 12.9194187,
+        "lon": 77.2920889,
+        "timestamp": "2025-12-12T16:23:55Z",
+        "tags": {
+          "alcohol": "Biligudda",
+          "ele": "1228",
+          "full_name": "Biligudda Peak (Savanadurga)",
+          "name": "Savanadurga",
+          "name:kn": "ಸಾವನದುರ್ಗ",
+          "natural": "peak",
+          "tourism": "viewpoint"
+        }
+      },
+      {
+        "type": "relation",
+        "id": 5554339,
+        "timestamp": "2025-10-16T08:03:08Z",
+        "center": {
+          "lat": 12.8984961,
+          "lon": 77.299
+        },
+        "tags": {
+          "leaf_cycle": "semi_deciduous",
+          "name": "Savanadurga State Forest",
+          "name:kn": "ಸವಾನದುರ್ಗ ಅರಣ್ಯ",
+          "natural": "wood",
+          "type": "multipolygon"
+        }
+      }
+    ]
+  },
+  "wikidataSearch": {
+    "batchcomplete": true,
+    "query": {
+      "geosearch": [
+        {
+          "pageid": 2617129,
+          "ns": 0,
+          "title": "Q2723663",
+          "lat": 12.919654,
+          "lon": 77.292881,
+          "dist": 13.9,
+          "primary": true
+        },
+        {
+          "pageid": 7424331,
+          "ns": 0,
+          "title": "Q7510385",
+          "lat": 12.919654,
+          "lon": 77.292881,
+          "dist": 13.9,
+          "primary": true
+        }
+      ]
+    }
+  },
+  "wikipedia": {
+    "batchcomplete": true,
+    "query": {
+      "pages": [
+        {
+          "pageid": 4248652,
+          "ns": 0,
+          "title": "Savandurga",
+          "index": -1,
+          "coordinates": [
+            {
+              "lat": 12.9195,
+              "lon": 77.2921,
+              "primary": true,
+              "globe": "earth"
+            }
+          ],
+          "pageprops": {
+            "wikibase_item": "Q2723663"
+          },
+          "revisions": [
+            {
+              "timestamp": "2026-10-07T06:07:37Z"
+            }
+          ]
+        }
+      ]
+    },
+    "limits": {
+      "coordinates": 500
+    }
+  },
+  "entities": {
+    "entities": {
+      "Q2723663": {
+        "title": "Q2723663",
+        "modified": "2026-04-08T22:55:36Z",
+        "type": "item",
+        "id": "Q2723663",
+        "labels": {
+          "hi": {
+            "language": "hi",
+            "value": "सावनदुर्ग"
+          },
+          "gu": {
+            "language": "gu",
+            "value": "સાવનદુર્ગ"
+          },
+          "te": {
+            "language": "te",
+            "value": "సావన్‌దుర్గ"
+          },
+          "en": {
+            "language": "en",
+            "value": "Savandurga"
+          },
+          "kn": {
+            "language": "kn",
+            "value": "ಸಾವನದುರ್ಗ"
+          },
+          "sa": {
+            "language": "sa",
+            "value": "सावनदुर्गम्"
+          },
+          "ca": {
+            "language": "ca",
+            "value": "Savandurga"
+          },
+          "ml": {
+            "language": "ml",
+            "value": "സാവൻ ദുർഗ"
+          },
+          "ja": {
+            "language": "ja",
+            "value": "サヴァンドゥルガ"
+          },
+          "ceb": {
+            "language": "ceb",
+            "value": "Sāvandurga"
+          },
+          "sv": {
+            "language": "sv",
+            "value": "Sāvandurga"
+          },
+          "nl": {
+            "language": "nl",
+            "value": "Savandurga"
+          },
+          "fr": {
+            "language": "fr",
+            "value": "Savandurga"
+          },
+          "it": {
+            "language": "it",
+            "value": "Savandurga"
+          }
+        },
+        "aliases": {
+          "en": [
+            {
+              "language": "en",
+              "value": "Sawen-Droog"
+            },
+            {
+              "language": "en",
+              "value": "Sewandroog"
+            }
+          ]
+        },
+        "claims": {
+          "P31": [
+            {
+              "rank": "normal",
+              "mainsnak": {
+                "datavalue": {
+                  "value": {
+                    "entity-type": "item",
+                    "numeric-id": 54050,
+                    "id": "Q54050"
+                  },
+                  "type": "wikibase-entityid"
+                }
+              }
+            }
+          ],
+          "P625": [
+            {
+              "rank": "normal",
+              "mainsnak": {
+                "datavalue": {
+                  "value": {
+                    "latitude": 12.919654,
+                    "longitude": 77.292881,
+                    "altitude": null,
+                    "precision": 0.00000277777777778,
+                    "globe": "http://www.wikidata.org/entity/Q2"
+                  },
+                  "type": "globecoordinate"
+                }
+              }
+            }
+          ]
+        },
+        "sitelinks": {
+          "cawiki": {
+            "site": "cawiki",
+            "title": "Savandurga",
+            "badges": []
+          },
+          "cebwiki": {
+            "site": "cebwiki",
+            "title": "Sāvandurga",
+            "badges": []
+          },
+          "commonswiki": {
+            "site": "commonswiki",
+            "title": "Category:Savandurga",
+            "badges": []
+          },
+          "enwiki": {
+            "site": "enwiki",
+            "title": "Savandurga",
+            "badges": []
+          },
+          "enwikivoyage": {
+            "site": "enwikivoyage",
+            "title": "Savandurga",
+            "badges": []
+          },
+          "guwiki": {
+            "site": "guwiki",
+            "title": "સાવનદુર્ગ",
+            "badges": []
+          },
+          "hiwiki": {
+            "site": "hiwiki",
+            "title": "सावनदुर्ग",
+            "badges": []
+          },
+          "itwiki": {
+            "site": "itwiki",
+            "title": "Savandurga",
+            "badges": []
+          },
+          "knwiki": {
+            "site": "knwiki",
+            "title": "ಸಾವನದುರ್ಗ",
+            "badges": []
+          },
+          "mlwiki": {
+            "site": "mlwiki",
+            "title": "സാവൻ ദുർഗ",
+            "badges": []
+          },
+          "sawiki": {
+            "site": "sawiki",
+            "title": "सावनदुर्गम्",
+            "badges": []
+          },
+          "svwiki": {
+            "site": "svwiki",
+            "title": "Sāvandurga",
+            "badges": []
+          },
+          "tewiki": {
+            "site": "tewiki",
+            "title": "సావన్‌దుర్గ",
+            "badges": []
+          }
+        }
+      },
+      "Q7510385": {
+        "title": "Q7510385",
+        "modified": "2026-06-10T14:50:27Z",
+        "type": "item",
+        "id": "Q7510385",
+        "labels": {
+          "en": {
+            "language": "en",
+            "value": "Siege of Savendroog"
+          },
+          "es": {
+            "language": "es",
+            "value": "Asedio de Savendroog"
+          },
+          "fr": {
+            "language": "fr",
+            "value": "siège de Savandurga"
+          },
+          "vec": {
+            "language": "vec",
+            "value": "Asèdio de Savendroog"
+          },
+          "ga": {
+            "language": "ga",
+            "value": "Léigear Savendroog"
+          }
+        },
+        "aliases": {},
+        "claims": {
+          "P31": [
+            {
+              "rank": "normal",
+              "mainsnak": {
+                "datavalue": {
+                  "value": {
+                    "entity-type": "item",
+                    "numeric-id": 188055,
+                    "id": "Q188055"
+                  },
+                  "type": "wikibase-entityid"
+                }
+              }
+            }
+          ],
+          "P625": [
+            {
+              "rank": "normal",
+              "mainsnak": {
+                "datavalue": {
+                  "value": {
+                    "latitude": 12.919654,
+                    "longitude": 77.292881,
+                    "altitude": null,
+                    "precision": 0.00001,
+                    "globe": "http://www.wikidata.org/entity/Q2"
+                  },
+                  "type": "globecoordinate"
+                }
+              }
+            }
+          ]
+        },
+        "sitelinks": {
+          "enwiki": {
+            "site": "enwiki",
+            "title": "Siege of Savendroog",
+            "badges": []
+          }
+        }
+      }
+    },
+    "success": 1
+  }
+}

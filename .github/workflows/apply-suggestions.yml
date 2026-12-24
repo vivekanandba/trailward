@@ -1,6 +1,6 @@
 # Applies community name suggestions (GitHub issues labelled `name-suggestion`)
-# to the data (spec 29): validates each, renames the pin with provenance,
-# commits, and closes the issue. Runs the day before the weekly data refresh so
+# to the data (spec 29): checks each against public records (spec 47), renames
+# the pin with provenance, commits, and closes the issue. Runs the day before the weekly data refresh so
 # fresh names ride the same deploy; also on demand.
 name: Apply name suggestions
 
@@ -22,8 +22,8 @@ concurrency:
 
 jobs:
   apply:
-    # Under a minute in every run seen; the default is 6 hours.
-    timeout-minutes: 10
+    # Lookups stop being started after 15 minutes (CHECK_BUDGET_MS).
+    timeout-minutes: 30
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

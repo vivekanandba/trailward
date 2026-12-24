@@ -8,7 +8,8 @@ body:
       value: |
         Thanks! If you opened this from the app, the pin id and coordinates are
         already filled in. Add the hill's name and hit **Submit new issue** —
-        a weekly job applies accepted names to the map automatically.
+        a weekly job looks it up in public records (OpenStreetMap, Wikidata,
+        Wikipedia, GeoNames) and puts it on the map if they have it.
   - type: input
     id: pin-id
     attributes:
@@ -34,4 +35,4 @@ body:
     id: notes
     attributes:
       label: Notes (optional)
-      description: How do you know it? Any variant spellings?
+      description: A link to the hill on OpenStreetMap, Wikidata or Wikipedia helps. Any variant spellings?
