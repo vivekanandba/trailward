@@ -12,10 +12,17 @@
  * would prune the chunks it still needs.
  */
 
+/** A worker we can talk to. */
+export interface WaitingWorker {
+  postMessage(msg: string, transfer?: Transferable[]): void;
+}
+
 /** The bits of ServiceWorkerRegistration we use — keeps tests honest. */
 export interface Registration {
   installing: { state: string; addEventListener(t: "statechange", fn: () => void): void } | null;
-  waiting: { postMessage(msg: string): void } | null;
+  waiting: WaitingWorker | null;
+  /** The worker in charge. Null until the first install has finished. */
+  active: object | null;
   addEventListener(type: "updatefound", fn: () => void): void;
 }
 
@@ -30,6 +37,10 @@ export interface SwEnvironment {
    */
   whenIdle(fn: () => void): void;
   register(url: string): Promise<Registration>;
+  /** The build this page came from; undefined when the shell is not stamped. */
+  pageBuild: string | undefined;
+  /** The build a worker came from; undefined when it does not say. */
+  buildOf(worker: WaitingWorker): Promise<string | undefined>;
   /** Called when a new version is ready and waiting. */
   onUpdateReady(apply: () => void): void;
   /** Reload after the new worker takes over. */
@@ -75,6 +86,9 @@ export async function registerServiceWorker(
   const offer = (): void => {
     if (!reg.waiting || offeredFor === reg.waiting) return;
     offeredFor = reg.waiting;
+    prompt();
+  };
+  const prompt = (): void => {
     env.onUpdateReady(() => {
       accepted = true;
       // No waiting worker left? Another TAB already accepted this update: its
@@ -94,10 +108,10 @@ export async function registerServiceWorker(
   // Already installing when we arrive — a second tab opened while the first
   // tab's worker was mid-install gets no `updatefound` of its own, so without
   // this that tab is never told.
-  if (reg.installing) watch(reg.installing, reg, offer);
+  if (reg.installing) watch(reg.installing, offer);
 
   reg.addEventListener("updatefound", () => {
-    if (reg.installing) watch(reg.installing, reg, offer);
+    if (reg.installing) watch(reg.installing, offer);
   });
 
   env.onControllerChange(() => {
@@ -113,20 +127,16 @@ export async function registerServiceWorker(
 }
 
 /** Offer the update once this worker finishes installing and starts waiting. */
-function watch(
-  incoming: NonNullable<Registration["installing"]>,
-  reg: Registration,
-  offer: () => void,
-): void {
+function watch(incoming: NonNullable<Registration["installing"]>, offer: () => void): void {
   const check = (): void => {
-    // "installed" with something waiting is an UPDATE. Without a waiting
-    // worker it is the very first install — the user already has what it just
-    // cached, and a "new version" prompt would be a lie.
-    if (incoming.state === "installed" && reg.waiting) offer();
+    if (incoming.state === "installed") offer();
   };
   incoming.addEventListener("statechange", check);
   check(); // it may already be past `installed` by the time we look
 }
+
+/** How long a worker gets to say which build it is before we stop waiting. */
+const BUILD_ANSWER_MS = 3000;
 
 /** The real browser environment. Thin on purpose — the logic is above. */
 export function browserEnvironment(onUpdateReady: (apply: () => void) => void): SwEnvironment {
@@ -134,6 +144,20 @@ export function browserEnvironment(onUpdateReady: (apply: () => void) => void): 
     isProduction: import.meta.env.PROD,
     supported: typeof navigator !== "undefined" && "serviceWorker" in navigator,
     register: (url) => navigator.serviceWorker.register(url) as unknown as Promise<Registration>,
+    pageBuild:
+      document.querySelector<HTMLMetaElement>('meta[name="trailward-build"]')?.content || undefined,
+    buildOf: (worker) =>
+      new Promise((resolve) => {
+        const { port1, port2 } = new MessageChannel();
+        const answer = (build?: string): void => {
+          clearTimeout(timer);
+          port1.close();
+          resolve(build);
+        };
+        const timer = setTimeout(answer, BUILD_ANSWER_MS);
+        port1.onmessage = (e: MessageEvent<string>) => answer(e.data);
+        worker.postMessage("WHICH_BUILD", [port2]);
+      }),
     onUpdateReady,
     // Deliberately NOT de-duplicated here: the "have we already reloaded"
     // decision belongs with the logic above, which is tested. A latch in this

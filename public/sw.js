@@ -24,8 +24,13 @@
  * is a dead app rather than a re-fetch. Waiting means the swap happens when the
  * user accepts, via SKIP_WAITING (spec 43 §B).
  *
+ * BUILD is stamped by the build (scripts/lib/swStamp.ts) and is what makes this
+ * file differ between deploys; without it no update is ever found. It is NOT in
+ * the cache name: that would throw away every cached trek cell on each deploy.
+ *
  * Bump VERSION to invalidate everything after a breaking SW change.
  */
+const BUILD = "dev";
 const VERSION = "v4"; // v4: sitemap.xml uncached (and old caches holding one dropped); v3: no skipWaiting
 const CACHE = `trailward-${VERSION}`;
 const BASE = "/trailward/";
@@ -92,6 +97,8 @@ self.addEventListener("install", (event) => {
 // The page asks for the swap once the user accepts the reload prompt.
 self.addEventListener("message", (event) => {
   if (event.data === "SKIP_WAITING") self.skipWaiting();
+  // And asks first, so it never offers a build it is already running.
+  if (event.data === "WHICH_BUILD") event.ports[0].postMessage(BUILD);
 });
 
 self.addEventListener("activate", (event) => {
