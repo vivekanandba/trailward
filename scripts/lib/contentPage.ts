@@ -56,6 +56,7 @@ export function renderContentPage(
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>${esc(data.title)} — Trailward</title>
     <meta name="description" content="${esc(data.description)}" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
     <link rel="canonical" href="${esc(canonical)}" />
     <link rel="icon" type="image/svg+xml" href="/trailward/icon.svg" />
     <meta property="og:type" content="article" />
