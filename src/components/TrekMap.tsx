@@ -16,7 +16,7 @@ import type { Origin, Trek } from "../lib/trek";
 import { difficultyColor, difficultyLabel } from "../lib/difficulty";
 import { distanceFrom, tripDistance } from "../lib/distance";
 import { fitController } from "../lib/fit";
-import { clusterByGrid } from "../lib/cluster";
+import { CLUSTER_MAX_ZOOM, clusterByGrid, shouldCluster } from "../lib/cluster";
 import { loadBasemap, saveBasemap, type Basemap } from "../lib/basemap";
 
 interface TrekMapProps {
@@ -104,10 +104,6 @@ const TILES = {
   },
 } as const;
 
-// Cluster only dense sets (live discovery can return up to 100 peaks) and only
-// while zoomed out; curated sets (≈16) never cluster.
-const CLUSTER_THRESHOLD = 24;
-const CLUSTER_MAX_ZOOM = 11;
 // Interactive ring radius: 16 px → 32 px diameter, + Leaflet's own tap
 // tolerance ≈ the 44 px touch-target intent without giant overlap in dense areas.
 const HIT_RADIUS_PX = 16;
@@ -278,7 +274,7 @@ function Markers({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [treks, bbox]);
 
-  const clustered = inView.length > CLUSTER_THRESHOLD && zoom < CLUSTER_MAX_ZOOM;
+  const clustered = shouldCluster(inView.length, zoom);
   // Grid cell shrinks as you zoom in, so clusters break apart naturally.
   const step = 0.7 / Math.pow(2, Math.max(0, zoom - 7));
   const groups = useMemo(
@@ -335,7 +331,8 @@ function Markers({
                 if (targetZoom > map.getZoom()) {
                   map.fitBounds(bounds, {
                     padding: [40, 40],
-                    maxZoom: CLUSTER_MAX_ZOOM + 2,
+                    // Past the usual cap when already there: a click must move.
+                    maxZoom: Math.max(CLUSTER_MAX_ZOOM, map.getZoom()) + 2,
                     animate: !prefersReducedMotion(),
                   });
                 } else {

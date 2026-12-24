@@ -1,10 +1,26 @@
 import { describe, it, expect } from "vitest";
-import { clusterByGrid } from "./cluster";
+import { clusterByGrid, shouldCluster } from "./cluster";
 import type { Trek } from "./trek";
 
 function trek(id: string, lat: number, lng: number): Trek {
   return { id, name: id, lat, lng, cityId: "x", tier: "discovery", sources: [], verified: false };
 }
+
+describe("shouldCluster (spec 04)", () => {
+  it.each([
+    [24, 8, false], // a handful is never clustered
+    [25, 8, true],
+    [25, 10, true],
+    [25, 11, false], // close in, pins stand alone…
+    [300, 11, false],
+    [301, 11, true], // …unless there are too many to draw
+    [2478, 11, true],
+    [776, 12, true],
+    [227, 13, false],
+  ])("%i treks at zoom %i: %s", (count, zoom, expected) => {
+    expect(shouldCluster(count, zoom)).toBe(expected);
+  });
+});
 
 describe("clusterByGrid", () => {
   it("groups nearby treks into one cell and keeps distant ones separate", () => {

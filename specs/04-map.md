@@ -20,7 +20,8 @@ difficulty-coded markers, and clustering, as the spatial heart of the app.
 - **Given** trek difficulty, **when** markers render, **then** color encodes difficulty
   (Easy/Moderate/Hard) and discovery-tier pins are visually distinct (e.g. hollow/grey).
 - **Given** many markers at low zoom, **when** rendered, **then** nearby markers cluster; zooming
-  in expands them.
+  in expands them. From zoom 11 pins stand alone unless more than 300 are in view, which would
+  mean drawing thousands of elements (`shouldCluster`, `src/lib/cluster.test.ts`).
 - **Given** a marker is clicked, **then** it selects that trek (opens detail, → 06) and a popup
   shows name + key stats.
 - **Given** Leaflet default marker images, **when** built for GitHub Pages, **then** icons resolve

@@ -1,8 +1,21 @@
 // Dependency-free proximity clustering for map markers (spec 04). Groups treks
 // into square grid cells of `step` degrees and returns one entry per non-empty
 // cell with the centroid + members. Pure (no Leaflet) so it is unit-testable;
-// TrekMap only clusters dense sets (e.g. live discovery) at low zoom.
+// TrekMap clusters the views shouldCluster names.
 import type { Trek } from "./trek";
+
+// A handful of pins never clusters (the curated sets are about 16).
+const CLUSTER_THRESHOLD = 24;
+/** From this zoom on pins stand alone, unless there are too many to draw. */
+export const CLUSTER_MAX_ZOOM = 11;
+// Each pin is up to three SVG elements and a tooltip. The densest views of the
+// data hold about 2,500 pins at zoom 11 and 780 at zoom 12.
+const MAX_PINS = 300;
+
+/** Whether a view of `count` treks at `zoom` is drawn as clusters. */
+export function shouldCluster(count: number, zoom: number): boolean {
+  return count > MAX_PINS || (count > CLUSTER_THRESHOLD && zoom < CLUSTER_MAX_ZOOM);
+}
 
 export interface TrekCluster {
   lat: number; // centroid latitude
