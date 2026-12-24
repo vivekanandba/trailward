@@ -73,9 +73,26 @@ describe("GUIDED_PATHS (spec 38)", () => {
 
   it("My first hill admits hills with no mapped trail, and says so", () => {
     const first = GUIDED_PATHS.find((p) => p.id === "first")!;
-    const noTrail = trek({ id: "a", name: "Easy Hill", estimatedDifficulty: "Easy" });
+    const noTrail = trek({
+      id: "a",
+      name: "Easy Hill",
+      elevationM: 900,
+      estimatedDifficulty: "Easy",
+    });
     expect(applyFilters([noTrail], origin, applyPath(DEFAULT_FILTERS, first))).toHaveLength(1);
     expect(first.reason).toMatch(/no mapped trail/i);
+  });
+
+  it("My first hill offers no summit without a grade (spec 46)", () => {
+    const first = GUIDED_PATHS.find((p) => p.id === "first")!;
+    const baked = { name: "Dome", estimatedDifficulty: "Easy" } as const;
+    const treks = [
+      trek({ ...baked, id: "low", elevationM: 900 }),
+      trek({ ...baked, id: "high", elevationM: 6081 }),
+      trek({ ...baked, id: "unknown", elevationM: undefined }),
+    ];
+    const out = applyFilters(treks, origin, applyPath(DEFAULT_FILTERS, first));
+    expect(out.map((t) => t.id)).toEqual(["low"]);
   });
 
   it("each path actually narrows a mixed result set", () => {

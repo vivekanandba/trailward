@@ -66,7 +66,7 @@ straight line` (`formatTrip`). The map tooltip appends "by road" only to a road 
 - Free-text query is case/diacritic-insensitive and trims whitespace.
 - Discovery treks often lack `difficulty`/`type`; document that type/difficulty filters exclude
   unknowns only when that filter is active (so "show all" still shows them).
-- Summits too high to grade (spec 46) match no difficulty. While a difficulty filter is on, the
+- Summits too high to grade, or of unknown height (spec 46), match no difficulty. While a difficulty filter is on, the
   list says how many it left out for that reason (`ungradedHidden`).
 - Radius below nearest trek distance → empty, with hint to widen.
 - **Defect fixed (spec 44 register row 16):** every curated trek reported its road distance

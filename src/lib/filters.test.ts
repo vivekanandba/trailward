@@ -438,4 +438,38 @@ describe("difficulty filter and high summits (spec 46)", () => {
     expect(ungradedHidden(treks, origin, filters({ difficulties: ["Easy"] }))).toBe(1);
     expect(ungradedHidden(treks, origin, filters())).toBe(0);
   });
+
+  it("counts a summit of unknown height too: it is left out for the same reason", () => {
+    const unknown = [undefined, NaN, null as unknown as number].map((elevationM, i) =>
+      trek({ id: `u${i}`, distanceKm: 5, elevationM, estimatedDifficulty: "Easy" }),
+    );
+    const byHand = trek({ id: "hand", distanceKm: 5, difficulty: "Hard" });
+    const f = filters({ difficulties: ["Easy"] });
+    expect(ungradedHidden([...unknown, byHand], origin, f)).toBe(3);
+  });
+
+  it("counts within an open elevation top and the hidden gems as well", () => {
+    const f = filters({ difficulties: ["Easy"], elevation: [500, Infinity], radiusKm: 100 });
+    expect(ungradedHidden(treks, origin, f)).toBe(1);
+    // Three ungraded summits, of which one is a gem: the tallest is a landmark
+    // and the other scores too low.
+    const at = (id: string, elevationM: number, discoveryScore: number) =>
+      trek({
+        id,
+        tier: "discovery",
+        name: id,
+        distanceKm: 5,
+        elevationM,
+        discoveryScore,
+        estimatedDifficulty: "Easy",
+      });
+    const area = [
+      at("tallest", 7000, 0.94),
+      at("gem", 5000, 0.94),
+      at("plain", 5000, 0.2),
+      ...Array.from({ length: 17 }, (_, i) => at(`low${i}`, 900, 0.75)),
+    ];
+    expect(ungradedHidden(area, origin, f)).toBe(3);
+    expect(ungradedHidden(area, origin, { ...f, hiddenGemsOnly: true })).toBe(1);
+  });
 });

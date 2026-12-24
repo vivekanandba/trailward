@@ -170,7 +170,7 @@ export function applyFilters(
 
 /**
  * How many summits a difficulty filter leaves out only because they are too
- * high to grade (spec 46), so the list can say so; 0 when none is active.
+ * high to grade, or of unknown height (spec 46), so the list can say so; 0 when none is active.
  */
 export function ungradedHidden(
   treks: Trek[],
@@ -179,9 +179,10 @@ export function ungradedHidden(
   climbed: ReadonlySet<string> = new Set(),
 ): number {
   if (f.difficulties.length === 0) return 0;
-  return applyFilters(treks, origin, { ...f, difficulties: [] }, climbed).filter(
-    (t) => gradeOf(t).kind === "high-altitude",
-  ).length;
+  return applyFilters(treks, origin, { ...f, difficulties: [] }, climbed).filter((t) => {
+    const { kind } = gradeOf(t);
+    return kind === "high-altitude" || (kind === "unknown" && !Number.isFinite(t.elevationM));
+  }).length;
 }
 
 /** Tally treks by difficulty; treks without a difficulty are not counted. */
