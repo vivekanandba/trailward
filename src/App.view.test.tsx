@@ -142,3 +142,38 @@ describe("a browser that refuses URL writes (spec 05)", () => {
     expect(window.location.search).toContain("r=80");
   });
 });
+
+describe("dragging the radius (spec 30)", () => {
+  const radii = () => loader.mock.calls.map((c) => c[2]);
+
+  it("loads once, for where the drag stopped, and reads as loading until then", async () => {
+    render(<App />);
+    await screen.findByText("Alpha Hill");
+    vi.useFakeTimers();
+    for (const km of [150, 200, 350, 500, 495]) {
+      setRadius(km);
+      act(() => void vi.advanceTimersByTime(50));
+    }
+    expect(radii()).toEqual([100]);
+    expect(document.getElementById("results")).toHaveAttribute("aria-busy", "true");
+    await act(async () => void vi.advanceTimersByTime(300));
+    expect(radii()).toEqual([100, 495]);
+    expect(document.getElementById("results")).toHaveAttribute("aria-busy", "false");
+  });
+
+  it("does not wait when the radius shrinks: those cells are already here", async () => {
+    render(<App />);
+    await screen.findByText("Alpha Hill");
+    setRadius(50);
+    expect(radii()).toEqual([100, 50]);
+  });
+
+  it("does not wait when the place changes", async () => {
+    render(<App />);
+    await screen.findByText("Alpha Hill");
+    setRadius(200);
+    fireEvent.click(screen.getByRole("button", { name: "Pune" }));
+    expect(radii()).toEqual([100, 200]);
+    expect(loader.mock.calls[1][0]).toBeCloseTo(18.52, 1);
+  });
+});

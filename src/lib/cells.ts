@@ -49,6 +49,18 @@ const defaultFetch: FetchJson = async (path) => {
 // Session caches: the index is one fetch ever; each cell at most once.
 let indexCache: CellIndex | null = null;
 const cellCache = new Map<string, Trek[]>();
+// Requests under way, shared by loads that overlap: a radius moved again
+// before its cells arrive must not download them a second time.
+const inFlight = new Map<string, Promise<unknown>>();
+
+function fetchOnce(path: string, getJson: FetchJson): Promise<unknown> {
+  let request = inFlight.get(path);
+  if (!request) {
+    request = getJson(path).finally(() => inFlight.delete(path));
+    inFlight.set(path, request);
+  }
+  return request;
+}
 
 /** Base path under the site root (works under a GH Pages subpath). Typed via
  *  cast so this module also compiles under the scripts (node) tsconfig, which
@@ -80,7 +92,7 @@ export async function loadCellsReport(
   getJson: FetchJson = defaultFetch,
 ): Promise<CellsReport> {
   if (!indexCache) {
-    indexCache = (await getJson(`${base()}/index.json`)) as CellIndex;
+    indexCache = (await fetchOnce(`${base()}/index.json`, getJson)) as CellIndex;
   }
   const wanted = cellKeysAround(lat, lng, radiusKm).filter(
     (k) => indexCache!.cells[k] !== undefined,
@@ -90,7 +102,7 @@ export async function loadCellsReport(
       .filter((k) => !cellCache.has(k))
       .map(async (k) => {
         try {
-          cellCache.set(k, (await getJson(`${base()}/${k}.json`)) as Trek[]);
+          cellCache.set(k, (await fetchOnce(`${base()}/${k}.json`, getJson)) as Trek[]);
         } catch {
           // leave uncached → retried next call, and counted as missing below
         }
@@ -116,4 +128,5 @@ export async function loadTreksAround(
 export function resetCellCache(): void {
   indexCache = null;
   cellCache.clear();
+  inFlight.clear();
 }

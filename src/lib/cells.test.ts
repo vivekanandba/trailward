@@ -72,6 +72,31 @@ describe("loadTreksAround", () => {
   });
 });
 
+describe("loads that overlap (spec 30)", () => {
+  it("share a request that is still under way, and one failure is each one's gap", async () => {
+    const release: (() => void)[] = [];
+    const getJson = vi.fn(async (path: string) => {
+      if (path.endsWith("/index.json")) return { cells: { "12_77": 1, "13_77": 1 } };
+      await new Promise<void>((r) => release.push(r));
+      if (path.endsWith("/13_77.json")) throw new Error("HTTP 503");
+      return [];
+    });
+    const both = Promise.all([
+      loadCellsReport(12.97, 77.59, 100, getJson),
+      loadCellsReport(12.97, 77.59, 105, getJson),
+    ]);
+    await vi.waitFor(() => expect(release.length).toBeGreaterThanOrEqual(2));
+    release.forEach((r) => r());
+    expect((await both).map((r) => r.missing)).toEqual([1, 1]);
+    expect(getJson).toHaveBeenCalledTimes(3); // index, 12_77, 13_77
+    // The failure is not remembered: the next load asks for that cell again.
+    const again = loadCellsReport(12.97, 77.59, 100, getJson);
+    await vi.waitFor(() => expect(getJson).toHaveBeenCalledTimes(4));
+    release.forEach((r) => r());
+    await again;
+  });
+});
+
 describe("loadCellsReport — an empty list is not proof of an empty radius (spec 44 R11)", () => {
   it("counts the cells it could not fetch, alongside the treks it could", async () => {
     resetCellCache();
