@@ -172,6 +172,31 @@ CI (this repo is public, so its own CI runs on GitHub-hosted runners, which are 
   two waits on the lazy palette chunk, which had their own 10 s, are 20 s, so no explicit bound
   is tighter than the default. All are under the 60 s per-test limit.
 
+## F. Dependencies and secrets are gated on every pull request
+
+Until December 2026 nothing here scanned either (CON-SEC-002), and `npm audit` on the lockfile
+listed 39 vulnerable packages, 5 of them critical, all in build tooling. The `security` job in
+`ci.yml` asks three questions, each its own step, and asks all three whatever the others found:
+
+1. **Secrets, in the full history** (`scripts/scan-secrets.sh`): gitleaks, pinned by version and
+   checksum, over every commit reachable from the pull request. The logs are public, so a finding
+   prints its rule, file, line and commit, never the matched text. A shallow clone, a gitleaks
+   error, a missing report or no commits read is "did not run" (exit 2), never "clean".
+2. **The shipped tree** (`npm run check:audit -- shipped`): what a visitor's browser runs. Any
+   advisory, of any severity, fails.
+3. **The build tree** (`npm run check:audit -- build`): everything installed. High and critical
+   fail; lower ones are printed (CON-SEC-003).
+
+npm exits 1 both for advisories and for a registry that did not answer, so the gate reads the
+report instead: no answer is "NOT audited" (exit 2).
+
+**An advisory with no fix** goes in `scripts/audit-exceptions.json` as
+`{ "id": "GHSA-…", "reason": "…", "expires": "YYYY-MM-DD" }`. It excuses that one advisory, needs a
+reason, and lasts at most 90 days; once expired it fails the job, by name. The list starts empty.
+
+A new advisory can turn a pull request red with no change of its own. That is accepted: the fix is
+an upgrade or a dated exception, both small.
+
 ## Edge cases & error states
 
 - The live check runs in CI where a request may simply time out; a timeout is reported as
@@ -198,6 +223,11 @@ CI (this repo is public, so its own CI runs on GitHub-hosted runners, which are 
   baseline generator rewrites with `=all` in two passes, and no other workflow's Playwright run,
   nor a package script one runs, updates snapshots; no workflow runs `npm run e2e -- <flags>`; CI fails on a flaky test; the expect bound is at least
   15 s and no `timeout:` anywhere in e2e is tighter. Each assertion was mutated and failed.
+- `scripts/lib/auditGate.test.ts`: each advisory read once; the level; an exception excuses only its
+  own advisory and is refused when expired, undated, open-ended or without a reason; a registry
+  failure is an error. `scripts/scan-secrets.test.ts`: clean, finding (without its text), and each
+  way of not having run, including a shallow clone. `scripts/workflows.test.ts`: the job audits
+  both trees, scans on a full checkout, and has no quiet failure.
 - `scripts/lib/playwrightServers.test.ts`: the config's `updateSnapshots` is `none`. The
   module's project names equal the config's. Both `--project` spellings, the space spelling
   reading every value up to the next flag; app projects start only the dev server, static only

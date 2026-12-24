@@ -44,6 +44,7 @@
     "check:live": "tsx scripts/check-live-apis.ts",
     "check:deploy": "tsx scripts/check-deploy.ts",
     "check:size": "tsx scripts/check-size.ts",
+    "check:audit": "tsx scripts/check-audit.ts",
     "e2e:app": "playwright test --project=chromium --project=mobile",
     "e2e:static": "playwright test --project=static",
     "derive:data": "npm run build:chunks && npm run build:slugs",
