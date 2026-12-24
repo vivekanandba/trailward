@@ -50,6 +50,10 @@ changes nothing, and curated records are never touched.
   by id, name and reason. It matches on both, so a node that later gets a real name returns.
   Records outside India (a hole in the density mask near Pokhara let 46 detected summits in) are
   refused by box, in the scan and here.
+- **A photo credit holds no email address** (`src/lib/credit.ts`). The author field on Commons is
+  free text, and one author's held their address. It is cut where the credit is built and again
+  here, because a refresh carries old photos over; the name, licence and links stay.
+  `validate:data` refuses an address in any credit, curated ones included, and names only the record.
 
 **The counts only go down.** `validate:data` holds names with no Latin letters, records at or
 below 0 m and same-named pairs within 300 m to the ceilings in `DEFECT_CEILINGS`, and says when
@@ -102,6 +106,15 @@ Every network source module must satisfy, WITH TESTS:
 4. **Sweeps prove completeness** — a build tool that pages or bands a source
    runs the cheap count query first and fails below 95% fetched
    (`assertSweepComplete`; the Wikidata page-1-of-3 bug class).
+5. **A summit snapshot or the climate cache that cannot be read stops the build** — a missing, truncated or empty
+   summit snapshot (`india-summits.json`, `india-extra-summits.json`, `india-detected.json`)
+   throws, naming the file (`scripts/lib/snapshot.ts`). All three readers used to turn any error
+   into "no summits", which drops the whole tier from the rebuilt dataset and leaves only the
+   drift guard's count to notice. A record with no position, or an implausible detected one,
+   is dropped and counted in the log; a file with no usable record left throws. `human-names.json` may be absent, because no name has been
+   accepted yet; present and unreadable, it throws too.
+   `build-climate` likewise refuses a `climate.json` it cannot read, instead of resuming from
+   nothing and overwriting every banked sample. Other readers are not covered by this rule.
 
 ## Verification
 
@@ -109,6 +122,9 @@ Unit: Overpass/SPARQL parsers (elevation sanity, WKT lng-first order, label-less
 dropped), the Latin name shown with the original kept, extras dedupe at a true 250 m, `toListedTreks` id/source override + occupancy, village namer rule
 (hill-word gate, 1 km radius, loses to on-hill features), location carryover (40 m id-shift
 carries, 550 m doesn't), drift-guard counting + tolerance; `tidyPlaces.test.ts` (naming an unnamed
-pin, merging and its order of preference, removals, India's borders, idempotence),
-`tidy-data.test.ts` (dry run, second run) and the ceilings in `validate-data.test.ts`. Data: rebake counts diffed via the
+pin, merging and its order of preference, removals, India's borders, idempotence, credits),
+`src/lib/credit.test.ts`, `tidy-data.test.ts` (dry run, second run) and the ceilings in `validate-data.test.ts`; snapshot readers refuse a missing, truncated, empty or
+mis-shaped file by name (`scripts/lib/snapshot.test.ts`), and each
+reader discovery uses does so itself (`scripts/sources/snapshotReaders.test.ts`); an unreadable
+`climate.json` is left alone (`scripts/build-climate.test.ts`). Data: rebake counts diffed via the
 drift guard itself. E2E: "Named pins only" hides unnamed rows.

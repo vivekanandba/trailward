@@ -16,13 +16,17 @@ On 2026-12-24 that covers 9,084 of 120,696 summits for the grade (168 were "Easy
 ## A. Requirements
 
 - **R1. No computed grade from 3,500 m up.** `gradeOf` returns `high-altitude`; every surface
-  shows "Not graded: high altitude". A grade a person gave (`difficulty`) always stands.
+  shows "Not graded: high altitude". A summit whose height is not known gets no computed grade
+  either, and reads "Unverified". A grade a person gave (`difficulty`) always stands.
 - **R2. No computed season from 2,480 m up, north of 20°N.** The season reads "Not given: depends
-  on snow, not only rain". Rainfall is still charted, labelled as rainfall only, and the line
-  about the present month is dropped. A season a person wrote for a curated trek always stands.
+  on snow, not only rain". Rainfall is still charted, labelled as rainfall only, without
+  the shaded driest stretch or the line about the present month: both would read as a season. In
+  the north, an unknown height is treated as high. A season a person wrote for a curated trek always stands.
 - **R3. The decision is made when a record is read**, in `src/lib/altitude.ts`, never in the
   data. `estimatedDifficulty` and `bestSeason` stay in `treks.json` as raw inputs, so a stale,
-  cached or re-baked file cannot bring the claim back. No other shown surface reads them.
+  cached or re-baked file cannot bring the claim back. No other shown surface reads them
+  or works out its own: the test lists every file that names the fields or the functions behind
+  them, so a new one fails until it is looked at.
 - **R4. An ungraded summit is not hidden silently.** It matches no difficulty filter, so
   "My first hill" cannot offer one. While a difficulty filter is on, the list says how many such
   summits were left out, also when nothing is left. The legend and the region card count them
@@ -51,15 +55,16 @@ in Savioli; a UIAA Medical Commission paper, seen only in a search summary, is r
 
 Thin air has no season; snow does. So the season needs the snow line, not the illness line.
 [Kulkarni et al., Annals of Glaciology 51(54), 2010](https://www.cambridge.org/core/product/FB335318F6C62B8F4C359412CCDB4541/core-reader)
-mapped snow in 28 sub-basins of the Ganga and Indus. The lowest winter snow line they saw was
-2,480 m (25 February 2005), and it stayed below 3,000 m from January to mid-April. From 2,480 m up,
+mapped snow in 28 sub-basins of the Ganga and Indus over three winters, 2004/05 to 2006/07. The
+lowest snow line they saw was 2,480 m (25 February 2005), and that winter it stayed below 3,000 m
+from 5 January to 15 April. From 2,480 m up,
 the dry winter months that rainfall recommends can be months under snow.
 
 **Where it applies.** The study covers the central and western Himalaya. In this dataset, hills
 this high lie either south of 12°N (Anamudi, Doddabetta), where it says nothing, or north of
 23°N; 20°N splits the two with nothing near it. The north-eastern hills are outside the study
 too: they are included out of caution, because we have no snow data there and leaving a season out
-claims nothing. One winter, 2004/05, is one winter: snow can lie lower in others.
+claims nothing. Three winters are only three: snow can lie lower in others.
 
 ## Considered / Not done
 
@@ -75,7 +80,8 @@ claims nothing. One winter, 2004/05, is one winter: snow can lie lower in others
 ```sh
 npx vitest run src/lib/altitude.test.ts          # R1, R2: both sides of each line; curated stands
 npx vitest run scripts/high-altitude.test.ts     # R1–R3: every shipped record, its label, filter,
-                                                 # stats, page and social card; no raw reads
+                                                 # stats, page and social card; who may
+                                                 # name the raw fields
 npx vitest run src/lib/filters.test.ts src/lib/regionStats.test.ts src/lib/voice.test.ts  # R4
 npx vitest run src/components/TrekDetail.test.tsx src/components/TrekList.test.tsx  # R1, R2, R4 rendered
 npx vitest run scripts/lib/contentPage.test.ts   # R2: a withheld season is not counted as given

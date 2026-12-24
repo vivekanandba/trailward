@@ -87,20 +87,49 @@ describe("the shipped dataset up high", () => {
   });
 });
 
-describe("no surface reads the raw fields", () => {
-  // altitude.ts decides; trek.ts validates the record's shape.
-  const ALLOWED = ["src/lib/altitude.ts", "src/lib/trek.ts"];
+describe("no surface works out its own grade or season", () => {
+  /**
+   * Every file that names a raw field or a function that computes one, and
+   * which. A new name in this list needs a reason why nobody is shown it.
+   */
+  const ALLOWED: Record<string, string[]> = {
+    // Decides (spec 46), validates the record's shape, and does the computing.
+    "src/lib/altitude.ts": ["bestSeason", "estimatedDifficulty"],
+    "src/lib/trek.ts": ["bestSeason", "estimatedDifficulty"],
+    "src/lib/terrain.ts": ["estimateDifficulty"],
+    "src/lib/climate.ts": ["bestSeasonFrom", "driestMonths", "dryMonths", "seasonFor"],
+    "src/lib/voice.ts": ["bestSeasonFrom", "driestMonths", "dryMonths", "seasonSentence"],
+    // Uses both only where the season is not withheld (TrekDetail.test.tsx).
+    "src/components/TrekDetail.tsx": ["driestMonths", "seasonSentence"],
+    // Names the field in a type; counts through seasonOf.
+    "scripts/lib/contentPage.ts": ["bestSeason"],
+    // The pipeline: bakes the raw inputs, shows nobody anything.
+    "scripts/build-climate.ts": ["bestSeason", "seasonFor"],
+    "scripts/build-data.ts": ["bestSeason", "estimatedDifficulty", "seasonFor"],
+    "scripts/build-detect.ts": ["estimateDifficulty", "estimatedDifficulty"],
+    "scripts/build-summits-extra.ts": ["estimateDifficulty", "estimatedDifficulty"],
+    "scripts/check-enrichment-drift.ts": ["bestSeason"],
+    "scripts/discover-precompute.ts": ["estimateDifficulty", "estimatedDifficulty"],
+    "scripts/geonames/build-geonames.ts": ["estimateDifficulty", "estimatedDifficulty"],
+    "scripts/lib/carryover.ts": ["bestSeason"],
+    "scripts/seed/bangalore.ts": ["bestSeason"],
+    "scripts/sources/geonames.ts": ["estimatedDifficulty"],
+  };
+  const RAW =
+    /\b(bestSeason|bestSeasonFrom|driestMonths|dryMonths|estimateDifficulty|estimatedDifficulty|seasonFor|seasonSentence)\b/g;
+  // Any mention counts, so destructuring and `t["bestSeason"]` do too. Comments
+  // do not; `://` is kept so a URL does not hide the rest of its line.
+  const code = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 
-  it("only altitude.ts turns a baked estimate or season into something shown", () => {
-    const files = ["src", "scripts/lib"].flatMap((dir) =>
-      (readdirSync(join(root, dir), { recursive: true }) as string[])
-        .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f))
-        .map((f) => `${dir}/${f}`),
-    );
-    expect(files).toContain("src/components/TrekDetail.tsx");
-    const readers = files.filter((f) =>
-      /\.(estimatedDifficulty|bestSeason)\b/.test(readFileSync(join(root, f), "utf8")),
-    );
-    expect(readers.sort()).toEqual(ALLOWED);
+  it("names them only in the files listed here", () => {
+    const found: Record<string, string[]> = {};
+    for (const dir of ["src", "scripts"]) {
+      for (const f of readdirSync(join(root, dir), { recursive: true }) as string[]) {
+        if (!/\.tsx?$/.test(f) || /\.test\.tsx?$/.test(f)) continue;
+        const names = code(readFileSync(join(root, dir, f), "utf8")).match(RAW);
+        if (names) found[`${dir}/${f}`] = [...new Set(names)].sort();
+      }
+    }
+    expect(found).toEqual(ALLOWED);
   });
 });
