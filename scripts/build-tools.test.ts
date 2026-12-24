@@ -355,6 +355,21 @@ describe("enrichment drift guard (spec 31)", () => {
     expect(carriedLosses([cur], [{ ...(cur as Trek), image: undefined }])).toEqual([]); // curatedLosses' job
   });
 
+  it("counts trails and POIs, and names each record that lost one (spec 14)", () => {
+    const trail = { coords: [[12, 77]], lengthKm: 1, gainM: 1 };
+    const pois = [{ kind: "water", lat: 12, lng: 77, distM: 5 }];
+    const had = (over: Record<string, unknown> = {}) =>
+      trek({ id: "osm-9", name: "Kudremukha", tier: "discovery", trail, pois, ...over });
+    const none = { trail: undefined, pois: undefined };
+    expect(fieldCounts([had(), had(none)])).toMatchObject({ records: 2, trail: 1, pois: 1 });
+    expect(carriedLosses([had()], [had(none)])).toEqual(["osm-9 (Kudremukha): lost trail, pois"]);
+    // Moved more than 120 m: the carry drops both on purpose.
+    expect(carriedLosses([had()], [had({ ...none, lat: 12.005 })])).toEqual([]);
+    const cur = (over: Record<string, unknown> = {}) => had({ tier: "curated", ...over });
+    expect(curatedLosses([cur()], [cur(none)])).toEqual(["osm-9: lost trail and pois"]);
+    expect(curatedLosses([cur()], [cur({ ...none, lat: 12.005 })])).toEqual([]);
+  });
+
   it("tolerates single-record wobble on tiny hand-curated fields", () => {
     // heritage 2 → 1 is a 50% relative drop but only one record — not a failure.
     expect(driftViolations({ heritage: 2 }, { heritage: 1 })).toEqual([]);

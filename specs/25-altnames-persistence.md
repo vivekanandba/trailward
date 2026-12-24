@@ -27,7 +27,8 @@ so the next cron run would have **silently wiped all of them**.
 `preserveEnrichment(next, previous)` (pure, tested) copies those fields from the previous dataset
 onto regenerated records with the same id, applied in the pipeline's write path. A value the fresh
 run produced itself (e.g. hillFeatures fetched live for a trail-enriched peak) always wins over the
-preserved one; records with no previous counterpart are untouched.
+preserved one; records with no previous counterpart are untouched. A `trail` and its `pois` also need
+the record to be where it was (spec 14).
 
 ## Verification
 

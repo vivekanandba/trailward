@@ -79,7 +79,8 @@ pipeline, commits changes, and lets the gated deploy publish them.
     route-service hiccup would therefore drop road distances; the drift guard refuses a
     refresh in which **any** record curated before and after lacks a road distance, drive time
     or photo it had (`curatedLosses`, per record and per field, no tolerance: there are only 16,
-    and a count would let one record's gain hide another's loss). A new seed or a pin promoted
+    and a count would let one record's gain hide another's loss). It refuses a lost trail or POIs
+    too, unless the seed moved (spec 14). A new seed or a pin promoted
     this run is not a loss; one whose route failed ships without it. Nor is a photo the fold
     dropped by its own rule (the seed moved, or cites other sources: `photoCarries`, shared by
     the fold and the guard so they cannot disagree).
@@ -112,7 +113,8 @@ pipeline, commits changes, and lets the gated deploy publish them.
   best-effort lookup missed its photo or text this week), **then** the drift guard refuses it
   (`carriedLosses`, in the weekly refresh only: any non-curated record that kept its id but lost
   a field discovery carries, `DISCOVERY_CARRIED` (photo, gallery, text, history note, nearest
-  town, land cover and the rest), per record, which is the cause; the hand-run rebakes of spec 32
+  town, land cover, trail, POIs and the rest; a trail and POIs only if the record did not move,
+  spec 14), per record, which is the cause; the hand-run rebakes of spec 32
   clear some of those on purpose and keep the count tolerance; and `pagesLost`: a page that earned its place by its own photo, text or note and lost it; a page
   held only by its rank in its 1° cell may change hands week to week and is not counted), photo
   and text counts are held to the drift tolerance, and discovery carries a photo, gallery, text and nearest town over when a lookup

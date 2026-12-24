@@ -23,11 +23,42 @@ of what makes Trailforks useful. Build-time + free data only (Overpass geometry 
    `fetchElevations` (Open-Meteo → OpenTopoData failover); `gainM` = Σ positive deltas;
    `profile` = per-vertex elevation (for the chart).
 
+## Across refreshes
+
+A refresh asks only for each region's top-ranked peaks, so most weeks a given peak is not asked
+at all. Discovery did not carry `trail` or `pois`, so each week it dropped every one it had not
+just fetched (14 of 39 trails on 2026-11-30; Kudremukha, Kumara Parvatha and Kodachadri among
+those lost).
+
+- **Given** a record that had a trail or POIs, **when** a refresh does not ask, the lookup fails,
+  or the answer holds none, **then** it keeps the previous value (`DISCOVERY_CARRIED`). One empty
+  answer is not evidence that a path is gone. A new answer that holds some replaces the old.
+- **Given** the summit is now more than 120 m from where it was, **then** neither is carried,
+  even under the same id (`carries`): terrain ids are reused by rescans.
+- `seenOn` (YYYY-MM-DD, UTC) on the trail and on each POI is the day OSM last returned it. A
+  carried value keeps its old date, so an old date reads "not confirmed since", never "gone".
+- **Nothing drops a trail automatically** except a moved summit. Removing one that OSM no longer
+  has is a reviewed edit to the data.
+- A failed lookup and an answer with no path are reported apart (CON-VER-009): each region logs
+  how many lookups found a path, answered with none, or failed.
+- **Given** the same path comes back while the elevation service is down, **then** it keeps the
+  gain and profile measured before (`withKnownClimb`); a path that changed does not.
+- **Given** two overlapping regions, **when** the later one ranks a peak too low to ask, **then**
+  the earlier one's answer stands (`recomputeRegions`).
+- The drift guard counts both fields, and refuses a weekly refresh in which any record that did
+  not move lost either (spec 10).
+
+`scripts/restore-trails.ts` put back what was lost before this: it reads every committed version
+of `treks.json` and copies the newest trail and POIs onto the same record, meaning the same id
+within 120 m. Its dates come from the commit in which that geometry last (re)appeared. Later
+versions that merely repeat it do not move the date, since nothing shows OSM was asked again; the
+true last sighting may be later. Undated values still in the data are dated the same way.
+
 ## Interfaces & data contracts
 
 ```ts
-// src/lib/trek.ts — trail gains an optional profile:
-trail?: { coords: [number, number][]; lengthKm: number; gainM: number; profile?: number[] };
+// src/lib/trek.ts — trail gains an optional profile, and the day OSM last returned it:
+trail?: { coords: [number, number][]; lengthKm: number; gainM: number; profile?: number[]; seenOn?: string };
 
 // scripts/sources/trails.ts (pure + one fetch)
 parseTrailWays(json: unknown): [number, number][][];          // ways → polylines
@@ -63,6 +94,15 @@ RegionConfig.trailLimit: number;  // Bengaluru 40, others 20
 - `pathLengthKm`: matches a hand-computed multi-segment length.
 - `precomputeRegion`: a peak with an injected trail fetcher gains a valid `trail`; validation
   accepts it; GPX emits a `<trk>`.
+
+## Verification
+
+- `scripts/discover-precompute.test.ts`, "trails and trailhead POIs across refreshes (spec 14)":
+  kept, replaced, dropped on a move, the climb kept, overlapping regions, the lookup tally.
+- `scripts/sources/trails.test.ts`, "fetchTrailAndPois provenance (spec 14)": dated finds; failed
+  apart from empty.
+- `scripts/build-tools.test.ts`, "counts trails and POIs, and names each record that lost one".
+- `scripts/restore-trails.test.ts`; `src/lib/trek.test.ts` rejects a `seenOn` that is not a day.
 
 ## Out of scope
 

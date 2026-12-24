@@ -179,25 +179,28 @@ export function buildTrail(
   return { coords, lengthKm, gainM: round(gainM), profile: nums.map((e) => round(e)) };
 }
 
-/**
- * Best-effort trail for a summit: nearest OSM path, simplified, with length,
- * elevation gain, and a per-vertex profile. Returns undefined when no path is
- * nearby or on any fetch failure.
- */
 export interface TrailAndPois {
   trail?: Trek["trail"];
   pois?: Trek["pois"];
   hillFeatures?: Trek["hillFeatures"];
+  /** The lookup failed: nothing is known, which is not "nothing is there". */
+  failed?: true;
 }
+
+/** Today as YYYY-MM-DD, UTC: the day a path is recorded as seen (spec 14). */
+const today = (): string => new Date().toISOString().slice(0, 10);
 
 /**
  * One combined Overpass call per summit fetches both nearby walking paths and
  * trailhead POIs (parking/water/viewpoint), then samples the DEM for the trail's
- * gain/profile. Best-effort: returns {} on failure or when nothing is nearby.
+ * gain/profile, dating what it found with `day`. Best-effort: {} when nothing is
+ * nearby, `{ failed: true }` when Overpass gave no answer (CON-VER-009).
  */
 export async function fetchTrailAndPois(
   summit: { lat: number; lng: number },
   fetchElev: (pts: LatLng[]) => Promise<(number | undefined)[]>,
+  overpass: (query: string) => Promise<unknown> = fetchOverpass,
+  day: string = today(),
 ): Promise<TrailAndPois> {
   let raw: unknown;
   try {
@@ -218,14 +221,15 @@ export async function fetchTrailAndPois(
       `nwr(around:600,${around})[natural=cave_entrance];` +
       `nwr(around:600,${around})[historic=fort];` +
       `);out geom;`;
-    raw = await fetchOverpass(query);
-  } catch {
-    return {};
+    raw = await overpass(query);
+  } catch (err) {
+    console.warn(`[trails] ${summit.lat},${summit.lng}: lookup failed (${(err as Error).message})`);
+    return { failed: true };
   }
 
   const out: TrailAndPois = {};
   const pois = parsePois(raw, summit);
-  if (pois.length > 0) out.pois = pois;
+  if (pois.length > 0) out.pois = pois.map((p) => ({ ...p, seenOn: day }));
   const features = parseHillFeatures(raw);
   if (features.length > 0) out.hillFeatures = features;
 
@@ -238,7 +242,7 @@ export async function fetchTrailAndPois(
     } catch {
       /* keep length; buildTrail leaves gain 0 / no profile */
     }
-    out.trail = buildTrail(coords, elevs);
+    out.trail = { ...buildTrail(coords, elevs), seenOn: day };
   }
   return out;
 }
