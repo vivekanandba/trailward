@@ -112,7 +112,7 @@ export function appJsonLd(recordCount: number): unknown[] {
       description:
         `${recordCount.toLocaleString("en-IN")} summits across India — named places from ` +
         "GeoNames, OpenStreetMap and Wikidata, plus peaks detected directly from elevation " +
-        "tiles, each scored for terrain and enriched with season and ground cover.",
+        "tiles, with terrain, rainfall and ground cover.",
       license: DATA_LICENSE,
       creator: { "@type": "Person", name: "Vivekanand Balakrishnan" },
       spatialCoverage: { "@type": "Place", name: "India" },
