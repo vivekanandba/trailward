@@ -8,7 +8,8 @@
  * both come from one call so the picture and the words cannot disagree. A
  * missing input drops its mark and its clause together (D1).
  */
-import { MONTHS, driestMonths, type MonthlyRain } from "./climate";
+import { seasonOf, seasonWithheld } from "./altitude";
+import { MONTHS, dryMonths, type MonthlyRain } from "./climate";
 import { ROAD_ORIGIN, formatMinutes, type TripDistance } from "./distance";
 import type { SunTimes } from "./sun";
 import { list } from "./voice";
@@ -38,6 +39,8 @@ export interface HillInput {
   reliefM?: number;
   meanSlopeDeg?: number;
   terrainConfidence?: number;
+  /** How far the point stands above its lowest neighbour on the ring. */
+  prominenceProxyM?: number;
 }
 
 export type HillDrawing =
@@ -88,6 +91,13 @@ export function hillDrawing(t: HillInput): HillDrawing | undefined {
       text: "Not drawn: the measured mean slope here is 0°, which gives no shape to draw.",
     };
   }
+  // Relief can all be ground above the point: the outline would put a top here.
+  if (t.prominenceProxyM === 0) {
+    return {
+      kind: "omitted",
+      text: `Not drawn: the elevation model shows no lower ground ${TERRAIN_RING_M} m around this point, so it cannot be drawn as a top.`,
+    };
+  }
 
   const halfWidthM = reliefM / Math.tan((meanSlopeDeg * Math.PI) / 180);
   const metresPerUnit = HILL_SCALES_M.find(
@@ -113,9 +123,9 @@ export function hillDrawing(t: HillInput): HillDrawing | undefined {
     `C${p(cx - 0.45 * hw, base)} ${p(cx - 0.4 * hw, top)} ${p(cx, top)} ` +
     `C${p(cx + 0.4 * hw, top)} ${p(cx + 0.45 * hw, base)} ${p(cx + hw, base)} Z`;
 
-  // Every 100 m would crowd a tall hill at a coarse scale; a low one that is
-  // only wide keeps them, or nothing in the picture would show its scale.
-  const gridStepM = metresPerUnit <= 20 || reliefM < 500 ? 100 : 500;
+  // Every 100 m would crowd a tall hill at a coarse scale. A hill lower than
+  // one step gets a smaller one, or nothing in the picture would show its scale.
+  const gridStepM = reliefM < 100 ? 50 : metresPerUnit <= 20 || reliefM < 500 ? 100 : 500;
   const gridYs: number[] = [];
   for (let m = gridStepM; m <= reliefM; m += gridStepM) gridYs.push(round1(base - m * unitsPerM));
 
@@ -123,8 +133,11 @@ export function hillDrawing(t: HillInput): HillDrawing | undefined {
   const text = [
     `By the elevation model, the ground within ${TERRAIN_RING_M} m of this point has ${reliefM} m of relief and a mean slope of ${meanSlopeDeg}°.`,
     "The outline is made from those two numbers and is not this hill's real height, width or profile; heights are drawn at twice their scale.",
+    `The drawing is ${(HILL_BOX.w * metresPerUnit) / 1000} km across.`,
     gridYs.length > 0 ? `Lines mark every ${gridStepM} m.` : "",
-    dashed ? `Dashed: ${reliefM} m is near the least relief the elevation model resolves.` : "",
+    dashed
+      ? "Dashed: this relief is less certain, because about 20 m of it could be noise in the elevation model."
+      : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -146,8 +159,9 @@ export interface YearDrawing {
   /** The month to outline, when the caller knows what month it is. */
   now?: number;
   /**
-   * The drier stretch by rainfall (spec 20), bracketed above the cells. Empty
-   * where there is none, and where the season is unknown.
+   * Every drier month by rainfall (spec 20), bracketed above the cells: all
+   * the runs, not only the longest. Empty where there is none, and where snow
+   * decides the season (spec 46).
    */
   drier: MonthSpan[];
   /** A hand-entered season, bracketed below them; empty when there is none. */
@@ -185,23 +199,54 @@ function spans(months: number[]): MonthSpan[] {
 }
 
 const named = (months: number[]): string => list(months.map((i) => MONTHS[i]));
-const stretchName = (run: number[]): string =>
+const runName = (run: number[]): string =>
   run.length === 1 ? MONTHS[run[0]] : `${MONTHS[run[0]]}–${MONTHS[run[run.length - 1]]}`;
+
+/** The runs in some of the months, in order; one that wraps the year stays whole. */
+function runs(months: number[]): number[][] {
+  return months
+    .filter((i) => !months.includes((i + 11) % 12))
+    .map((start) => {
+      const run = [start];
+      for (let i = (start + 1) % 12; months.includes(i); i = (i + 1) % 12) run.push(i);
+      return run;
+    });
+}
+
+// Which months are drier, in the words that match the brackets: all of them,
+// then the longest stretch, or that there is no single one.
+function drierWords(dry: number[]): string {
+  if (dry.length === 0) return "By rainfall no month is markedly drier than the rest.";
+  // Twelve are each under 25 mm; eleven can sit beside a downpour (spec 20).
+  if (dry.length === 12) return "Little rain all year.";
+  const wet = MONTHS.findIndex((_, i) => !dry.includes(i));
+  if (dry.length === 11) return `By rainfall every month but ${MONTHS[wet]} is drier.`;
+  const all = runs(dry);
+  if (all.length === 1) return `Drier stretch by rainfall: ${runName(all[0])}.`;
+  const most = Math.max(...all.map((r) => r.length));
+  const longest = all.filter((r) => r.length === most);
+  const head = `Drier months by rainfall: ${list(all.map(runName))}.`;
+  return longest.length === 1
+    ? `${head} The longest drier stretch is ${runName(longest[0])}.`
+    : `${head} No one stretch is the longest.`;
+}
+
 const are = (months: number[]): string => (months.length === 1 ? "is" : "are");
 
 /**
- * The year as twelve cells shaded by mean rainfall. `guideSeason` is a
- * record's `bestSeason`; only a hand-entered one ("Oct–Feb") is bracketed,
- * and where it and the rainfall name different months the text says which
- * (CON-DATA-003). Returns nothing for rainfall that is not twelve amounts.
+ * The year as twelve cells shaded by mean rainfall. Of the record's season
+ * only a hand-entered one ("Oct–Feb") is bracketed, and where it and the
+ * rainfall name different months the text says which (CON-DATA-003). Returns
+ * nothing for rainfall that is not twelve amounts.
  *
- * `season` is required so no caller can forget it. On high ground a dry month
- * can be deep in snow, so rainfall says nothing about when to go (spec 46);
- * "unknown" keeps the rain and drops the drier stretch, bracket and words.
+ * It takes the record, not a flag, so no caller can get the season wrong. On
+ * high ground a dry month can be deep in snow (spec 46): the rain stays and no
+ * month is called drier, even where a person has entered a season.
  */
 export function yearDrawing(
   monthly: MonthlyRain | undefined,
-  opts: { season: "rainfall" | "unknown"; month0?: number; guideSeason?: string },
+  trek: Parameters<typeof seasonOf>[0],
+  month0?: number,
 ): YearDrawing | undefined {
   if (!monthly || monthly.length !== 12 || monthly.some((m) => !isNum(m) || m < 0)) {
     return undefined;
@@ -214,40 +259,36 @@ export function yearDrawing(
     opacity: wettest > 0 ? Math.round((0.1 + (0.9 * mm) / max) * 100) / 100 : 0.1,
   }));
 
-  const known = opts.season === "rainfall";
-  const dry = known ? driestMonths(monthly) : [];
-  const guide = guideMonths(opts.guideSeason);
-  const now =
-    Number.isInteger(opts.month0) && opts.month0! >= 0 && opts.month0! <= 11
-      ? opts.month0
-      : undefined;
+  // Asked without the season: a hand-entered one stops it being withheld, but
+  // does not make rainfall a guide to when to go.
+  const snow = seasonWithheld({ ...trek, bestSeason: undefined });
+  const dry = snow ? [] : dryMonths(monthly);
+  const season = seasonOf(trek);
+  const guide = guideMonths(season);
+  const now = MONTHS[month0 ?? -1] === undefined ? undefined : month0;
 
   const text = [`Mean rain by month, Jan to Dec, in mm: ${cells.map((c) => c.mm).join(", ")}.`];
   if (wettest > 0) text.push(`Each month is shaded against the wettest here, ${wettest} mm.`);
-  // Twelve dry months are each under 25 mm; eleven can sit beside a downpour.
-  const stretch = dry.length > 0 && dry.length < 12;
-  if (!known) {
-    text.push(
-      "The season to go is not known here: these are rainfall figures, " +
-        "and a dry month is not necessarily a safe one.",
-    );
-  } else if (dry.length === 0) text.push("By rainfall no month is markedly drier than the rest.");
-  else if (!stretch) text.push("Little rain all year.");
-  else text.push(`Drier stretch by rainfall: ${stretchName(dry)}.`);
+  text.push(
+    snow
+      ? "This is rainfall only, not a season to go: snow and cold may matter here, " +
+          "and a dry month is not necessarily a safe one."
+      : drierWords(dry),
+  );
 
   if (guide.length > 0) {
-    text.push(`Guide season: ${opts.guideSeason}.`);
-    if (stretch) {
+    text.push(`Guide season: ${season}.`);
+    if (dry.length > 0 && dry.length < 12) {
       const guideOnly = guide.filter((i) => !dry.includes(i));
       const rainOnly = dry.filter((i) => !guide.includes(i));
       if (guideOnly.length > 0) {
         text.push(
-          `${named(guideOnly)} ${are(guideOnly)} in the guide season but outside the drier stretch.`,
+          `${named(guideOnly)} ${are(guideOnly)} in the guide season but not among the drier months.`,
         );
       }
       if (rainOnly.length > 0) {
         text.push(
-          `${named(rainOnly)} ${are(rainOnly)} in the drier stretch but outside the guide season.`,
+          `${named(rainOnly)} ${are(rainOnly)} among the drier months but outside the guide season.`,
         );
       }
     }

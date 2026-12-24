@@ -28,8 +28,13 @@ missing or malformed input returns nothing, or drops its mark and its clause tog
     (spec 11's ring), and the outline is not the hill's real height, width or profile. Heights are
     drawn at twice their scale, and the text says that too.
   - Hills share one scale and step to a coarser one only when they do not fit, so a low hill
-    looks low beside a high one. Lines at a stated interval show which scale is in use.
-  - The outline is dashed below full terrain confidence, and the text says why.
+    looks low beside a high one. The text gives the drawing's width in km, and every hill has
+    lines at a stated interval: 50 m under 100 m of relief, else 100 m, or 500 m for a tall hill at
+    a coarse scale.
+  - The outline is dashed below full terrain confidence (under 100 m of relief), and the text says
+    why: about 20 m of it could be noise (spec 11's floor).
+  - Where `prominenceProxyM` is 0, no point sampled around this one is lower, so there is no
+    outline: it would put a top where the model shows none. A record without the field is drawn.
   - Below a confidence of 0.5, at a slope of 0°, or for a shape too big for every scale, there is
     no outline, only a sentence with the reason. Zero relief at zero confidence reads "shows no
     relief around this point, or had no reading here", because the record cannot tell the two
@@ -38,14 +43,16 @@ missing or malformed input returns nothing, or drops its mark and its clause tog
   rainfall, with every amount in the text.
   - Shading is relative to the wettest month at that place, so two places cannot be compared by
     eye. The text gives the amount the shading is measured against.
-  - The drier stretch (spec 20) and a hand-entered season are bracketed separately. Where they
-    name different months the text says which (CON-DATA-003). A season derived from the same
-    rainfall is not shown as a second opinion.
-  - **The caller must say whether rainfall is a season here.** `season` is a required argument.
-    With `"unknown"` the drawing keeps the rain, brackets no stretch and names none, and says a
-    dry month is not necessarily a safe one. Which records are unknown is spec 46's decision
-    (high ground, where a dry month can be deep in snow); this module only refuses to guess. A
-    season a person entered is still shown (CON-DATA-004).
+  - **Every drier month (spec 20) is bracketed and named,** not only the longest run. Where there
+    are several runs the text lists them, then says which is the longest, or that no one is. One
+    dry run reads "Drier stretch"; eleven dry months read "every month but Jul is drier".
+  - A hand-entered season is bracketed separately. Where it and the rainfall name different months
+    the text says which (CON-DATA-003). A season derived from the same rainfall is not shown as a
+    second opinion.
+  - **Where snow decides the season, no month is called drier** (spec 46). The function takes the
+    record and asks `altitude.ts` itself, so a caller cannot forget or get it wrong. The rain stays,
+    with a sentence saying it is not a season to go. A season a person entered is still shown
+    (CON-DATA-004), and does not bring the rainfall stretch back with it.
 - **R3 — the day (`dayDrawing`).** Sunrise and sunset (spec 44 R6) on a 24-hour IST bar.
   - **"Leave by" is shown only from a measured drive.** The function takes `tripDistance`'s answer
     (spec 05), and only one with `byRoad` and a drive time gets the mark. Every such drive was
@@ -102,9 +109,17 @@ Made in December 2026 under the owner's delegation. Any can be reversed.
 
 ## Edge cases / failure modes
 
-- **Eleven dry months beside a downpour.** `bestSeasonFrom` calls eleven dry months "Year-round
-  (little rain)", but with one month of 400 mm the other eleven still fall under half the mean.
-  `yearDrawing` says "Little rain all year" only for twelve, which are then each under 25 mm.
+- **Eleven dry months.** `bestSeasonFrom` (spec 20) calls these "Year-round (little rain)", which 72
+  records carry today, in three cells whose one other month has 43 to 57 mm. The drawing says
+  "every month but Jul is drier" instead: eleven months can also be under half the mean beside a
+  month of 400 mm, and that is not little rain. The two wordings differ on purpose and do not
+  contradict each other. "Little rain all year" is kept for twelve, which are then each under 25 mm.
+- **Two dry runs of equal length.** `driestMonths` returns the first, so `seasonSentence` and the
+  baked season name one of two; the drawing says no one stretch is the longest.
+- **Higher ground beside the point.** Seven records with enough relief to draw have no lower ground
+  around them and get a sentence. About 500 more stand less than half their relief above the lowest
+  sample: the outline is as tall as the ground around the point, not as the point itself, and its
+  text claims only that.
 - **An invalid date.** `sunTimes` given a latitude that is not a number answers `"normal"` with
   invalid dates, and `set <= rise` is false for those, so the drawing printed `NaN:NaN`. The guard
   is written the other way round.
@@ -130,6 +145,7 @@ No drawing has been seen on a screen yet: nothing renders them until the trek pa
 
 ## Revisions
 
-| Date       | Change                                                                            | Covered by         |
-| ---------- | --------------------------------------------------------------------------------- | ------------------ |
-| 2026-12-24 | Written with R1–R4 and the decisions above. The code was written before the spec. | `drawings.test.ts` |
+| Date       | Change                                                                                                                                                                            | Covered by         |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| 2026-12-24 | Written with R1–R4 and the decisions above. The code was written before the spec.                                                                                                 | `drawings.test.ts` |
+| 2026-12-24 | Review of the PR: every drier month bracketed, not one run; the record passed in, so altitude decides the season; scale in words; no top drawn where no lower ground was sampled. | `drawings.test.ts` |
