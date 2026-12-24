@@ -19,7 +19,7 @@ consistent with the no-backend architecture (→ 00, 02).
   `src/data/treks.json`, refreshed by the weekly cron (→ 10).
 - **Supplement, don't replace, curated.** For Bengaluru the ranked discovery peaks are
   shown **alongside** the 16 curated treks (deduped against them within
-  `CURATED_DEDUP_KM`), so a local finds lesser-known peaks beyond the famous ones. The
+  `CURATED_DEDUP_KM`, → 48), so a local finds lesser-known peaks beyond the famous ones. The
   banner reads "Plus N lesser-known peaks…"; curated treks keep precedence and their
   verified badge. Curated treks are **also given terrain** (relief/slope/prominence) so
   known and unknown peaks are described in the same objective terms — without altering

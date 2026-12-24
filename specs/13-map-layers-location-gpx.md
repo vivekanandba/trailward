@@ -21,7 +21,7 @@ loadBasemap(): Basemap;      // localStorage "trailward:basemap", default "map"
 saveBasemap(b: Basemap): void;
 
 // src/lib/gpx.ts (pure)
-toGpx(trek: Trek): string;   // GPX 1.1 XML; a <wpt> for the summit (name, ele if known),
+toGpx(trek: Trek): string;   // GPX 1.1 XML; a <wpt> for the summit (name, ele if known), one for the parking (→ 48),
                              // and a <trk> when trek.trail exists (forward-compat, Phase C)
 ```
 

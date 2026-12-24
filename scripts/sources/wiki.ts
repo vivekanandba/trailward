@@ -1,7 +1,7 @@
 /**
  * Wikipedia REST summary + a Wikimedia Commons image when one is available
  * (spec 02). parseWikiSummary is pure. Images are only taken from
- * upload.wikimedia.org (Commons) so we can attach a licensing attribution; if
+ * upload. or thumb.wikimedia.org (Commons) so we can attach a licensing attribution; if
  * the image lives elsewhere we skip it rather than guess a license.
  */
 import type { TrekImage } from "../../src/lib/trek";
@@ -45,9 +45,12 @@ export function commonsFilePage(uploadUrl: string): string | undefined {
   return `https://commons.wikimedia.org/wiki/File:${file}`;
 }
 
+/** Originals come from `upload.`; large ones are now sent as a `thumb.` rendition. */
+const IMAGE_HOST = /^https:\/\/(upload|thumb)\.wikimedia\.org\//;
+
 function imageFrom(json: WikiSummaryResponse): TrekImage | undefined {
   const src = json.originalimage?.source ?? json.thumbnail?.source;
-  if (typeof src !== "string" || !src.includes("upload.wikimedia.org")) return undefined;
+  if (typeof src !== "string" || !IMAGE_HOST.test(src)) return undefined;
   // Prefer the Commons file page (license/author); fall back to the article.
   const page = commonsFilePage(src) ?? (json.content_urls?.desktop?.page as string | undefined);
   const credit = typeof page === "string" ? `Wikimedia Commons — ${page}` : "Wikimedia Commons";

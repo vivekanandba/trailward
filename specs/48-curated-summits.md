@@ -91,8 +91,8 @@ top, but it is a different name on a different record, so it stays a separate pi
 
 **Dead links.** Three cited Wikipedia pages did not exist. Kabbaladurga now cites `Kabbaldurga` and
 Ramadevarabetta `Ramadevarabetta_Vulture_Sanctuary`, both read. The
-sanctuary is the hill: the article's own coordinate is 0.2 km from the OSM peak and 4 km from our old point,
-which was the one out of place.
+second is about the vulture sanctuary on that hill, not the hill alone; its coordinate is 0.2 km from the
+OSM peak and about 4 km from our old point, which was the one out of place.
 Avalabetta has no article, so it cites its OSM node alone.
 
 ## Verification

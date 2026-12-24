@@ -53,7 +53,8 @@ googleMapsDirectionsUrl(origin: Origin, trek: Trek): string;
 
 - Renders all present fields from a curated fixture; omits rows for absent fields.
 - Shows attribution whenever an image is shown; never shows an image without attribution.
-- `googleMapsDirectionsUrl` produces a valid maps URL with origin + destination coords.
+- `googleMapsDirectionsUrl` produces a valid maps URL with origin + destination coords;
+  the destination is the mapped parking where one is known (→ 48).
 - Discovery fixture shows the unverified badge.
 - Weather: success fills conditions; mocked failure leaves the card intact (no throw).
 

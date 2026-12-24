@@ -55,6 +55,8 @@ mergeTrek(parts: Partial<Trek>[]): Trek                         // pure, applies
 
 ## Edge cases & error states
 
+- Wikipedia sends large photos from `thumb.wikimedia.org` and the rest from `upload.`; both are Commons
+  and both are accepted. No other host is.
 - A source times out / 5xx → retry, then skip _that field_ (don't fail the whole trek if optional).
 - Missing elevation from OSM → fall back to Open-Meteo; if both fail, leave `elevationM` unset.
 - Scrape target layout changed → parser returns empty partial + logs a warning (not a crash).
