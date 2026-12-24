@@ -31,10 +31,14 @@ current shell no longer references, so a worker that takes over immediately prun
 page still running may need — offline, that is a dead app rather than a re-fetch.
 
 An earlier draft of this spec justified it with "the app lazy-loads the command palette". **That
-was wrong**: there are no lazy chunks, the palette is imported statically, and the build emits
-three hashed assets plus two fonts, all referenced from the shell. The real exposure is the
-two `.woff2` files, which are referenced from the CSS and not the HTML — and, until the fix
-below, _everything_, because any navigation could become the cached shell.
+was wrong** when it was written: the palette is imported statically and there were no lazy chunks
+then. The exposure was the `.woff2` files, which are referenced from the CSS and not the HTML —
+and, until the fix below, _everything_, because any navigation could become the cached shell.
+
+There is a lazy chunk now, the trek panel (spec 06). The build names every on-demand file in the
+shell, in `<meta name="trailward-on-demand">`, so the scan that precaches and prunes sees it: a
+trek opens offline even if none was opened online, and an old tab keeps its own chunk in the
+cache for as long as its worker lives.
 
 So: a new worker **waits**, the page notices one is waiting and offers to reload, and the swap
 happens on the user's terms. The old page keeps the cache that matches it for as long as it
@@ -101,6 +105,8 @@ Exercised in the **`static`** Playwright project, against a real production buil
 - **offline reload renders the app** — load, go offline, reload;
 - a `data/` cell viewed online is served offline from cache;
 - `version.json` is _not_ served from cache after it changes;
+- a trek opens offline when its panel was never loaded online (`e2e/panel-static.spec.ts`; which
+  files the shell names is unit-tested in `scripts/lib/lazyChunks.test.ts`);
   The worker's **policy** is unit-tested by loading the real `public/sw.js` into a fake
   `ServiceWorkerGlobalScope` and driving its handlers. That is not belt-and-braces: review
   proved that re-adding `skipWaiting()` — reverting the one change §B is about — and deleting

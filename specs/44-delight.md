@@ -124,6 +124,20 @@ that implements each one names its check. R1 is enforced by the tests named unde
   after the build in CI (`e2e-static`) and in the deploy's build job, before upload. The budget
   sits a little above what ships, so a small PR need not touch it; a PR that adds weight raises
   it in review, and one that saves weight lowers it, which is how it ratchets down.
+
+  **2026-12-24, the trek panel loads on demand (spec 06).** The panel and the rainfall table only
+  it uses (259 KB of `climate.json`) left the first paint, which went from 693,945 B to
+  415,054 B.
+  - `initialJsCss` drops from 700,000 to 425,000 to keep that. **It is not raised again**: what
+    does not fit goes into an on-demand chunk.
+  - `totalJsCss` rises from 700,000 to 725,000. The total is 698,742 B with this change, and four
+    open PRs add about 7,300 B as measured in CI (weather #117, palette #119, deps #118, update
+    banner #112), so 700,000 could not hold them. The rest, about 19,000 B, is for the
+    trek-panel redesign and is no reason to fill it.
+  - Not split, because the gain is trivial: the search palette with its search and distance code
+    is about 5.5 KB minified, the update banner 0.6 KB. The filters (8.6 KB) are on screen at
+    first paint on a desktop.
+
   The fonts budget went from 95,000 to 200,000 B with the latin-ext faces (row 18): they total
   193,336 B on disk. The browser itself fetches a latin-ext face only for a name that needs it,
   but the offline service worker (spec 43) precaches every asset the CSS names on its first

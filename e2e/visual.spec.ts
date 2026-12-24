@@ -40,6 +40,7 @@ test("visual: list view, dark", async ({ page }) => {
 test("visual: detail open, light", async ({ page }) => {
   await settled(page, `/?${BLR}&sel=skandagiri`);
   await expect(page.getByRole("heading", { name: "Skandagiri" })).toBeVisible();
+  await expect(page.getByTestId("print-card")).toBeAttached(); // the panel itself, not its loading state
   // The photo host is stubbed to fail, and the baseline is the failed state:
   // the detail removes an image that errors. Wait for that, not for a clock.
   await expect(page.getByRole("img", { name: "Skandagiri" })).toHaveCount(0);
@@ -50,6 +51,7 @@ test("visual: detail open, dark", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await settled(page, `/?${BLR}&sel=skandagiri`);
   await expect(page.getByRole("heading", { name: "Skandagiri" })).toBeVisible();
+  await expect(page.getByTestId("print-card")).toBeAttached(); // the panel itself, not its loading state
   // The photo host is stubbed to fail, and the baseline is the failed state:
   // the detail removes an image that errors. Wait for that, not for a clock.
   await expect(page.getByRole("img", { name: "Skandagiri" })).toHaveCount(0);

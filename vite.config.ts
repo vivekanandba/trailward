@@ -3,6 +3,7 @@ import { defineConfig, type Plugin } from "vite";
 import { coverageConfigDefaults } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { appJsonLd, jsonLdScript } from "./src/lib/seo";
+import { nameOnDemandFiles, onDemandFiles } from "./scripts/lib/lazyChunks";
 
 /**
  * Inject the app-shell structured data at BUILD time (spec 35). JSON-LD added
@@ -33,11 +34,25 @@ function structuredData(): Plugin {
   };
 }
 
+/** Name the on-demand chunks in the shell, for the service worker (spec 43 §A). */
+function onDemandChunks(): Plugin {
+  return {
+    name: "trailward-on-demand",
+    apply: "build",
+    transformIndexHtml(html, { filename, bundle, chunk }) {
+      if (filename.endsWith("404.html")) return html;
+      if (!bundle || !chunk) throw new Error("[build] no bundle to read the chunks from");
+      return nameOnDemandFiles(html, onDemandFiles(bundle, chunk.fileName), BASE);
+    },
+  };
+}
+
 // Project page is served at https://<user>.github.io/trailward/, so assets must
 // resolve under the /trailward/ subpath. Switch to "/" if you add a custom domain.
+const BASE = "/trailward/";
 export default defineConfig({
-  base: "/trailward/",
-  plugins: [react(), structuredData()],
+  base: BASE,
+  plugins: [react(), structuredData(), onDemandChunks()],
   server: {
     watch: {
       // Build-tool artifacts, not app inputs. scripts/.cache alone holds >100k
