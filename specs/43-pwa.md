@@ -55,13 +55,13 @@ each deploy, which is what an offline reader most needs to keep.
 
 ### Who is prompted
 
-| Situation                                      | Prompt | Why                                                                                                       |
-| ---------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------- |
-| First visit                                    | no     | the first worker also passes through `waiting`; with no active worker there is nothing to update from     |
-| Weekly data deploy                             | no     | the id and `sw.js` are unchanged; cells refresh in the background and show on the next load (§A)          |
-| Site opened after a code deploy                | no     | navigations are network-first, so the page is already the new build; the worker's id equals the page's    |
+| Situation                                      | Prompt | Why                                                                                                            |
+| ---------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------- |
+| First visit                                    | no     | the first worker also passes through `waiting`; with no active worker there is nothing to update from          |
+| Weekly data deploy                             | no     | the id and `sw.js` are unchanged; cells refresh in the background and show on the next load (§A)               |
+| Site opened after a code deploy                | no     | navigations are network-first, so the page is already the new build; the worker's id equals the page's         |
 | Tab left open on the old build across a deploy | yes    | the ids differ, so Reload brings something new; seen when the browser next checks `sw.js`, or another tab does |
-| Waiting worker does not give its id in 3 s     | yes    | we cannot tell, and an unneeded reload costs less than an update nobody hears about                       |
+| Waiting worker does not give its id in 3 s     | yes    | we cannot tell, and an unneeded reload costs less than an update nobody hears about                            |
 
 A worker that is not offered takes over once every tab on the old one has closed, and prunes
 then. A change to `sw.js` alone also arrives that way, without a prompt: reloading would show
