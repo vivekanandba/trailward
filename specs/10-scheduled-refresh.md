@@ -52,6 +52,8 @@ pipeline, commits changes, and lets the gated deploy publish them.
   next criterion). In refresh-data and weekly-links the work job holds
   no issues-write token; apply-suggestions and weekly-live-apis hold one for their own work
   (closing suggestion issues, filing drift).
+- **Given** a committed summit snapshot that cannot be read, **when** `build:discovery` starts,
+  **then** it fails before fetching anything, not after the hours of region work.
 - **Given** the refresh, **then** every preset region is due on every run: nothing is skipped for
   being recent, so a region not recomputed is a region that failed (its fetch failed, or it came
   back with 0 peaks). **When any one of them failed**, the regions that worked are still checked,
@@ -133,7 +135,7 @@ of treks.json`.
   job-level `contents: read, issues: write`) that calls `.github/workflows/report-failure.yml`
   with the work job's result. It runs `scripts/report-failure.sh "<title>" <result>` with
   `GH_REPO` set, so it names the repo without relying on the work job's checkout, and passes the
-  title through `env`.
+  title through `env`. Its inner job is `if: always()` too: the default is false in a cancelled run.
 - `runBuildData(io, file, seeds, origin, enrichers)` is the whole `build:data` run against a
   filesystem; `foldCurated(built, existing)` is its pure fold, and `keptByFold(t, rebuiltIds)`
   the fold's rule for a record it keeps exactly, which `runBuildData` also checks early.
@@ -207,6 +209,8 @@ of treks.json`.
 - `scripts/discover-precompute.test.ts` → `recomputeRegions`: a failed region is named and keeps its
   prior records while the others' new ones are kept; 0 peaks counts as failed; every region failing
   loses nothing. `reportRegions`: one failure is `incomplete`, none is `complete`.
+- `scripts/discover-precompute.snapshots.test.ts`: an unreadable snapshot, whichever of the three, stops
+  the run before anything is fetched.
 - `scripts/sources/overpass.test.ts` → `fetchOverpassPatiently`: waits out a busy spell, gives up
   after three growing waits, and shares one budget that slow retries also spend.
 - `scripts/workflows.test.ts`: the region gate is the refresh's last step, after the landing and

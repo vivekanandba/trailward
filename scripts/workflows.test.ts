@@ -469,6 +469,10 @@ describe("workflow hygiene", () => {
     expect(all["report-failure"].if).toMatch(/^always\(\) &&/);
   });
 
+  it("the reporter's own job runs in a cancelled run too (CON-OBS-002)", () => {
+    expect(workflow("report-failure.yml").jobs.report.if).toBe("always()");
+  });
+
   it("the baseline run needs no reporter: only a person can start it", () => {
     // GitHub emails whoever dispatched it. A schedule would need one (spec 10).
     expect(Object.keys(workflow("visual-baselines.yml").on)).toEqual(["workflow_dispatch"]);

@@ -21,6 +21,9 @@ permissions:
 
 jobs:
   report:
+    # The default, success(), is false once a run is cancelled, whatever the
+    # caller's own always() says; a cancelled run is one to report (CON-OBS-002).
+    if: always()
     # One writer per issue title, so two quick failures cannot both open an issue. Job-level: a top-level group in a called workflow would share the caller's.
     concurrency:
       group: report-failure-${{ inputs.title }}
