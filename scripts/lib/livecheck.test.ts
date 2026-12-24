@@ -6,6 +6,7 @@ import {
   checkElevations,
   checkTopoData,
   checkAddress,
+  checkNearbyPhoto,
   checkMagic,
   checkTiff,
   expectArrayAt,
@@ -17,6 +18,7 @@ import {
   type ProbeResult,
 } from "./livecheck";
 import { ALLOWED_HOSTS } from "../sources/http";
+import replies from "../../src/lib/__fixtures__/commons-nearby.json";
 
 /**
  * Every probe is exercised offline against a real-shaped body AND against the
@@ -126,6 +128,24 @@ describe("expectArrayAt — the MediaWiki and SPARQL shape", () => {
     expect(expectArrayAt('{"query":{"geosearch":{}}}', "query.geosearch")).toMatchObject({
       state: "drift",
     });
+  });
+});
+
+describe("Commons nearby photo — none, where there are many, is drift (spec 19)", () => {
+  const check = checkNearbyPhoto(13.37, 77.68);
+
+  it("accepts the recorded reply for Nandi Hills", () => {
+    expect(check(JSON.stringify(replies.nandi.reply)).state).toBe("ok");
+  });
+
+  it("reports an empty answer as drift: that is what the missing namespace looked like", () => {
+    expect(check(JSON.stringify(replies.empty.reply)).state).toBe("drift");
+  });
+
+  it("reports 'too busy' as unverified, for both Commons probes", () => {
+    const busy = JSON.stringify(replies.busy.reply);
+    expect(check(busy).state).toBe("unverified");
+    expect(expectArrayAt(busy, "query.geosearch").state).toBe("unverified");
   });
 });
 

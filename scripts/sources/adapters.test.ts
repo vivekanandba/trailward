@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { busy } from "../../src/lib/__fixtures__/commons-nearby.json";
 
 /**
  * API contract tests for the source adapters (spec 41 §B / spec 02).
@@ -294,6 +295,7 @@ describe("Wikimedia Commons photos (spec 12)", () => {
             title: `File:${i}.jpg`,
             imageinfo: [
               {
+                mime: "image/jpeg",
                 thumburl: u,
                 url: u,
                 extmetadata: {
@@ -326,6 +328,50 @@ describe("Wikimedia Commons photos (spec 12)", () => {
   it("returns empty on failure rather than throwing into the build", async () => {
     fetchJson.mockRejectedValueOnce(new Error("503"));
     expect(await fetchNearbyPhotos(13, 77)).toEqual([]);
+  });
+
+  // HTTP 200, no `query`: read as an answer it says there are no photos (spec 31).
+  const noWait = async () => {};
+
+  it("asks again when Commons is too busy, on either call", async () => {
+    fetchJson
+      .mockResolvedValueOnce(busy.reply)
+      .mockResolvedValueOnce(geo("File:0.jpg"))
+      .mockResolvedValueOnce(busy.reply)
+      .mockResolvedValueOnce(info("https://x/a.jpg"));
+    expect(await fetchNearbyPhotos(13, 77, 2000, 3, noWait)).toHaveLength(1);
+  });
+
+  it("reports a Commons that stays too busy, rather than passing it off as no photos", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      fetchJson.mockResolvedValue(busy.reply);
+      expect(await fetchNearbyPhotos(13, 77, 2000, 3, noWait)).toEqual([]);
+      expect(fetchJson).toHaveBeenCalledTimes(3);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0][0]).toContain("cirrussearch-too-busy-error");
+      expect(warn.mock.calls[0][0]).toContain("13, 77");
+
+      // Any other error is a failure too, but asking again will not change it.
+      fetchJson.mockReset().mockResolvedValue({ error: { code: "badvalue" } });
+      expect(await fetchNearbyPhotos(13, 77, 2000, 3, noWait)).toEqual([]);
+      expect(fetchJson).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[1][0]).toContain("badvalue");
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("asks for the file type and enough files, and keeps the nearest first", async () => {
+    fetchJson
+      .mockResolvedValueOnce(geo("File:2.jpg", "File:0.jpg", "File:1.jpg"))
+      .mockResolvedValueOnce(info("https://x/0.jpg", "https://x/1.jpg", "https://x/2.jpg"));
+    const photos = await fetchNearbyPhotos(13, 77, 2000, 2);
+    expect(photos.map((p) => p.url)).toEqual(["https://x/2.jpg", "https://x/0.jpg"]);
+    const [near, files] = fetchJson.mock.calls.map(([u]) => new URL(u as string).searchParams);
+    // The nearest few may all be maps: ask for more than are wanted.
+    expect(near.get("gslimit")).toBe("20");
+    expect(files.get("iiprop")).toContain("mime"); // without it every file is dropped
   });
 
   it("fetchNearbyPhoto returns just the first, or undefined", async () => {
