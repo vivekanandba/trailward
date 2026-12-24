@@ -190,6 +190,14 @@ describe("sw.js install/activate (spec 43 §B)", () => {
     expect(h.skipWaitingCalls).toBe(1);
   });
 
+  it("answers WHICH_BUILD on the port it was given, without taking over", async () => {
+    const answers: string[] = [];
+    const port = { postMessage: (m: string) => answers.push(m) };
+    await fire(h, "message", { data: "WHICH_BUILD", ports: [port] });
+    expect(answers).toEqual(["dev"]); // the build replaces "dev" (scripts/lib/swStamp.ts)
+    expect(h.skipWaitingCalls).toBe(0);
+  });
+
   it("ignores any other message", async () => {
     await fire(h, "message", { data: "SOMETHING_ELSE" });
     await fire(h, "message", { data: undefined });

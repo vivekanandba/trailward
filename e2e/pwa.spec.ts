@@ -85,6 +85,102 @@ test.describe("manifest", () => {
   });
 });
 
+/** The build id a waiting worker reports, once one has finished installing. */
+async function waitingBuild(page: Page): Promise<string> {
+  await page.waitForFunction(
+    async () =>
+      (await navigator.serviceWorker.getRegistration())?.waiting?.state === "installed",
+    undefined,
+    { timeout: 20_000 },
+  );
+  // The app asked first, on the statechange that made this true, and a worker
+  // answers in order: once this resolves, the app has its answer.
+  return page.evaluate(async () => {
+    const reg = await navigator.serviceWorker.getRegistration();
+    const { port1, port2 } = new MessageChannel();
+    const answer = new Promise<string>((resolve) => (port1.onmessage = (e) => resolve(e.data)));
+    reg!.waiting!.postMessage("WHICH_BUILD", [port2]);
+    return answer;
+  });
+}
+
+const pageBuild = (page: Page) =>
+  page.locator('meta[name="trailward-build"]').getAttribute("content");
+
+/** Same worker, new URL: the browser installs it as an update, as a deploy would. */
+const deployWorker = (page: Page) =>
+  page.evaluate(async () => {
+    await navigator.serviceWorker.register("/trailward/sw.js?deploy=2");
+  });
+
+test.describe("update prompt (spec 43 §B)", () => {
+  const banner = (page: Page) => page.getByText("A new version of Trailward is ready.");
+
+  test("a first-time visitor is not told there is a new version", async ({ page }) => {
+    // Watched from before the app starts, so a prompt that came and went still
+    // counts; the first worker is only `waiting` for a moment.
+    await page.addInitScript(() => {
+      const seen = window as unknown as { sawBanner: boolean };
+      seen.sawBanner = false;
+      new MutationObserver(() => {
+        if (document.body?.textContent?.includes("A new version of Trailward")) {
+          seen.sawBanner = true;
+        }
+      }).observe(document, { childList: true, subtree: true });
+    });
+    await page.goto("");
+    await workerReady(page);
+    await expect(page.getByText("Skandagiri")).toBeVisible();
+    await expect(banner(page)).toHaveCount(0);
+    expect(
+      await page.evaluate(() => (window as unknown as { sawBanner: boolean }).sawBanner),
+    ).toBe(false);
+  });
+
+  test("the built worker and the page carry the same build id", async ({ page }) => {
+    // Unstamped, sw.js is the same bytes on every deploy and no update is found.
+    await page.goto("");
+    const id = await pageBuild(page);
+    expect(id).toMatch(/^[0-9a-f]{12}$/);
+    const worker = await (await page.request.get("sw.js")).text();
+    expect(worker).toContain(`const BUILD = "${id}";`);
+  });
+
+  test("a page already on the new build is not prompted", async ({ page }) => {
+    await page.goto("");
+    await workerReady(page);
+    await deployWorker(page);
+    expect(await waitingBuild(page)).toBe(await pageBuild(page));
+    await expect(banner(page)).toHaveCount(0);
+  });
+
+  test("a tab on the old build is prompted, and Reload brings the new one", async ({ page }) => {
+    // The first visit reaches the network, not a worker, so it can be given a
+    // page from an older build.
+    await page.route("**/trailward/", async (route) => {
+      const res = await route.fetch();
+      const html = await res.text();
+      const old = html.replace(/(name="trailward-build" content=")[^"]*/, "$1old");
+      expect(old).not.toBe(html);
+      await route.fulfill({ response: res, body: old });
+    });
+    await page.goto("");
+    expect(await pageBuild(page)).toBe("old");
+    await workerReady(page);
+    await page.unroute("**/trailward/");
+
+    await deployWorker(page);
+    await expect(banner(page)).toBeVisible();
+    await page.getByRole("button", { name: "Reload" }).click();
+    await expect(page.locator('meta[name="trailward-build"]')).not.toHaveAttribute(
+      "content",
+      "old",
+    );
+    await workerReady(page);
+    await expect(banner(page)).toHaveCount(0);
+  });
+});
+
 test.describe("service worker", () => {
   test("registers and becomes the controller", async ({ page }) => {
     await page.goto("");

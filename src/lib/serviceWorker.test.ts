@@ -24,6 +24,8 @@ function fakeRegistration(): Registration & {
   };
   const reg = {
     installing,
+    // An older worker is in charge, unless a test says this is a first visit.
+    active: {} as Registration["active"],
     waiting: null as Registration["waiting"],
     addEventListener: (_t: "updatefound", fn: () => void) => {
       updateFound = fn;
@@ -54,6 +56,8 @@ function env(over: Partial<SwEnvironment> = {}): SwEnvironment & {
     supported: true,
     whenIdle: (fn: () => void) => fn(),
     register: async () => fakeRegistration(),
+    pageBuild: undefined,
+    buildOf: async () => undefined,
     onUpdateReady: (apply) => updates.push(apply),
     onControllerChange: (fn) => {
       controllerChange = fn;
@@ -75,6 +79,9 @@ function env(over: Partial<SwEnvironment> = {}): SwEnvironment & {
     controllerChange?: () => void;
   };
 }
+
+/** Let the worker's answer about its build arrive. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("registerServiceWorker (spec 43 §B)", () => {
   it("registers in production and returns the registration", async () => {
@@ -130,16 +137,79 @@ describe("registerServiceWorker (spec 43 §B)", () => {
   });
 
   it("does NOT offer an update on the very first install", async () => {
-    // "installed" with nothing waiting is the first install — the user already
-    // has what it just cached, and a "new version" prompt would be a lie.
+    // A first worker passes through `waiting` too, on its way to active. This
+    // test used to say it did not, and every new visitor was told that "a new
+    // version" was ready. What marks a first install is that nothing is active.
     const reg = fakeRegistration();
+    reg.active = null;
     const e = env({ register: async () => reg });
     await registerServiceWorker(e, "/sw.js");
 
     reg.fireUpdateFound();
-    reg.setWaiting(false);
+    reg.setWaiting(true);
     reg.fireStateChange("installed");
     expect(e.updates).toHaveLength(0);
+  });
+
+  it("does NOT offer a first install to a second tab that finds it waiting", async () => {
+    const reg = fakeRegistration();
+    reg.active = null;
+    reg.setWaiting(true);
+    reg.installing!.state = "installed";
+    const e = env({ register: async () => reg });
+    await registerServiceWorker(e, "/sw.js");
+    expect(e.updates).toHaveLength(0);
+  });
+
+  it("offers a real update later in the same visit as the first install", async () => {
+    const reg = fakeRegistration();
+    reg.active = null;
+    const e = env({ register: async () => reg });
+    await registerServiceWorker(e, "/sw.js");
+    reg.setWaiting(true);
+    reg.fireStateChange("installed"); // the first install...
+    reg.setWaiting(false);
+    reg.active = {}; // ...takes charge
+    expect(e.updates).toHaveLength(0);
+
+    reg.fireUpdateFound();
+    reg.setWaiting(true);
+    reg.fireStateChange("installed");
+    expect(e.updates).toHaveLength(1);
+  });
+
+  it("does NOT offer a page the build it is already running", async () => {
+    // Navigations are network-first, so whoever opens the site after a deploy
+    // has the new page before the new worker finishes installing.
+    const reg = fakeRegistration();
+    reg.setWaiting(true);
+    const e = env({ register: async () => reg, pageBuild: "new", buildOf: async () => "new" });
+    await registerServiceWorker(e, "/sw.js");
+    await settle();
+    expect(e.updates).toHaveLength(0);
+  });
+
+  it("offers a tab still running the old build, once", async () => {
+    const reg = fakeRegistration();
+    const buildOf = vi.fn(async () => "new");
+    const e = env({ register: async () => reg, pageBuild: "old", buildOf });
+    await registerServiceWorker(e, "/sw.js");
+    reg.fireUpdateFound(); // a second tab, opened after the deploy, found it
+    reg.setWaiting(true);
+    reg.fireStateChange("installed");
+    reg.fireStateChange("installed");
+    await settle();
+    expect(buildOf).toHaveBeenCalledWith(reg.waiting);
+    expect(e.updates).toHaveLength(1);
+  });
+
+  it("offers the update when the worker does not say which build it is", async () => {
+    const reg = fakeRegistration();
+    reg.setWaiting(true);
+    const e = env({ register: async () => reg, pageBuild: "old", buildOf: async () => undefined });
+    await registerServiceWorker(e, "/sw.js");
+    await settle();
+    expect(e.updates).toHaveLength(1);
   });
 
   it("applies the update by asking the WAITING worker to skip waiting", async () => {
@@ -329,6 +399,43 @@ describe("browserEnvironment (the thin adapter)", () => {
       sw.listeners.forEach((fn) => fn());
       expect(called).toBe(2);
     });
+  });
+
+  it("reads the page's build from the shell, and has none in an unstamped one", () => {
+    withNavigator(fakeSw(), () => {
+      expect(browserEnvironment(() => {}).pageBuild).toBeUndefined();
+      const meta = document.createElement("meta");
+      meta.name = "trailward-build";
+      meta.content = "abc123";
+      document.head.append(meta);
+      expect(browserEnvironment(() => {}).pageBuild).toBe("abc123");
+      meta.remove();
+    });
+  });
+
+  it("asks a worker which build it is, and gives up on one that never answers", async () => {
+    let env!: ReturnType<typeof browserEnvironment>;
+    withNavigator(fakeSw(), () => {
+      env = browserEnvironment(() => {});
+    });
+    const asked: string[] = [];
+    const answers = {
+      postMessage: (msg: string, transfer?: Transferable[]) => {
+        asked.push(msg);
+        (transfer?.[0] as MessagePort).postMessage("abc123");
+      },
+    };
+    await expect(env.buildOf(answers)).resolves.toBe("abc123");
+    expect(asked).toEqual(["WHICH_BUILD"]);
+
+    vi.useFakeTimers();
+    try {
+      const silent = env.buildOf({ postMessage: () => {} });
+      await vi.advanceTimersByTimeAsync(3000);
+      await expect(silent).resolves.toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("passes the registration URL straight through", async () => {
