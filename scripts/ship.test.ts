@@ -37,8 +37,28 @@ case "$1 $2" in
     [ -n "\${FAKE_CHECKS_ERR:-}" ] && { echo "$FAKE_CHECKS_ERR" >&2; exit 1; }
     while [ $# -gt 0 ]; do [ "$1" = --jq ] && filter="$2"; shift; done
     jq -r "$filter" <<< "$FAKE_CHECKS"; exit ;;
-  "pr view") echo "PR #79  mergeable=MERGEABLE"; exit 0 ;;
-  "pr merge") echo merge >> "$log"; exit 0 ;;
+  "pr view")
+    case "$*" in
+      *headRefOid*)
+        # One head per read: the last of FAKE_HEADS is where the branch now is.
+        n=$(cat "$log.reads" 2>/dev/null || echo 0); echo $((n+1)) > "$log.reads"
+        heads=($FAKE_HEADS); [ "$n" -lt "\${#heads[@]}" ] || n=$((\${#heads[@]}-1))
+        echo "\${heads[$n]:-}" ;;
+      *"--json state "*)
+        [ -n "\${FAKE_STATE_FAIL:-}" ] && { echo "HTTP 502" >&2; exit 1; }
+        [ -e "$log" ] && grep -q "^merge" "$log" && echo MERGED || echo OPEN ;;
+      *) echo "PR #79  mergeable=MERGEABLE" ;;
+    esac
+    exit 0 ;;
+  "pr merge")
+    match=""
+    while [ $# -gt 0 ]; do [ "$1" = --match-head-commit ] && match="$2"; shift; done
+    # GitHub refuses when the head is not the one named; unnamed, it takes any.
+    heads=($FAKE_HEADS); now="\${heads[-1]}"
+    [ -n "\${FAKE_MERGE_REFUSED:-}" ] && { echo "Pull request is not mergeable" >&2; exit 1; }
+    [ -n "$match" ] && [ "$match" != "$now" ] && { echo "Head branch was modified" >&2; exit 1; }
+    echo "merge $now" >> "$log"
+    exit "\${FAKE_MERGE_RC:-0}" ;;
 esac
 [ "$1 $2" = "api graphql" ] || { echo "fake gh: unexpected $*" >&2; exit 2; }
 shift 2
@@ -83,6 +103,9 @@ function lastThreadOpen(): { pages: Page[]; id: string } {
 const checks = (...buckets: string[]) =>
   JSON.stringify(buckets.map((bucket, i) => ({ bucket, name: `job-${i}` })));
 
+const TESTED = "a".repeat(40);
+const PUSHED = "b".repeat(40);
+
 function ship(args: string[], extraEnv: Record<string, string> = {}) {
   const r = spawnSync("bash", [script, ...args], {
     env: {
@@ -91,6 +114,7 @@ function ship(args: string[], extraEnv: Record<string, string> = {}) {
       FAKE_LOG: log,
       FAKE_PAGES: join(dir, "pages.jsonl"),
       FAKE_CHECKS: checks("pass", "pass"),
+      FAKE_HEADS: TESTED,
       ...extraEnv,
     },
     encoding: "utf8",
@@ -145,7 +169,50 @@ describe("ship.sh review threads", () => {
     expect(ship(["unresolved", "79"]).stdout).toBe("0");
     const r = ship(["merge", "79"]);
     expect(r.status, r.stderr).toBe(0);
-    expect(logged()).toBe("merge\n");
+    expect(logged()).toBe(`merge ${TESTED}\n`);
+  });
+
+  it("refuses to merge when the head moved while its checks were read", () => {
+    serve(captured);
+    const r = ship(["merge", "79"], { FAKE_HEADS: `${TESTED} ${PUSHED}` });
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toMatch(/moved from a{40} to b{40}/);
+    expect(logged()).toBe("");
+  });
+
+  it("does not merge a commit pushed after the last look: gh is told which head was tested", () => {
+    serve(captured);
+    const r = ship(["merge", "79"], { FAKE_HEADS: `${TESTED} ${TESTED} ${PUSHED}` });
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toMatch(/was not merged: it is OPEN/);
+    expect(logged()).toBe("");
+  });
+
+  it("refuses to merge when the head cannot be read", () => {
+    serve(captured);
+    const r = ship(["merge", "79"], { FAKE_HEADS: "" });
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toMatch(/could not read the head commit/);
+    expect(logged()).toBe("");
+  });
+
+  // `--delete-branch` exits 1 when the branch is checked out in a worktree.
+  it("reports a merge that happened although gh exited 1 afterwards", () => {
+    serve(captured);
+    const r = ship(["merge", "79"], { FAKE_MERGE_RC: "1" });
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toContain("merged PR #79");
+    expect(r.stderr).toMatch(/the branch may still exist/);
+  });
+
+  it("fails when the merge failed, or cannot be read back", () => {
+    serve(captured);
+    const refused = ship(["merge", "79"], { FAKE_MERGE_REFUSED: "1" });
+    expect(refused.status).not.toBe(0);
+    expect(refused.stdout).not.toContain("merged");
+    const unread = ship(["merge", "79"], { FAKE_STATE_FAIL: "1" });
+    expect(unread.status).not.toBe(0);
+    expect(unread.stderr).toMatch(/check whether it merged/);
   });
 
   for (const bucket of ["fail", "pending", "cancel", "skipping"]) {

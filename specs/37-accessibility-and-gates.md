@@ -52,7 +52,9 @@ solved and this one had not.
   the data. A 403 or 429 on a listed link is not a recovery: it is carried into the next list, and
   the closing comment says how many links could not be checked (3,146 to 6,266 stood behind a bot
   wall in each run of December 2026). A 5xx or no answer is an outage: counted, and never the
-  reason a link is listed.
+  reason a link is listed. If the issue's list cannot be read back (more than 100 lines, or edited
+  by hand), it closes only on a run that verified every link. With thousands walled each week that
+  will not happen, so a person closes it.
   A link whose whole host vanished therefore shows only in the run summary.
 - **Per-directory coverage floors.** The global floor is diluted by data-heavy files; a new
   untested module in `src/lib` or `src/components` can land at 0% without moving it. Add
@@ -64,6 +66,8 @@ solved and this one had not.
   It compares the PR's merge commit with its first parent, so a stacked PR is judged against its
   own base, and it **fails** when it cannot compare: until 2026-12-24 CI's shallow clone held no
   `origin/main`, and it skipped, green, on every PR (`check-spec-discipline.test.ts`).
+  Known limit: if a stacked branch has merged `main` and its base has not, `main`'s changes count
+  as the PR's, so a `specs/` edit among them can satisfy the gate. Merge `main` into the base first.
 
 ## Edge cases & error states
 

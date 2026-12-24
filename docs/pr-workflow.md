@@ -76,6 +76,8 @@ the script only performs the mechanical, repeatable GitHub actions.
   runs validate-data, typecheck, unit tests, and e2e on every pull request, and
   `ship.sh merge` refuses unless every check passed. A cancelled or skipped
   check is not a pass (no job there is conditional), and neither is a PR with no
-  checks at all, or an error from `gh`: nothing says it was tested.
+  checks at all, or an error from `gh`: nothing says it was tested. It merges
+  only the commit whose checks it read, and reads the PR back to say whether it
+  merged, because `gh pr merge` can exit 1 after a merge that worked.
   Merging `main` then runs [`deploy.yml`](../.github/workflows/deploy.yml), which
   re-runs the same gates and redeploys the site.

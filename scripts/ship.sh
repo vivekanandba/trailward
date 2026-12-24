@@ -141,6 +141,14 @@ cmd_approve() {
   fi
 }
 
+# The PR's head commit, or stop: an empty answer must never compare as equal.
+pr_head() {
+  local sha
+  sha="$(gh pr view "$1" --json headRefOid --jq .headRefOid)" || sha=""
+  [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || die "could not read the head commit of PR #$1"
+  echo "$sha"
+}
+
 cmd_merge() {
   local num; num="$(pr_number "${1:-}")"
   local unresolved; unresolved="$(cmd_unresolved "$num")"
@@ -150,14 +158,28 @@ cmd_merge() {
   # check, so a run whose checks were all cancelled or skipped exits 0. A skipped
   # check is refused too: no CI job here is conditional, so a skip means something
   # was not tested. gh's own error goes to stderr, above ours.
-  local checks bad
+  # The head is read on both sides of the checks, and gh merges only that head:
+  # a push in between would otherwise be merged, and deployed, untested.
+  local sha head checks bad
+  sha="$(pr_head "$num")" || exit 1
   checks="$(gh pr checks "$num" --json bucket,name --jq '.[] | "\(.bucket)\t\(.name)"')" \
     || die "refusing to merge: could not read a check result for PR #$num (none reported, or gh failed)"
   [ -n "$checks" ] || die "refusing to merge: no check has reported on PR #$num, so nothing was tested"
   bad="$(awk -F'\t' '$1 != "pass"' <<< "$checks")"
   [ -z "$bad" ] || die "refusing to merge: these checks did not pass:"$'\n'"$bad"
-  gh pr merge "$num" --squash --delete-branch
-  echo "merged PR #$num"
+  head="$(pr_head "$num")" || exit 1
+  [ "$head" = "$sha" ] \
+    || die "refusing to merge: PR #$num moved from $sha to $head while its checks were read"
+
+  # gh's exit code is not the outcome: with the branch checked out in a worktree
+  # it merges, fails to delete the branch, and exits 1. Read the state back.
+  local rc=0 state
+  gh pr merge "$num" --squash --delete-branch --match-head-commit "$sha" || rc=$?
+  state="$(gh pr view "$num" --json state --jq .state)" \
+    || die "gh pr merge exited $rc and PR #$num could not be read back: check whether it merged"
+  [ "$state" = "MERGED" ] || die "PR #$num was not merged: it is $state (gh pr merge exited $rc)"
+  echo "merged PR #$num at $sha"
+  [ "$rc" -eq 0 ] || echo "ship: merged, but gh exited $rc afterwards (above); the branch may still exist" >&2
 }
 
 case "${1:-}" in
