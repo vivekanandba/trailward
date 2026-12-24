@@ -44,7 +44,9 @@ What survives is scored for ruggedness and obscurity, and placed on the map.
 
 Most pins carry that badge, and it is meant literally. Elevation, slope and relief are
 computed from a 30-metre elevation model and can be wrong on small features. A season is
-derived from rainfall, not from local knowledge. A detected peak may sit on private land, in a
+derived from rainfall, not from local knowledge, so high in the north, where snow decides, we
+give none. An estimated difficulty comes from slope alone, so summits at 3,500 metres or higher
+are not graded. A detected peak may sit on private land, in a
 restricted zone, or behind a route nobody has walked in years.
 
 **Check locally before you set out.** Trailward tells you a hill is there and what the terrain

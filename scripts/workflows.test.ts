@@ -12,6 +12,7 @@ const dir = resolve(__dirname, "../.github/workflows");
 
 interface Job {
   "runs-on"?: unknown;
+  uses?: string;
   steps?: {
     id?: string;
     run?: string;
@@ -95,7 +96,10 @@ describe("Playwright jobs run on one pinned image (spec 42 §E)", () => {
     // Pinning only the Playwright jobs left the deploy's build on whatever
     // ubuntu-latest became that week.
     const image = playwrightJobs[0].job["runs-on"];
-    const shipping = jobs.filter((j) => j.file === "ci.yml" || j.file === "deploy.yml");
+    // A job that calls a reusable workflow has no image of its own.
+    const shipping = jobs
+      .filter((j) => j.file === "ci.yml" || j.file === "deploy.yml")
+      .filter((j) => j.job.uses === undefined);
     expect(shipping.filter((j) => j.job["runs-on"] !== image).map((j) => j.id)).toEqual([]);
   });
 
@@ -275,6 +279,45 @@ describe("Playwright jobs run on one pinned image (spec 42 §E)", () => {
       const perms = (wf as { permissions?: Record<string, string> }).permissions ?? {};
       expect(perms.actions, `${f} may dispatch the deploy`).toBe("write");
     }
+  });
+
+  it("a refresh that missed a region lands what it has, then ends red (spec 10)", () => {
+    const steps = (jobs.find((j) => j.id === "refresh-data.yml:refresh")?.job.steps ?? []) as {
+      id?: string;
+      run?: string;
+      if?: string;
+      "continue-on-error"?: unknown;
+    }[];
+    const at = (re: RegExp) => steps.findIndex((st) => re.test(st.run ?? ""));
+    const discovery = steps[at(/^npm run build:discovery$/)];
+    expect(discovery?.id).toBe("discovery");
+    const gate = steps.findIndex((st) => /outputs\.regions/.test(st.if ?? ""));
+    // != 'complete', so a missing output is red too. Last, after the landing and
+    // the publish, so failing discards no region that worked.
+    expect(steps[gate]?.if).toBe("steps.discovery.outputs.regions != 'complete'");
+    expect(steps[gate]?.run).toMatch(/^exit 1$/m);
+    expect(steps[gate]?.["continue-on-error"]).toBeUndefined();
+    expect(gate).toBe(steps.length - 1);
+    expect(at(/check:refresh$/)).toBeLessThan(at(/push-data\.sh/));
+    expect(at(/push-data\.sh/)).toBeLessThan(at(/gh workflow run deploy\.yml/));
+  });
+
+  it("a failed deploy is reported, whichever job failed; a superseded one is not (spec 09)", () => {
+    const { report, others } = (() => {
+      const wf = load(readFileSync(resolve(dir, "deploy.yml"), "utf8")) as {
+        jobs: Record<string, Record<string, unknown>>;
+      };
+      const { "report-failure": report, ...rest } = wf.jobs;
+      return { report, others: Object.keys(rest) };
+    })();
+    expect(report?.uses).toBe("./.github/workflows/report-failure.yml");
+    expect([...(report.needs as string[])].sort()).toEqual(others.sort());
+    expect(report.if).toBe("${{ !cancelled() && github.ref == 'refs/heads/main' }}");
+    expect(report.permissions).toEqual({ contents: "read", issues: "write" });
+    // A failed gate leaves verify-deploy skipped, which the reporter ignores.
+    expect((report.with as { result: string }).result).toMatch(
+      /^\$\{\{ contains\(needs\.\*\.result, 'failure'\) && 'failure' \|\|/,
+    );
   });
 
   it("CI runs the named e2e scripts, never `npm run e2e -- <flags>`", () => {

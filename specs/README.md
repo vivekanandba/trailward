@@ -78,6 +78,7 @@ Verification section whose claims exist as tests.
 | [42-live-contracts-and-delivery](./42-live-contracts-and-delivery.md) | Live source contracts, the delivery path, journeys                 |
 | [43-pwa](./43-pwa.md)                                                 | Manifest and service worker: provable, installable, offline-honest |
 | [44-delight](./44-delight.md)                                         | Delight: five rules, a surface register; R1 structured-data url    |
+| [46-high-altitude](./46-high-altitude.md)                             | No computed grade or season above sourced altitude cut-offs        |
 
 ## Glossary
 
