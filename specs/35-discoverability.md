@@ -92,7 +92,7 @@ a lockfile:
 **Each page contains** the trek name and elevation as a real `<h1>`, the fact table the detail
 panel shows (difficulty, best season, ground cover, relief/slope/prominence, nearest town),
 the historical note when present with its 1908-gazetteer citation, the photo with its required
-attribution, source links, and the map deep-link.
+attribution, source links, and the map deep-link. Grade and season follow spec 46 up high.
 
 ## D. Structured data
 

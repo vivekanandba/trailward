@@ -87,3 +87,30 @@ describe("TrekList photos (spec 06 — photo renditions)", () => {
     expect(img).toHaveAttribute("loading", "lazy");
   });
 });
+
+describe("TrekList and high summits (spec 46)", () => {
+  it("says how many a difficulty filter left out, even when nothing is left", () => {
+    const { rerender } = render(<TrekList {...props} loading={false} empty ungradedHidden={12} />);
+    expect(screen.getByText(/^12 summits at 3,500 m or higher left out/)).toBeInTheDocument();
+    rerender(<TrekList {...props} loading={false} empty ungradedHidden={0} />);
+    expect(screen.queryByText(/left out/)).not.toBeInTheDocument();
+  });
+
+  it("names the reason in the row instead of a grade", () => {
+    const high = {
+      id: "h",
+      name: "High",
+      lat: 34,
+      lng: 77,
+      tier: "discovery" as const,
+      elevationM: 6081,
+      estimatedDifficulty: "Easy" as const,
+      sources: [],
+      verified: false,
+      cityId: "bangalore",
+    };
+    render(<TrekList {...props} loading={false} treks={[high]} />);
+    expect(screen.getByText(/Not graded: high altitude/)).toBeInTheDocument();
+    expect(screen.queryByText(/Easy/)).not.toBeInTheDocument();
+  });
+});
