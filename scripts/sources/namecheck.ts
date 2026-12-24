@@ -8,7 +8,7 @@
 import { distanceFrom } from "../../src/lib/distance";
 import { isComparable, sameName, splitNames } from "../lib/nameMatch";
 import { geonamesSummitsAll } from "./geonames";
-import { fetchJson, fetchText } from "./http";
+import { fetchJson } from "./http";
 import { fetchOverpass } from "./overpass";
 
 /** Records are looked for this far out; only nearer ones can count. */
@@ -71,7 +71,7 @@ export type Verdict =
   | { status: "could_not_check"; unreachable: string[] };
 
 const metres = (a: Pin, b: { lat: number; lng: number }): number =>
-  Math.round(distanceFrom(a, b) * 1000);
+  Math.round(distanceFrom({ id: "pin", name: "", ...a }, b) * 1000);
 
 /** Do two heights allow one summit? Undefined when either is unknown. */
 function heightsAgree(a?: number, b?: number): boolean | undefined {
@@ -392,7 +392,7 @@ const liveIO: NameCheckIO = {
   fetchJson: (url) => askAgainWhileBusy(() => fetchJson(url)),
   // A lookup this small answers in seconds or not at all.
   overpass: (query) =>
-    fetchOverpass(query, (url, opts) => fetchText(url, { ...opts, timeoutMs: 60_000, retries: 1 })),
+    fetchOverpass(query, (url, opts) => fetchJson(url, { ...opts, timeoutMs: 60_000, retries: 1 })),
   geonames: geonamesSummitsAll,
 };
 
