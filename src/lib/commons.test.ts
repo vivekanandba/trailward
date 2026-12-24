@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { commonsPhotoUrl, isPhoto, NEARBY_PHOTO_M, parseNearbyPhoto, wikiError } from "./commons";
+import {
+  authorText,
+  commonsPhotoUrl,
+  isPhoto,
+  NEARBY_PHOTO_M,
+  parseNearbyPhoto,
+  wikiError,
+} from "./commons";
 // Real replies, with where and when each was fetched (CON-COV-003).
 import replies from "./__fixtures__/commons-nearby.json";
 
@@ -71,6 +78,37 @@ describe("parseNearbyPhoto (recorded replies)", () => {
     ).toBeUndefined();
     const info = { ...page.imageinfo[0], extmetadata: {} };
     expect(parseNearbyPhoto(only({ ...page, imageinfo: [info] }), 13.37, 77.68)).toBeUndefined();
+  });
+});
+
+describe("authorText: only the author, or where to find them", () => {
+  const page = Object.values(replies.savandurga.reply.query.pages)[0];
+  const raw = page.imageinfo[0].extmetadata.Artist.value;
+  const by = (value?: string) =>
+    authorText({ imageinfo: [{ extmetadata: { Artist: { value } } }] });
+
+  it("drops the place template some imports leave in the author field (recorded)", () => {
+    expect(raw).toContain("Depicted place:");
+    expect(authorText(page)).toBe("Firos AK");
+    const at = page.coordinates[0];
+    expect(parseNearbyPhoto(replies.savandurga.reply, at.lat, at.lon)?.attribution).toContain(
+      "10446427” by Firos AK, CC",
+    );
+  });
+
+  it("points to the file page when it cannot tell what is the author", () => {
+    // Anything after the place, or no paragraph before it, might be a credit.
+    expect(by(`${raw} Photo: A. Person`)).toBe("the author named on the file page");
+    expect(by(raw.replace("</p>", ""))).toBe("the author named on the file page");
+    expect(by(raw.replace("Firos AK", ""))).toBe("the author named on the file page");
+    expect(by("Please credit me. ".repeat(20))).toBe("the author named on the file page");
+  });
+
+  it("leaves every other credit exactly as it is", () => {
+    const long = "Earth Science and Remote Sensing Unit, NASA Johnson Space Center";
+    expect(by(`<a href="//x">${long}</a>`)).toBe(long);
+    expect(by("<p>A &amp; B</p> (C)")).toBe("A & B (C)");
+    expect(by(undefined)).toBe("");
   });
 });
 

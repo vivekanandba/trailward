@@ -93,6 +93,23 @@ export function metaText(page: CommonsPage, field: string): string {
   return typeof value === "string" ? plainText(value) : "";
 }
 
+// Some iNaturalist imports leave this template in the author field, after the
+// author's own paragraph. Matched whole: any other shape is not cut.
+const DEPICTED_PLACE =
+  /(<\/p>)\s*Depicted place:[^<]*\(<span class="plainlinks[^>]*><a [^>]*geohack\.toolforge\.org[^>]*>(?:(?!<\/a>)[^])*<\/a><\/span>\)\s*$/;
+// Longer is a message to reusers, not a name (one baked credit is 400 characters).
+const LONGEST_NAME = 120;
+
+/** Who to credit: the author alone, or where the author is named when unclear. */
+export function authorText(page: CommonsPage): string {
+  const raw = page.imageinfo?.[0]?.extmetadata?.Artist?.value;
+  if (typeof raw !== "string" || !raw) return "";
+  const name = plainText(raw.replace(DEPICTED_PLACE, "$1"));
+  return name && name.length <= LONGEST_NAME && !name.includes("Depicted place:")
+    ? name
+    : "the author named on the file page";
+}
+
 /** A geotag is rarely good to better than this, so no finer figure is shown. */
 function awayText(metres: number): string {
   if (metres < 50) return "within 50 m";
@@ -120,7 +137,7 @@ export function parseNearbyPhoto(json: unknown, lat: number, lng: number): TrekI
     const metres = distanceFrom(here, { lat: at.lat, lng: at.lon }) * 1000;
     if (metres > NEARBY_PHOTO_M || (best && metres >= best.metres)) continue;
     const title = page.title.replace(/^File:/, "").replace(/\.\w+$/, "");
-    const artist = metaText(page, "Artist");
+    const artist = authorText(page);
     const credit = `“${title}”${artist ? ` by ${artist}` : ""}, ${licence}`;
     const source = `Wikimedia Commons${info?.descriptionurl ? ` ${info.descriptionurl}` : ""}`;
     best = {

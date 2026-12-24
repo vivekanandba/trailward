@@ -64,6 +64,11 @@ describe("parseCommonsImages (multi-title imageinfo)", () => {
     expect(parseCommonsImages(replies.orbit.reply)).toEqual([]);
   });
 
+  it("credits the author without the place template (recorded reply)", () => {
+    const [img] = parseCommonsImages(replies.savandurga.reply);
+    expect(img.attribution).toMatch(/^Firos AK, CC BY 4\.0 — Wikimedia Commons https:/);
+  });
+
   it("parseCommonsImageInfo returns the first image", () => {
     expect(parseCommonsImageInfo(info)?.url).toContain("thumb.jpg");
     expect(parseCommonsImages({})).toEqual([]);

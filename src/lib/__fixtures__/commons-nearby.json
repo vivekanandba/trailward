@@ -1,5 +1,5 @@
 {
-  "_about": "Verbatim replies from the Wikimedia Commons API (commons.wikimedia.org/w/api.php), fetched 2026-12-24 from the fleet VM with the URL recorded beside each. 'nandi' and 'empty' are whole; 'hampi' (20 pages) and 'orbit' (6) keep only the pages named in 'kept', unedited. 'busy' came back with HTTP 200.",
+  "_about": "Verbatim replies from the Wikimedia Commons API (commons.wikimedia.org/w/api.php), fetched 2026-12-24 from the fleet VM with the URL recorded beside each. 'nandi' and 'empty' are whole; 'hampi' (20 pages), 'orbit' (6) and 'savandurga' (10) keep only the pages named in 'kept', unedited. 'busy' came back with HTTP 200.",
   "nandi": {
     "url": "https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=geosearch&ggsnamespace=6&ggscoord=13.37|77.68&ggsradius=1000&ggslimit=20&prop=imageinfo|coordinates&colimit=20&iiprop=url|mime|extmetadata&iiextmetadatafilter=Artist|LicenseShortName|Categories&iiurlwidth=800",
     "when": "2026-12-24T18:38:21Z",
@@ -1429,6 +1429,71 @@
         "*": "See https://commons.wikimedia.org/w/api.php for API usage. Subscribe to the mediawiki-api-announce mailing list at &lt;https://lists.wikimedia.org/postorius/lists/mediawiki-api-announce.lists.wikimedia.org/&gt; for notice of API deprecations and breaking changes."
       },
       "servedby": "mw-api-ext.eqiad.main-7b4fc54475-cn2b8"
+    }
+  },
+  "savandurga": {
+    "url": "https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=geosearch&ggsnamespace=6&ggscoord=12.9194|77.2925&ggsradius=1000&ggslimit=20&prop=imageinfo|coordinates&colimit=20&iiprop=url|mime|extmetadata&iiextmetadatafilter=Artist|LicenseShortName|Categories&iiurlwidth=800",
+    "when": "2026-12-24T20:34:27Z",
+    "kept": ["File:Gomalia elma albofasciata - inat 10446427.jpg"],
+    "reply": {
+      "batchcomplete": "",
+      "query": {
+        "pages": {
+          "110641905": {
+            "pageid": 110641905,
+            "ns": 6,
+            "title": "File:Gomalia elma albofasciata - inat 10446427.jpg",
+            "index": 4,
+            "imagerepository": "local",
+            "imageinfo": [
+              {
+                "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/Gomalia_elma_albofasciata_-_inat_10446427.jpg/960px-Gomalia_elma_albofasciata_-_inat_10446427.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+                "thumbwidth": 800,
+                "thumbheight": 792,
+                "responsiveUrls": {
+                  "2": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/Gomalia_elma_albofasciata_-_inat_10446427.jpg/1920px-Gomalia_elma_albofasciata_-_inat_10446427.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+                },
+                "thumbattribs": {
+                  "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/Gomalia_elma_albofasciata_-_inat_10446427.jpg/960px-Gomalia_elma_albofasciata_-_inat_10446427.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+                  "decoding": "async",
+                  "loading": "lazy",
+                  "width": 800,
+                  "height": 792,
+                  "srcset": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/Gomalia_elma_albofasciata_-_inat_10446427.jpg/1920px-Gomalia_elma_albofasciata_-_inat_10446427.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail 2x"
+                },
+                "url": "https://upload.wikimedia.org/wikipedia/commons/a/aa/Gomalia_elma_albofasciata_-_inat_10446427.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+                "descriptionurl": "https://commons.wikimedia.org/wiki/File:Gomalia_elma_albofasciata_-_inat_10446427.jpg",
+                "descriptionshorturl": "https://commons.wikimedia.org/wiki/Special:Redirect/page/110641905",
+                "extmetadata": {
+                  "Categories": {
+                    "value": "Gomalia elma|Media from iNaturalist|INaturalist images reviewed by iNaturalistReviewBot|Files with coordinates missing SDC location of creation|Hesperiidae of Karnataka|India photographs taken on 2017-09-10|Lepidoptera of Bengaluru South district",
+                    "source": "commons-categories",
+                    "hidden": ""
+                  },
+                  "Artist": {
+                    "value": "<p>Firos AK\n</p>\nDepicted place:  Savandurga Hill, Karnataka  (<span class=\"plainlinks nourlexpansion\"><a class=\"external text\" href=\"https://geohack.toolforge.org/geohack.php?pagename=File:Gomalia_elma_albofasciata_-_inat_10446427.jpg&amp;params=12.9205893_N_77.2944334_E_type:landmark\"><span class=\"geo-default\"><span class=\"geo-dms\" title=\"Maps, aerial photos, and other data for this location\"><span class=\"latitude\">12°55′14″N</span> <span class=\"longitude\">77°17′40″E</span></span><span class=\"geo-multi-punct\">﻿ / ﻿</span></span><span class=\"geo-nondefault\"><span class=\"geo-dec\" title=\"Maps, aerial photos, and other data for this location\">12.9205893°N 77.2944334°E</span><span style=\"display:none\">﻿ / <span class=\"geo\">12.9205893; 77.2944334</span></span></span></a></span>)",
+                    "source": "commons-desc-page"
+                  },
+                  "LicenseShortName": {
+                    "value": "CC BY 4.0",
+                    "source": "commons-desc-page",
+                    "hidden": ""
+                  }
+                },
+                "mime": "image/jpeg"
+              }
+            ],
+            "coordinates": [
+              {
+                "lat": 12.9205893,
+                "lon": 77.2944334,
+                "primary": "",
+                "globe": "earth"
+              }
+            ]
+          }
+        }
+      }
     }
   }
 }

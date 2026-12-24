@@ -4,9 +4,9 @@
  * attribution — the best free source of pictures for otherwise-undocumented
  * places. parse* are pure; fetchNearbyPhoto is the best-effort network wrapper.
  */
-import { isPhoto, metaText, plainText, type CommonsPage } from "../../src/lib/commons";
+import { authorText, isPhoto, metaText, wikiError, type CommonsPage } from "../../src/lib/commons";
 import type { TrekImage } from "../../src/lib/trek";
-import { fetchJson } from "./http";
+import { fetchJson, sleep } from "./http";
 
 interface GeoSearchResponse {
   query?: { geosearch?: unknown };
@@ -25,23 +25,12 @@ interface ImageInfoResponse {
   query?: { pages?: Record<string, unknown> | unknown[] };
 }
 
-function imageFromPage(page: { imageinfo?: unknown[] }): TrekImage | undefined {
-  const info = page?.imageinfo?.[0] as
-    | {
-        url?: unknown;
-        thumburl?: unknown;
-        descriptionurl?: unknown;
-        extmetadata?: Record<string, { value?: unknown }>;
-      }
-    | undefined;
+function imageFromPage(page: CommonsPage): TrekImage | undefined {
+  const info = page.imageinfo?.[0];
   const src = (typeof info?.thumburl === "string" && info.thumburl) || info?.url;
   if (typeof src !== "string") return undefined;
   const page_ = typeof info?.descriptionurl === "string" ? info.descriptionurl : undefined;
-  const artistRaw = info?.extmetadata?.Artist?.value;
-  const licenseRaw = info?.extmetadata?.LicenseShortName?.value;
-  const artist = typeof artistRaw === "string" ? plainText(artistRaw) : "";
-  const license = typeof licenseRaw === "string" ? plainText(licenseRaw) : "";
-  const who = [artist, license].filter(Boolean).join(", ");
+  const who = [authorText(page), metaText(page, "LicenseShortName")].filter(Boolean).join(", ");
   const credit = `${who ? `${who} — ` : ""}Wikimedia Commons${page_ ? ` ${page_}` : ""}`;
   return { url: src, attribution: credit.trim() };
 }
@@ -67,20 +56,32 @@ export function parseCommonsImageInfo(json: unknown): TrekImage | undefined {
   return parseCommonsImages(json)[0];
 }
 
-/**
- * A CC-licensed Commons photo geotagged within `radiusM` of a point, or
- * undefined. Two calls: geosearch (nearest file), then imageinfo (url + credit).
- * Any failure or "no photo" returns undefined — never throws.
- */
+// Commons answered "search is too busy" to about 4 in 10 requests on 2026-12-24.
+const ATTEMPTS = 3;
+const BUSY_WAIT_MS = 2000;
+
+/** Ask Commons, reading the error it sends with HTTP 200 (spec 31). */
+async function askCommons(url: string, wait: (ms: number) => Promise<void>): Promise<unknown> {
+  for (let attempt = 1; ; attempt++) {
+    const reply = await fetchJson(url);
+    const error = wikiError(reply);
+    if (!error) return reply;
+    if (!error.busy || attempt === ATTEMPTS) throw new Error(`Commons said ${error.code}`);
+    await wait(BUSY_WAIT_MS * attempt);
+  }
+}
+
 /**
  * Up to `limit` nearby CC-licensed Commons photos (a gallery). Two calls:
- * geosearch (nearest files), then ONE multi-title imageinfo. Empty on failure.
+ * geosearch (nearest files), then ONE multi-title imageinfo. A failure
+ * is reported and returns none, so one lookup cannot lose a region (spec 31).
  */
 export async function fetchNearbyPhotos(
   lat: number,
   lng: number,
   radiusM = 3000,
   limit = 3,
+  wait = sleep,
 ): Promise<TrekImage[]> {
   try {
     const coord = encodeURIComponent(`${lat}|${lng}`);
@@ -88,13 +89,14 @@ export async function fetchNearbyPhotos(
       `https://commons.wikimedia.org/w/api.php?action=query&list=geosearch` +
       `&gsnamespace=6&gscoord=${coord}&gsradius=${radiusM}&gslimit=20&format=json`;
     // All of them, not the first `limit`: the nearest may not be photographs.
-    const titles = parseCommonsFiles(await fetchJson(geo));
+    const titles = parseCommonsFiles(await askCommons(geo, wait));
     if (titles.length === 0) return [];
     const info =
       `https://commons.wikimedia.org/w/api.php?action=query&prop=imageinfo` +
       `&iiprop=url|mime|extmetadata&iiurlwidth=800&titles=${encodeURIComponent(titles.join("|"))}&format=json`;
-    return parseCommonsImages(await fetchJson(info), titles).slice(0, limit);
-  } catch {
+    return parseCommonsImages(await askCommons(info, wait), titles).slice(0, limit);
+  } catch (err) {
+    console.warn(`[commons] photo lookup at ${lat}, ${lng} failed: ${(err as Error).message}`);
     return [];
   }
 }

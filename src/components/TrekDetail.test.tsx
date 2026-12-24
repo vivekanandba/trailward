@@ -144,6 +144,32 @@ describe("TrekDetail lazy enrichment (spec 19)", () => {
     expect(screen.queryByText(/Looking for nearby photos/)).not.toBeInTheDocument();
   });
 
+  it("shows each source as it lands, while the photo is still being looked for", async () => {
+    liveEnrich.mockReturnValueOnce(new Promise(() => {}));
+    render(panel(at("gn-parts")));
+    const { onPart } = liveEnrich.mock.lastCall![2];
+    act(() => onPart({ nearestTown: "Kolar", failed: [] }));
+    expect(screen.getByText("Kolar")).toBeInTheDocument();
+    expect(screen.getByText(/Looking for nearby photos/)).toBeInTheDocument();
+  });
+
+  it("keeps a late answer off the next pin, and tells the lookup to stop", async () => {
+    let answer: (e: object) => void = () => {};
+    liveEnrich.mockReturnValueOnce(new Promise((done) => (answer = done)));
+    const { rerender } = render(panel(at("gn-left")));
+    const { onPart, signal } = liveEnrich.mock.lastCall![2];
+    expect(signal.aborted).toBe(false);
+    liveEnrich.mockReturnValueOnce(new Promise(() => {}));
+    rerender(panel(at("gn-next")));
+    expect(signal.aborted).toBe(true);
+    act(() => onPart({ nearestTown: "Part Town", failed: [] }));
+    expect(screen.queryByText("Part Town")).not.toBeInTheDocument();
+    await act(async () => answer({ nearestTown: "Late Town", failed: [] }));
+    expect(screen.queryByText("Late Town")).not.toBeInTheDocument();
+    // The next pin's own lookup is still going.
+    expect(screen.getByText(/Looking for nearby photos/)).toBeInTheDocument();
+  });
+
   it("does not fetch enrichment for a curated trek", () => {
     render(<TrekDetail trek={baseTrek} origin={origin} onClose={vi.fn()} />);
     expect(liveEnrich).not.toHaveBeenCalled();

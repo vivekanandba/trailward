@@ -407,16 +407,19 @@ export default function TrekDetail({
     let active = true;
     setLive(NOTHING_LIVE);
     setEnriching(true);
-    fetchLiveEnrichment(trek.lat, trek.lng)
+    const left = new AbortController();
+    const show = (e: LiveEnrichment) => active && setLive(e);
+    fetchLiveEnrichment(trek.lat, trek.lng, { onPart: show, signal: left.signal })
       .then((e) => {
         // A failed source is asked again next time, not remembered as "none".
         if (e.failed.length === 0) liveEnrichCache.set(trek.id, e);
-        if (active) setLive(e);
+        show(e);
       })
       .catch(() => {})
       .finally(() => active && setEnriching(false));
     return () => {
       active = false;
+      left.abort();
     };
   }, [trek.id, trek.lat, trek.lng, trek.tier]);
 

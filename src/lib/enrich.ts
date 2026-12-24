@@ -135,28 +135,45 @@ const BUSY_WAIT_MS = 2000;
 
 const coord = (lat: number, lng: number): string => `${lat}|${lng}`;
 
+interface LiveOptions {
+  /** Called as each source lands, with everything that has landed so far. */
+  onPart?: (soFar: LiveEnrichment) => void;
+  /** Aborted when the pin is left: nothing more is asked for, retries included. */
+  signal?: AbortSignal;
+  /** Injectable for tests, as is `wait`. */
+  getJson?: Fetcher;
+  wait?: (ms: number) => Promise<void>;
+}
+
 /**
  * Fetch a photo + summary + nearest town for a coordinate, live. Each source is
- * independent and best-effort, so one failing (or being empty) never blocks the
- * others. `getJson` and `wait` are injectable for tests.
+ * independent and best-effort, so one failing, slow or empty never holds up the
+ * others.
  */
 export async function fetchLiveEnrichment(
   lat: number,
   lng: number,
-  getJson: Fetcher = defaultFetch,
-  wait: (ms: number) => Promise<void> = pause,
+  { onPart, signal, getJson = defaultFetch, wait = pause }: LiveOptions = {},
 ): Promise<LiveEnrichment> {
-  const failed: LiveSource[] = [];
-  const fail = (source: LiveSource) => (): undefined => {
-    failed.push(source);
-    return undefined;
+  const out: LiveEnrichment = { failed: [] };
+  const land = async (source: LiveSource, answer: Promise<Partial<LiveEnrichment>>) => {
+    try {
+      Object.assign(out, await answer);
+    } catch {
+      out.failed.push(source);
+    }
+    onPart?.({ ...out, failed: [...out.failed] });
+  };
+  const ask: Fetcher = async (url) => {
+    if (signal?.aborted) throw new Error("the pin was left");
+    return getJson(url);
   };
   // MediaWiki says "too busy" with a 200, so read the body, and ask once more.
   const askWiki: Fetcher = async (url) => {
-    let reply = await getJson(url);
+    let reply = await ask(url);
     if (wikiError(reply)?.busy) {
       await wait(BUSY_WAIT_MS);
-      reply = await getJson(url);
+      reply = await ask(url);
     }
     const error = wikiError(reply);
     if (error) throw new Error(error.code);
@@ -180,38 +197,43 @@ export async function fetchLiveEnrichment(
     `https://en.wikivoyage.org/w/api.php?action=query&format=json&origin=*` +
     `&list=geosearch&gscoord=${coord(lat, lng)}&gsradius=5000&gslimit=1`;
 
-  const [image, highlights, nearestTown, wildlife, voyage] = await Promise.all([
-    askWiki(commonsPhotoUrl(lat, lng))
-      .then((j) => parseNearbyPhoto(j, lat, lng))
-      .catch(fail("photo")),
-    askWiki(wikiGeoUrl)
-      .then(parseWikiTitle)
-      .then((title) =>
-        title
-          ? getJson(
-              `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`,
-            )
-          : undefined,
-      )
-      .then((s) => (s ? parseWikiSummary(s) : undefined))
-      .catch(fail("summary")),
-    getJson(townUrl).then(parseNominatimTown).catch(fail("town")),
-    getJson(wildlifeUrl)
-      .then((j) => parseWildlife(j))
-      .catch(fail("wildlife")),
-    askWiki(voyageGeoUrl)
-      .then(parseVoyage)
-      .then(async (v) => {
-        if (!v) return undefined;
-        // Pull the article's first paragraph for a one-line practical summary.
-        const s = await getJson(
-          `https://en.wikivoyage.org/api/rest_v1/page/summary/${encodeURIComponent(v.title)}`,
-        ).catch(fail("voyage"));
-        const summary = s ? parseWikiSummary(s) : undefined;
-        return summary ? { ...v, summary } : v;
-      })
-      .catch(fail("voyage")),
-  ]);
+  const summaryOf = async (site: string, title: string): Promise<string | undefined> =>
+    parseWikiSummary(
+      await ask(`https://${site}.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`),
+    );
 
-  return { image, highlights, nearestTown, wildlife, voyage, failed };
+  const summary = async (): Promise<Partial<LiveEnrichment>> => {
+    const title = parseWikiTitle(await askWiki(wikiGeoUrl));
+    return { highlights: title && (await summaryOf("en.wikipedia", title)) };
+  };
+  const voyage = async (): Promise<Partial<LiveEnrichment>> => {
+    const guide = parseVoyage(await askWiki(voyageGeoUrl));
+    if (!guide) return {};
+    try {
+      // The article's first paragraph, for a one-line practical summary.
+      const text = await summaryOf("en.wikivoyage", guide.title);
+      return { voyage: text ? { ...guide, summary: text } : guide };
+    } catch {
+      out.failed.push("voyage"); // the guide still stands
+      return { voyage: guide };
+    }
+  };
+
+  await Promise.all([
+    land(
+      "photo",
+      askWiki(commonsPhotoUrl(lat, lng)).then((j) => ({ image: parseNearbyPhoto(j, lat, lng) })),
+    ),
+    land("summary", summary()),
+    land(
+      "town",
+      ask(townUrl).then((j) => ({ nearestTown: parseNominatimTown(j) })),
+    ),
+    land(
+      "wildlife",
+      ask(wildlifeUrl).then((j) => ({ wildlife: parseWildlife(j) })),
+    ),
+    land("voyage", voyage()),
+  ]);
+  return out;
 }
