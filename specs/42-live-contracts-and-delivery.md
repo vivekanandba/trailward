@@ -88,12 +88,13 @@ Leaflet's tiles at opacity 0, so every app screenshot also waits for opaque tile
 test by name when the app asks for a data file with no fixture. The trek page is rendered from
 the captured record by the build's own `renderTrekPage`. Photos are one flat image that loads,
 so the photo's place in the layout is captured. The photo pushes what follows below the fold of
-the two detail images: every fact on the phone, Ground cover, Night trek and the sun and rainfall
-cards on the desktop. `detail-facts` is the same detail scrolled to its first fact (on the phone
-with the sheet at its full snap), and the test asserts that all of those are in view before the
-capture; the sentences under the rainfall chart fit only on the phone's. The two static content pages are hand-written prose, which no refresh writes. A gate
-refuses a screenshot in any other spec file, or one that skips the captured records. Every other
-e2e test still reads the live data.
+the two detail images: every fact on the phone, Ground cover, Night trek and the sun and
+rainfall cards on the desktop. `detail-facts` is the same detail scrolled to its first fact (on
+the phone with the sheet at its full snap), and the test asserts that all of those are in view
+before the capture; the sentences under the rainfall chart fit only on the phone's. The two
+static content pages are hand-written prose, which no refresh writes. A gate refuses a
+screenshot in any other spec file, or one that skips the captured records. Every other e2e test
+still reads the live data.
 The fixtures are re-captured by hand, only when the shape of a record changes.
 
 Generated **in CI**, because a baseline produced anywhere else is not a gate — local font
