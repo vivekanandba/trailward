@@ -248,8 +248,9 @@ export default function App() {
   const prevOriginRef = useRef(origin);
   const poppingRef = useRef(false); // set while applying a browser back/forward
   // Set from "the panel was closed" until the Back that removes its entry has
-  // landed. The URL is not written meanwhile: it would hit the wrong entry.
-  const closingRef = useRef(false);
+  // landed: the timer that stops waiting for it. The URL is not written
+  // meanwhile: it would hit the wrong entry.
+  const closingRef = useRef<number>();
   const [settled, setSettled] = useState(0);
   useEffect(() => {
     if (closingRef.current) return;
@@ -270,14 +271,12 @@ export default function App() {
     const current: unknown = window.history.state;
     const ownEntry = (current as typeof PANEL_ENTRY | null)?.trekPanel === true;
     if (closing && ownEntry && !moved) {
-      closingRef.current = true;
-      window.history.back();
       // If that Back never lands, go on writing to the entry we are on.
-      window.setTimeout(() => {
-        if (!closingRef.current) return;
-        closingRef.current = false;
+      closingRef.current = window.setTimeout(() => {
+        closingRef.current = undefined;
         setSettled((n) => n + 1);
       }, URL_RETRY_MS);
+      window.history.back();
       return;
     }
     const keepsEntry = opening || ownEntry;
@@ -298,7 +297,8 @@ export default function App() {
       if (closingRef.current) {
         // Our own Back after a close: the view on screen stays as it is, with
         // any filters changed while the panel was open, and is written here.
-        closingRef.current = false;
+        window.clearTimeout(closingRef.current); // or it would end a later close early
+        closingRef.current = undefined;
         setSettled((n) => n + 1);
         return;
       }
@@ -704,7 +704,7 @@ export default function App() {
           </h1>
         </div>
         <div className="ml-auto w-full max-w-md sm:w-80">
-          <OriginSearch origin={origin} onPick={pickOrigin} />
+          <OriginSearch origin={origin} onPick={pickOrigin} picks={placePicks} />
         </div>
         {/* Feedback lives in GitHub Issues (spec 29) — prefilled, zero infra.
             On mobile it moves into the results sheet footer to keep one row. */}

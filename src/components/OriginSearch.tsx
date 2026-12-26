@@ -7,9 +7,11 @@ import { locateMe } from "../lib/locate";
 interface OriginSearchProps {
   origin: Origin;
   onPick(origin: Origin): void;
+  /** How many places have been chosen, by any control. */
+  picks?: { current: number };
 }
 
-export default function OriginSearch({ origin, onPick }: OriginSearchProps) {
+export default function OriginSearch({ origin, onPick, picks }: OriginSearchProps) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<GeocodeResult[]>([]);
   const [open, setOpen] = useState(false);
@@ -83,17 +85,13 @@ export default function OriginSearch({ origin, onPick }: OriginSearchProps) {
   // path (live discovery); handles denial/unsupported/timeout inline.
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
-  // The origin as it is now, not as it was when the fix was asked for.
-  const originNow = useRef(origin);
-  useEffect(() => {
-    originNow.current = origin;
-  }, [origin]);
   const locateAndPick = async () => {
     setLocating(true);
     setGeoError(null);
     try {
+      const before = picks?.current;
       const here = await locateMe();
-      if (originNow.current !== origin) return; // a place picked meanwhile wins (spec 34)
+      if (picks?.current !== before) return; // a place picked meanwhile wins (spec 34)
       onPick(here);
       setQuery("");
       setOpen(false);

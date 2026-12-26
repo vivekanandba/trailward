@@ -37,6 +37,11 @@ const setRadius = (km: number) =>
   fireEvent.change(screen.getByLabelText("Search radius in kilometres"), {
     target: { value: String(km) },
   });
+const back = async () => {
+  const popped = new Promise((r) => window.addEventListener("popstate", r, { once: true }));
+  window.history.back();
+  await act(async () => void (await popped));
+};
 const originBox = () => screen.getByLabelText("Search for an origin place");
 
 describe("a location that arrives late (spec 34)", () => {
@@ -102,6 +107,29 @@ describe("a location that arrives late (spec 34)", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Use my location" })[i]);
     await device.asked();
     fireEvent.click(screen.getByRole("button", { name: "Pune" }));
+    await device.answer();
+    expect(originBox()).toHaveAttribute("placeholder", expect.stringContaining("Pune"));
+  });
+
+  it("choosing the same place again also wins over the header pin", async () => {
+    const device = slowDevice("prompt");
+    render(<App />);
+    const pune = screen.getByRole("button", { name: "Pune" });
+    fireEvent.click(pune);
+    fireEvent.click(screen.getAllByRole("button", { name: "Use my location" })[0]);
+    await device.asked();
+    fireEvent.click(pune);
+    await device.answer();
+    expect(originBox()).toHaveAttribute("placeholder", expect.stringContaining("Pune"));
+  });
+
+  it("does not replace a place gone Back to while it was awaited", async () => {
+    window.history.pushState(null, "", "/?oid=pune&olat=18.52040&olng=73.85670&on=Pune");
+    window.history.pushState(null, "", "/");
+    const device = slowDevice("granted");
+    render(<App />);
+    await device.asked();
+    await back();
     await device.answer();
     expect(originBox()).toHaveAttribute("placeholder", expect.stringContaining("Pune"));
   });
@@ -185,12 +213,6 @@ describe("Back after a panel (spec 33)", () => {
   };
   const close = () => fireEvent.click(screen.getByRole("button", { name: "Close details" }));
   const closed = () => waitFor(() => expect(window.location.search).not.toContain("sel="));
-  const back = async () => {
-    const popped = new Promise((r) => window.addEventListener("popstate", r, { once: true }));
-    window.history.back();
-    await act(async () => void (await popped));
-  };
-
   /** Start on an entry of our own, so "where Back lands" is readable. */
   const start = async () => {
     window.history.pushState(null, "", "/?r=60");
@@ -244,5 +266,45 @@ describe("Back after a panel (spec 33)", () => {
     await back();
     expect(window.location.search).not.toContain("sel=");
     expect(window.location.search).not.toContain("r=60");
+  });
+
+  it("closing a peak opened by its link does not leave the page", async () => {
+    window.history.pushState(null, "", "/?r=60");
+    window.history.pushState(null, "", "/?sel=a");
+    const goBack = vi.spyOn(window.history, "back");
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Close details" }));
+    await closed();
+    expect(goBack).not.toHaveBeenCalled(); // the entry before it is not ours
+  });
+
+  it("goes on writing the URL when the Back never lands", async () => {
+    await start();
+    await open("Alpha Hill");
+    vi.useFakeTimers();
+    vi.spyOn(window.history, "back").mockImplementation(() => {});
+    close();
+    expect(window.location.search).toContain("sel=a");
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(window.location.search).not.toContain("sel=");
+  });
+
+  it("a second close a second after the first is still a close", async () => {
+    await start();
+    await open("Alpha Hill");
+    vi.useFakeTimers();
+    vi.spyOn(window.history, "back").mockImplementation(() => {});
+    const landed = () => act(() => void window.dispatchEvent(new PopStateEvent("popstate")));
+    close();
+    landed();
+    act(() => void vi.advanceTimersByTime(900));
+    fireEvent.click(screen.getAllByText("Beta Hill")[0]);
+    const entry = window.location.search; // what the second Back would restore
+    setRadius(50);
+    close();
+    act(() => void vi.advanceTimersByTime(200)); // past the first close's limit
+    window.history.replaceState(null, "", `/${entry.replace("&sel=b", "")}`);
+    landed();
+    expect(screen.getByLabelText("Search radius in kilometres")).toHaveValue("50");
   });
 });
