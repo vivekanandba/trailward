@@ -12,7 +12,7 @@
  * `break-word`, because only it lets a table cell shrink to fit (spec 35).
  */
 import { toDms } from "../../src/lib/coords";
-import { googleMapsDirectionsUrl } from "../../src/lib/directions";
+import { googleMapsDirectionsUrl, SUMMIT_UNKNOWN_NOTE } from "../../src/lib/directions";
 import { gradeLabel, gradeOf, NO_SEASON, seasonOf, seasonWithheld } from "../../src/lib/altitude";
 import type { Trek } from "../../src/lib/trek";
 import { absoluteUrl, jsonLdScript, trekJsonLd } from "../../src/lib/seo";
@@ -106,6 +106,11 @@ export function renderTrekPage(trek: Trek, slug: string, dataAsOf?: string): str
     row("Night trek", trek.nightTrek === true && "Popular"),
     row("Coordinates", `${trek.lat.toFixed(4)}, ${trek.lng.toFixed(4)}`),
     row("Coordinates (DMS)", toDms(trek.lat, trek.lng)),
+    row(
+      "Starting point",
+      trek.trailhead &&
+        `Parking at ${trek.trailhead.lat.toFixed(4)}, ${trek.trailhead.lng.toFixed(4)}`,
+    ),
   ]
     .filter(Boolean)
     .join("\n      ");
@@ -126,9 +131,10 @@ export function renderTrekPage(trek: Trek, slug: string, dataAsOf?: string): str
       </div>`
     : "";
 
-  const sources = trek.sources?.length
+  const cited = [...(trek.sources ?? []), ...(trek.trailhead ? [trek.trailhead.source] : [])];
+  const sources = cited.length
     ? `<h2>Sources</h2>
-      <ul>${trek.sources
+      <ul>${cited
         .map((s) => `<li><a href="${esc(s)}" rel="noopener noreferrer nofollow">${esc(s)}</a></li>`)
         .join("")}</ul>`
     : "";
@@ -161,6 +167,7 @@ export function renderTrekPage(trek: Trek, slug: string, dataAsOf?: string): str
       <table>
       ${facts}
       </table>
+      ${trek.summitUnknown ? `<p class="sub">${esc(SUMMIT_UNKNOWN_NOTE)}</p>` : ""}
       ${note}
       <p class="print-only">Directions: ${esc(googleMapsDirectionsUrl(trek))}</p>
       ${sources}

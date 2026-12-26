@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it, expect } from "vitest";
 import { pickVolumes } from "./build-gazetteer";
-import { pickTargets, matchHeritage } from "./build-hillfeatures";
+import { curatedTargets, pickTargets, matchHeritage } from "./build-hillfeatures";
 import { filterUnknown, buildIndiaMask, inIndia, isPlausibleSummit } from "./build-detect";
 import { isImplausibleTrek } from "./scrub-implausible";
 import {
@@ -85,6 +85,16 @@ describe("pickTargets (hill features)", () => {
     expect(ids).toContain("other");
     expect(ids).not.toContain("lo");
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe("curatedTargets (spec 48)", () => {
+  it("queries curated treks only, not what pickTargets adds", () => {
+    const treks = [
+      mk({ id: "cur", tier: "curated", verified: true, sources: ["https://x"] }),
+      mk({ id: "withPois", pois: [{ kind: "parking", lat: 13, lng: 77, distM: 10 }] }),
+    ];
+    expect(curatedTargets(treks).map((t) => t.id)).toEqual(["cur"]);
   });
 });
 

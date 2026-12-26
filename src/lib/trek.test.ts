@@ -214,3 +214,29 @@ describe("validateTrek: enrichment fields (specs 21/22/24)", () => {
     expect(validateTrek({ ...curated, heritage: 42 }).ok).toBe(false);
   });
 });
+
+describe("validateTrek — trailhead and unknown summit (spec 48)", () => {
+  const trailhead = { lat: 13.42, lng: 77.69, source: "https://www.openstreetmap.org/node/1" };
+
+  it("accepts a sourced trailhead and an honestly unknown summit", () => {
+    expect(validateTrek({ ...curated, trailhead }).ok).toBe(true);
+    expect(validateTrek({ ...curated, summitUnknown: true }).ok).toBe(true);
+  });
+
+  it.each([
+    ["no source", { lat: 13.42, lng: 77.69 }],
+    ["an empty source", { ...trailhead, source: "" }],
+    ["a latitude off the globe", { ...trailhead, lat: 113 }],
+    ["a longitude that is not a number", { ...trailhead, lng: "77" }],
+  ])("refuses a trailhead with %s, naming the field", (_why, bad) => {
+    const r = validateTrek({ ...curated, trailhead: bad });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toContain("'trailhead'");
+  });
+
+  it("refuses summitUnknown: false — a known summit simply leaves it out", () => {
+    const r = validateTrek({ ...curated, summitUnknown: false });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toContain("'summitUnknown'");
+  });
+});

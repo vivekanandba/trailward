@@ -120,6 +120,24 @@ describe("parseWikiSummary", () => {
     expect(info).toEqual({});
   });
 
+  it("takes a photo from Wikimedia's thumbnail host, as the API now sends large ones", () => {
+    // Captured 2026-12-24 from /api/rest_v1/page/summary/Savandurga. Rejecting
+    // the host cost six curated treks their photo when their seeds changed.
+    const url =
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/Savandurga_Hill_02.jpg/3840px-Savandurga_Hill_02.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail";
+    const info = parseWikiSummary({ extract: "x", originalimage: { source: url } });
+    expect(info.image).toEqual({
+      url,
+      attribution:
+        "Wikimedia Commons — https://commons.wikimedia.org/wiki/File:Savandurga_Hill_02.jpg",
+    });
+  });
+
+  it("does not take a photo from a host that only mentions Wikimedia", () => {
+    const source = "https://example.com/upload.wikimedia.org/thumb.wikimedia.org/x.jpg";
+    expect(parseWikiSummary({ originalimage: { source } }).image).toBeUndefined();
+  });
+
   it("skips a non-Commons image (can't attribute its license)", () => {
     const info = parseWikiSummary({
       extract: "x",

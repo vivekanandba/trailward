@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  assembleDataset,
   precomputeRegion,
   recomputeRegions,
   reportRegions,
@@ -652,5 +653,84 @@ describe("reportRegions (spec 10)", () => {
     reportRegions([], 5, out);
     expect(readFileSync(out, "utf8")).toBe("regions=complete\n");
     expect(error).not.toHaveBeenCalled();
+  });
+});
+
+describe("curated hills and their discovery twins (spec 48)", () => {
+  const rec = (id: string, lat: number, tier: Trek["tier"], more: Partial<Trek> = {}): Trek => ({
+    id,
+    name: id,
+    lat,
+    lng: 77.6,
+    tier,
+    sources: ["https://x"],
+    verified: tier === "curated",
+    ...more,
+  });
+  const KM = 1 / 111.195; // one kilometre of latitude, in degrees
+  const hill = rec("hill", 13, "curated");
+  const ids = (ts: Trek[]) => ts.map((t) => t.id);
+
+  it("drops a twin within 400 m and keeps a separate hill 500 m away", () => {
+    const near = rec("osm-near", 13 + 0.35 * KM, "discovery");
+    const other = rec("osm-other", 13 + 0.5 * KM, "discovery");
+    expect(ids(dedupeAgainstCurated([near, other], [hill]))).toEqual(["osm-other"]);
+  });
+
+  it("drops a reviewed twin however far its own source misplaced it", () => {
+    const far = rec("wd-1", 13 + 0.97 * KM, "discovery");
+    expect(dedupeAgainstCurated([far], [hill], { hill: ["wd-1"] })).toEqual([]);
+    expect(ids(dedupeAgainstCurated([far], [hill], { other: ["wd-1"] }))).toEqual(["wd-1"]);
+  });
+
+  it("with an unknown summit, drops only reviewed twins: a neighbour may be the real top", () => {
+    const vague = { ...hill, summitUnknown: true as const };
+    const twin = rec("osm-twin", 13, "discovery");
+    const top = rec("gn-top", 13 + 0.3 * KM, "discovery");
+    expect(ids(dedupeAgainstCurated([twin, top], [vague], { hill: ["osm-twin"] }))).toEqual([
+      "gn-top",
+    ]);
+  });
+
+  it("applies the rule to every discovery layer, so no source doubles a curated hill", () => {
+    const summit = (id: string, km: number) => ({
+      id,
+      name: id,
+      lat: 13 + km * KM,
+      lng: 77.6,
+    });
+    const out = assembleDataset({
+      curated: [hill],
+      osm: [rec("osm-1", 13, "discovery"), rec("osm-2", 14, "discovery")],
+      listed: [summit("near", 0.35), summit("far", 5)],
+      detected: [],
+      existing: [],
+      sameAs: {},
+    });
+    expect(ids(out)).toEqual(["hill", "osm-2", "gn-far"]);
+  });
+
+  it("carries what was baked for a dropped twin onto the curated record", () => {
+    const twin = rec("osm-1", 13, "discovery", { landCover: "Forest" });
+    const out = assembleDataset({
+      curated: [hill],
+      osm: [twin],
+      listed: [],
+      detected: [],
+      existing: [hill, twin],
+      sameAs: {},
+    });
+    expect(out).toHaveLength(1);
+    expect(out[0].landCover).toBe("Forest");
+  });
+
+  it("gives no terrain to an unknown summit, and removes what an earlier build left", async () => {
+    const stale = { ...hill, summitUnknown: true as const, reliefM: 15, terrainConfidence: 0 };
+    const [vague, known] = await enrichCuratedTerrain([stale, { ...hill, id: "b" }], async (pts) =>
+      pts.map((_, i) => (i % 9 === 0 ? 1000 : 800)),
+    );
+    expect(vague.reliefM).toBeUndefined();
+    expect(vague.terrainConfidence).toBeUndefined();
+    expect(known.reliefM).toBe(200);
   });
 });

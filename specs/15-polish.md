@@ -14,7 +14,8 @@ nearby **parking / drinking water / viewpoint**, so no extra request.
   (`amenity=parking|drinking_water`, `natural=spring`, `tourism=viewpoint`) within ~1.5 km.
 - Keep the **nearest of each kind**; store `pois?: { kind: "parking"|"water"|"viewpoint";
 lat: number; lng: number; distM: number }[]` on the Trek (validated). Detail shows Facts
-  ("Parking · ~800 m", "Water · ~1.2 km", "Viewpoint · ~400 m").
+  ("Parking · ~800 m", "Water · ~1.2 km", "Viewpoint · ~400 m"), each linked to its point
+  on Google Maps (spec 48).
 
 ## B. Photo gallery (data)
 

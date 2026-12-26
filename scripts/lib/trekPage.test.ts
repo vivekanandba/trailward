@@ -145,3 +145,27 @@ describe("renderTrekPage prints as a field card (spec 44 R5)", () => {
     expect(style).toMatch(/@media print\{[\s\S]*\.print-only\{display:block\}/);
   });
 });
+
+describe("renderTrekPage starting point (spec 48)", () => {
+  const trailhead = {
+    lat: 13.42408,
+    lng: 77.69168,
+    source: "https://www.openstreetmap.org/node/1",
+  };
+
+  it("shows the parking and prints directions to it, not to the summit", () => {
+    const out = renderTrekPage({ ...full, trailhead }, "skandagiri");
+    expect(out).toContain("<th>Starting point</th><td>Parking at 13.4241, 77.6917</td>");
+    expect(out).toContain("destination=13.42408%2C77.69168");
+    expect(out).not.toContain("destination=13.5021%2C77.6911");
+    expect(out).toContain('href="https://www.openstreetmap.org/node/1"');
+  });
+
+  it("has no starting-point row without one, and says when the summit is unknown", () => {
+    expect(html()).not.toContain("Starting point");
+    expect(html()).not.toContain("exact summit is not known");
+    expect(renderTrekPage({ ...full, summitUnknown: true }, "skandagiri")).toContain(
+      "The exact summit is not known",
+    );
+  });
+});

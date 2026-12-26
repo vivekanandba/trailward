@@ -644,3 +644,45 @@ describe("TrekDetail been there (spec 44 R16)", () => {
     expect(screen.queryByRole("button", { name: "Been there" })).not.toBeInTheDocument();
   });
 });
+
+describe("TrekDetail starting point (spec 48)", () => {
+  it("sends directions to the trailhead, links it, and says so", () => {
+    const trek: Trek = {
+      ...baseTrek,
+      trailhead: { lat: 13.42408, lng: 77.69168, source: "https://www.openstreetmap.org/node/1" },
+    };
+    render(<TrekDetail trek={trek} origin={origin} onClose={vi.fn()} />);
+    const href = screen.getByRole("link", { name: "Directions" }).getAttribute("href")!;
+    expect(new URL(href).searchParams.get("destination")).toBe("13.42408,77.69168");
+    const start = screen.getByRole("link", { name: /Parking on the map/ }).getAttribute("href")!;
+    expect(new URL(start).searchParams.get("query")).toBe("13.42408,77.69168");
+    expect(screen.getByText(/Directions go to the mapped parking\./)).toBeInTheDocument();
+    const cited = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
+    expect(cited).toContain("https://www.openstreetmap.org/node/1");
+  });
+
+  it("admits when it only knows the hill", () => {
+    render(<TrekDetail trek={baseTrek} origin={origin} onClose={vi.fn()} />);
+    expect(screen.getByText(/no starting point is recorded/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Parking on the map/ })).not.toBeInTheDocument();
+  });
+
+  it("links each nearby facility to its place on the map", () => {
+    const trek: Trek = {
+      ...baseTrek,
+      pois: [{ kind: "parking", lat: 11.1, lng: 78.2, distM: 640 }],
+    };
+    render(<TrekDetail trek={trek} origin={origin} onClose={vi.fn()} />);
+    const href = screen.getByRole("link", { name: /~640 m/ }).getAttribute("href")!;
+    expect(new URL(href).searchParams.get("query")).toBe("11.1,78.2");
+  });
+
+  it("says the pin is approximate only when the summit is unknown", () => {
+    const { rerender } = render(
+      <TrekDetail trek={{ ...baseTrek, summitUnknown: true }} origin={origin} onClose={vi.fn()} />,
+    );
+    expect(screen.getByText(/exact summit is not known/)).toBeInTheDocument();
+    rerender(<TrekDetail trek={baseTrek} origin={origin} onClose={vi.fn()} />);
+    expect(screen.queryByText(/exact summit is not known/)).not.toBeInTheDocument();
+  });
+});
