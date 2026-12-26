@@ -577,7 +577,7 @@ export default function TrekDetail({
       {onShowHidden && (
         <p
           data-print="hide"
-          className="border-b border-trail-100 bg-amber-50 px-4 py-2 text-xs text-amber-800 dark:border-slate-700 dark:bg-amber-500/10 dark:text-amber-200"
+          className="bg-amber-50 px-4 py-2 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-200"
         >
           Your filters hide this peak from the list and the map.{" "}
           <button type="button" onClick={onShowHidden} className="font-medium underline">

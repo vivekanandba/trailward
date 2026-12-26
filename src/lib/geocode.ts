@@ -28,7 +28,7 @@ export function parseGeocode(json: unknown): GeocodeResult[] {
 // India, west,north,east,south. A preference and not a fence: Nominatim ranks
 // places inside it first ("Salem" is Tamil Nadu's, not Oregon's) and still finds
 // London when nothing inside matches.
-const INDIA_VIEWBOX = "68,37.5,97.5,6";
+const INDIA = "&viewbox=68,37.5,97.5,6";
 
 // Policy: at most 1 request a second, and no repeating a query already answered.
 const MIN_GAP_MS = 1000;
@@ -63,29 +63,19 @@ export async function geocode(query: string, signal?: AbortSignal): Promise<Geoc
   }
   lastSent = Date.now();
 
-  const url =
-    `${NOMINATIM_URL}?q=${encodeURIComponent(q)}&format=jsonv2&limit=5` +
-    `&viewbox=${encodeURIComponent(INDIA_VIEWBOX)}`;
-  const stop = new AbortController();
-  const drop = () => stop.abort();
-  signal?.addEventListener("abort", drop);
-  let late = false;
-  const timer = setTimeout(() => {
-    late = true;
-    stop.abort();
-  }, GIVE_UP_MS);
+  const url = `${NOMINATIM_URL}?q=${encodeURIComponent(q)}&format=jsonv2&limit=5${INDIA}`;
   let body: unknown;
   try {
-    const res = await fetch(url, {
-      headers: { "Accept-Language": "en", "User-Agent": "Trailward/0.1 (trek map)" },
-      signal: stop.signal,
-    });
-    body = res.ok ? await res.json().catch(() => null) : null;
+    // Whichever comes first: an answer, or nothing within GIVE_UP_MS.
+    body = await Promise.race([
+      fetch(url, {
+        headers: { "Accept-Language": "en", "User-Agent": "Trailward/0.1 (trek map)" },
+        signal,
+      }).then((res) => (res.ok ? res.json().catch(() => null) : null)),
+      new Promise((r) => setTimeout(r, GIVE_UP_MS)),
+    ]);
   } catch {
-    if (!late) throw new Error("Couldn't reach place search — check your connection.");
-  } finally {
-    clearTimeout(timer);
-    signal?.removeEventListener("abort", drop);
+    throw new Error("Couldn't reach place search — check your connection.");
   }
   if (!Array.isArray(body)) {
     throw new Error("Place search isn't answering right now — try again in a minute.");

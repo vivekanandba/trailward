@@ -87,21 +87,6 @@ function PaletteDialog({ onClose, onChoose, loadIndex = defaultLoad }: PaletteDi
     document.getElementById(optionId(active))?.scrollIntoView?.({ block: "nearest" });
   }, [active]);
 
-  // Rows also move under a resting mouse, as results arrive or the arrows scroll
-  // the list, and the browser reports that as entering them. Only a pointer
-  // whose position changed is a person choosing a row.
-  useEffect(() => {
-    let last: string | undefined;
-    const onMove = (e: MouseEvent) => {
-      const at = `${e.clientX},${e.clientY}`;
-      const row = (e.target as Element).closest?.("[role=option]");
-      if (last && at !== last && row) setActive(Number(row.id.split("-").pop()));
-      last = at;
-    };
-    window.addEventListener("mousemove", onMove);
-    return () => window.removeEventListener("mousemove", onMove);
-  }, []);
-
   const results = index ? searchIndex(index, query) : [];
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.nativeEvent.isComposing) return; // the input method's keys, not ours
@@ -176,6 +161,10 @@ function PaletteDialog({ onClose, onChoose, loadIndex = defaultLoad }: PaletteDi
                 <button
                   type="button"
                   tabIndex={-1} // the arrow keys move between rows, not Tab
+                  // Rows also move under a resting mouse, as results arrive or the
+                  // arrows scroll the list, and browsers report that as a mouse
+                  // event with no movement. Only a real move chooses a row.
+                  onMouseMove={(m) => (m.movementX || m.movementY) && setActive(i)}
                   onClick={() => onChoose(e)}
                   className={`flex w-full items-baseline justify-between gap-3 px-4 py-2.5 text-left ${
                     i === active ? "bg-trail-50 dark:bg-slate-800" : ""

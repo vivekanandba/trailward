@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { createEvent, render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 import OriginSearch from "./OriginSearch";
 
 // Geocoding is network I/O; when the component asks, and what it does with the
@@ -149,6 +149,25 @@ describe("OriginSearch — geocode results and keyboard navigation (spec 03)", (
     fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
     expect(box).not.toHaveClass("sr-only");
     expect(geocode).toHaveBeenCalledTimes(1);
+  });
+
+  it("results appearing under a resting mouse do not choose a place", async () => {
+    geocode.mockResolvedValue(RESULTS);
+    render(<OriginSearch origin={origin} onPick={vi.fn()} />);
+    ask("manali");
+    const rows = await screen.findAllByRole("option");
+    const button = rows[1].querySelector("button")!;
+    // jsdom has no movementX, so say what a browser would.
+    const move = (movementX: number) => {
+      const e = createEvent.mouseMove(button);
+      Object.defineProperties(e, { movementX: { value: movementX }, movementY: { value: 0 } });
+      fireEvent(button, e);
+    };
+    fireEvent.mouseEnter(button);
+    move(0);
+    expect(rows[1]).toHaveAttribute("aria-selected", "false");
+    move(1);
+    expect(rows[1]).toHaveAttribute("aria-selected", "true");
   });
 
   it("does not search on the Enter that ends an input method's word", () => {

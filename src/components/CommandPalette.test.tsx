@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { render, screen, createEvent, fireEvent, cleanup, waitFor } from "@testing-library/react";
 import CommandPalette from "./CommandPalette";
 import type { IndexEntry } from "../lib/search";
 
@@ -115,14 +115,18 @@ describe("CommandPalette (spec 38)", () => {
     const input = await screen.findByRole("combobox");
     fireEvent.change(input, { target: { value: "a" } });
     const rows = await screen.findAllByRole("option");
-    const at = { clientX: 50, clientY: 300 };
-    // What a browser reports when rows appear or scroll under a still mouse.
-    fireEvent.mouseEnter(rows[2].querySelector("button")!, at);
-    fireEvent.mouseMove(rows[2], at);
+    const button = (i: number) => rows[i].querySelector("button")!;
+    // jsdom has no movementX, so say what a browser would.
+    const move = (i: number, movementX: number) => {
+      const e = createEvent.mouseMove(button(i));
+      Object.defineProperties(e, { movementX: { value: movementX }, movementY: { value: 0 } });
+      fireEvent(button(i), e);
+    };
+    // Rows that appear or scroll under a still mouse.
+    fireEvent.mouseEnter(button(2));
+    move(2, 0);
     expect(rows[0]).toHaveAttribute("aria-selected", "true");
-    fireEvent.mouseMove(rows[1], at);
-    expect(rows[0]).toHaveAttribute("aria-selected", "true");
-    fireEvent.mouseMove(rows[1].querySelector("button")!, { clientX: 50, clientY: 301 });
+    move(1, -1);
     expect(rows[1]).toHaveAttribute("aria-selected", "true");
   });
 

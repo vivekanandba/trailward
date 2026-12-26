@@ -10,6 +10,7 @@ interface OriginSearchProps {
   onPick(origin: Origin): void;
 }
 
+const SEARCHING = "Searching…";
 const DROPDOWN =
   "absolute z-[1200] mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-trail-200 bg-white shadow-lg dark:border-slate-600 dark:bg-slate-900";
 
@@ -17,9 +18,7 @@ export default function OriginSearch({ origin, onPick }: OriginSearchProps) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<GeocodeResult[]>([]);
   const [open, setOpen] = useState(false);
-  // What the last search came to; "idle" until the person asks for one.
-  const [status, setStatus] = useState<"idle" | "searching" | "answered" | "failed">("idle");
-  const [failure, setFailure] = useState("");
+  const [said, setSaid] = useState(""); // SEARCHING, or how the last search ended
   const [active, setActive] = useState(-1); // highlighted option for keyboard nav
   const boxRef = useRef<HTMLDivElement>(null);
 
@@ -29,7 +28,7 @@ export default function OriginSearch({ origin, onPick }: OriginSearchProps) {
   useEffect(() => {
     setResults([]);
     setActive(-1);
-    setStatus("idle");
+    setSaid("");
     return () => inFlight.current?.abort();
   }, [query]);
 
@@ -37,21 +36,15 @@ export default function OriginSearch({ origin, onPick }: OriginSearchProps) {
   const search = async () => {
     if (!query.trim()) return;
     setOpen(true);
-    if (status === "searching") return; // already asked: show that it was
+    if (said === SEARCHING) return; // already asked: show that it was
     const mine = new AbortController();
     inFlight.current = mine;
-    setStatus("searching");
-    try {
-      const found = await geocode(query, mine.signal);
-      if (mine.signal.aborted) return;
-      setResults(found);
-      setActive(-1);
-      setStatus("answered");
-    } catch (err) {
-      if (mine.signal.aborted) return;
-      setFailure((err as Error).message);
-      setStatus("failed");
-    }
+    setSaid(SEARCHING);
+    const found = await geocode(query, mine.signal).catch((err: Error) => err.message);
+    if (mine.signal.aborted) return;
+    if (typeof found === "string") return setSaid(found);
+    setResults(found);
+    setSaid(countOf(found.length) || "No place found.");
   };
 
   // Close the dropdown on outside click.
@@ -83,10 +76,12 @@ export default function OriginSearch({ origin, onPick }: OriginSearchProps) {
       setActive(-1);
       return;
     }
-    // Enter that only confirms an input method's word is not a request.
-    if (e.key === "Enter" && !(open && active >= 0) && !e.nativeEvent.isComposing) {
+    if (e.key === "Enter") {
+      // Enter that only confirms an input method's word is not a request.
+      if (e.nativeEvent.isComposing) return;
       e.preventDefault();
-      void search();
+      if (open && results[active]) pick(results[active]);
+      else void search();
       return;
     }
     if (results.length === 0) return;
@@ -97,9 +92,6 @@ export default function OriginSearch({ origin, onPick }: OriginSearchProps) {
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActive((i) => Math.max(i - 1, 0));
-    } else if (e.key === "Enter" && open && active >= 0) {
-      e.preventDefault();
-      pick(results[active]);
     }
   };
 
@@ -123,14 +115,6 @@ export default function OriginSearch({ origin, onPick }: OriginSearchProps) {
 
   const listboxId = "origin-listbox";
   const listed = open && results.length > 0;
-  const message =
-    status === "searching"
-      ? "Searching…"
-      : status === "failed"
-        ? failure
-        : status === "answered"
-          ? countOf(results.length) || "No place found."
-          : "";
   const boxed = open && query.trim() !== "" && results.length === 0;
 
   return (
@@ -175,8 +159,8 @@ export default function OriginSearch({ origin, onPick }: OriginSearchProps) {
         }
       >
         {/* Always here, so a change of words is announced. */}
-        <p role="status">{message}</p>
-        {boxed && status === "idle" && (
+        <p role="status">{said}</p>
+        {boxed && !said && (
           <button type="button" onClick={() => void search()} className="w-full text-left">
             Press Enter to search for “{query.trim()}”
           </button>
@@ -195,7 +179,7 @@ export default function OriginSearch({ origin, onPick }: OriginSearchProps) {
                 type="button"
                 tabIndex={-1}
                 onClick={() => pick(r)}
-                onMouseEnter={() => setActive(i)}
+                onMouseMove={(m) => (m.movementX || m.movementY) && setActive(i)} // see CommandPalette
                 className={`block w-full px-3 py-2 text-left text-sm hover:bg-trail-50 dark:hover:bg-slate-800 ${
                   i === active ? "bg-trail-50 dark:bg-slate-800" : ""
                 }`}

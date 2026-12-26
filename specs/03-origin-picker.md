@@ -53,6 +53,7 @@ saveOrigin(o: Origin): void;
 ## Edge cases & error states
 
 - Geocode returns no results → inline "no place found", origin unchanged.
+- Results that appear under a resting mouse do not choose a place; only moving it does.
 - Editing the text drops the search in flight; its late answer is ignored.
 - Geocode failure → inline notice that says whether the service could not be reached or did not
   answer properly, never "no place found"; Enter retries. No answer in 10 s is a failure too.

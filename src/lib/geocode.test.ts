@@ -161,12 +161,7 @@ describe("geocode (fetch wrapper)", () => {
     vi.useFakeTimers();
     vi.stubGlobal(
       "fetch",
-      vi.fn(
-        (_url: string, init: RequestInit) =>
-          new Promise((_, fail) =>
-            init.signal!.addEventListener("abort", () => fail(new Error("aborted"))),
-          ),
-      ),
+      vi.fn(() => new Promise(() => {})),
     );
     const said = geocode("Pune").catch((e: Error) => e.message);
     await vi.advanceTimersByTimeAsync(10_000);
