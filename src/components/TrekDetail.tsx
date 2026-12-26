@@ -36,6 +36,8 @@ interface TrekDetailProps {
   climbedOn?: string;
   /** Tick or untick; returns whether this device kept the change. */
   onToggleClimbed?(on: boolean): boolean;
+  /** Given when the filters leave this peak out of the list: clears them. */
+  onShowHidden?(): void;
 }
 
 /** "31 Oct 2026" from "2026-10-31". */
@@ -376,6 +378,7 @@ export default function TrekDetail({
   onClose,
   climbedOn,
   onToggleClimbed,
+  onShowHidden,
 }: TrekDetailProps) {
   const [weather, setWeather] = useState<WeatherNow | null>(null);
   const [weatherFailed, setWeatherFailed] = useState(false);
@@ -570,6 +573,18 @@ export default function TrekDetail({
           <XIcon />
         </button>
       </div>
+
+      {onShowHidden && (
+        <p
+          data-print="hide"
+          className="bg-amber-50 px-4 py-2 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-200"
+        >
+          Your filters hide this peak from the list and the map.{" "}
+          <button type="button" onClick={onShowHidden} className="font-medium underline">
+            Clear filters
+          </button>
+        </p>
+      )}
 
       <div className="flex-1 overflow-y-auto p-4">
         {image && !imageFailed && (

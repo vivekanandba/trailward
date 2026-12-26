@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Origin } from "../lib/trek";
+import { countOf } from "../lib/search";
 import { geocode, type GeocodeResult } from "../lib/geocode";
 import { LocateIcon } from "./icons";
 import { locateMe } from "../lib/locate";
@@ -9,32 +10,42 @@ interface OriginSearchProps {
   onPick(origin: Origin): void;
 }
 
+const SEARCHING = "Searching…";
+const DROPDOWN =
+  "absolute z-[1200] mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-trail-200 bg-white shadow-lg dark:border-slate-600 dark:bg-slate-900";
+
 export default function OriginSearch({ origin, onPick }: OriginSearchProps) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<GeocodeResult[]>([]);
   const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [said, setSaid] = useState(""); // SEARCHING, or how the last search ended
   const [active, setActive] = useState(-1); // highlighted option for keyboard nav
   const boxRef = useRef<HTMLDivElement>(null);
 
-  // Debounced geocode (Nominatim policy: ≥400 ms between calls).
+  // Editing the text drops the search it replaces, so a slow answer to an old
+  // question can never land under a new one.
+  const inFlight = useRef<AbortController>();
   useEffect(() => {
-    const q = query.trim();
-    if (q.length < 3) {
-      setResults([]);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    const handle = setTimeout(async () => {
-      const r = await geocode(q);
-      setResults(r);
-      setActive(-1);
-      setOpen(true);
-      setLoading(false);
-    }, 450);
-    return () => clearTimeout(handle);
+    setResults([]);
+    setActive(-1);
+    setSaid("");
+    return () => inFlight.current?.abort();
   }, [query]);
+
+  // Only when asked: Nominatim's policy forbids search-as-you-type (spec 03).
+  const search = async () => {
+    if (!query.trim()) return;
+    setOpen(true);
+    if (said === SEARCHING) return; // already asked: show that it was
+    const mine = new AbortController();
+    inFlight.current = mine;
+    setSaid(SEARCHING);
+    const found = await geocode(query, mine.signal).catch((err: Error) => err.message);
+    if (mine.signal.aborted) return;
+    if (typeof found === "string") return setSaid(found);
+    setResults(found);
+    setSaid(countOf(found.length) || "No place found.");
+  };
 
   // Close the dropdown on outside click.
   useEffect(() => {
@@ -65,6 +76,14 @@ export default function OriginSearch({ origin, onPick }: OriginSearchProps) {
       setActive(-1);
       return;
     }
+    if (e.key === "Enter") {
+      // Enter that only confirms an input method's word is not a request.
+      if (e.nativeEvent.isComposing) return;
+      e.preventDefault();
+      if (open && results[active]) pick(results[active]);
+      else void search();
+      return;
+    }
     if (results.length === 0) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -73,9 +92,6 @@ export default function OriginSearch({ origin, onPick }: OriginSearchProps) {
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActive((i) => Math.max(i - 1, 0));
-    } else if (e.key === "Enter" && open && active >= 0) {
-      e.preventDefault();
-      pick(results[active]);
     }
   };
 
@@ -98,20 +114,26 @@ export default function OriginSearch({ origin, onPick }: OriginSearchProps) {
   };
 
   const listboxId = "origin-listbox";
+  const listed = open && results.length > 0;
+  const boxed = open && query.trim() !== "" && results.length === 0;
 
   return (
     <div ref={boxRef} className="relative">
       <input
         type="search"
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        onFocus={() => results.length && setOpen(true)}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => query.trim() && setOpen(true)}
         onKeyDown={onKeyDown}
         placeholder={`Search a place… (now: ${origin.name})`}
         aria-label="Search for an origin place"
         role="combobox"
-        aria-expanded={open}
-        aria-controls={listboxId}
+        enterKeyHint="search"
+        aria-expanded={listed}
+        aria-controls={listed ? listboxId : undefined}
         aria-autocomplete="list"
         aria-activedescendant={active >= 0 ? `origin-opt-${active}` : undefined}
         className="w-full rounded-lg border border-trail-200 dark:border-slate-600 bg-white dark:bg-slate-900 py-2 pl-3 pr-11 text-sm shadow-sm focus:border-trail-500 focus:outline-none focus:ring-2 focus:ring-trail-300"
@@ -131,41 +153,44 @@ export default function OriginSearch({ origin, onPick }: OriginSearchProps) {
           {geoError}
         </p>
       )}
-      {open && (results.length > 0 || (!loading && query.trim().length >= 3)) && (
-        <ul
-          id={listboxId}
-          role="listbox"
-          className="absolute z-[1200] mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-trail-200 dark:border-slate-600 bg-white dark:bg-slate-900 shadow-lg"
-        >
-          {results.length === 0 ? (
-            <li className="px-3 py-2 text-sm text-trail-500 dark:text-slate-400">
-              No place found.
-            </li>
-          ) : (
-            results.map((r, i) => (
-              <li
-                key={r.displayName}
-                role="option"
-                id={`origin-opt-${i}`}
-                aria-selected={i === active}
+      <div
+        className={
+          boxed ? `${DROPDOWN} px-3 py-2 text-sm text-trail-600 dark:text-slate-400` : "sr-only"
+        }
+      >
+        {/* Always here, so a change of words is announced. */}
+        <p role="status">{said}</p>
+        {boxed && !said && (
+          <button type="button" onClick={() => void search()} className="w-full text-left">
+            Press Enter to search for “{query.trim()}”
+          </button>
+        )}
+      </div>
+      {listed && (
+        <ul id={listboxId} role="listbox" aria-label="Places" className={DROPDOWN}>
+          {results.map((r, i) => (
+            <li
+              key={i} // two places can share one display name
+              role="option"
+              id={`origin-opt-${i}`}
+              aria-selected={i === active}
+            >
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={() => pick(r)}
+                onMouseMove={(m) => (m.movementX || m.movementY) && setActive(i)} // see CommandPalette
+                className={`block w-full px-3 py-2 text-left text-sm hover:bg-trail-50 dark:hover:bg-slate-800 ${
+                  i === active ? "bg-trail-50 dark:bg-slate-800" : ""
+                }`}
               >
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  onClick={() => pick(r)}
-                  onMouseEnter={() => setActive(i)}
-                  className={`block w-full px-3 py-2 text-left text-sm hover:bg-trail-50 dark:hover:bg-slate-800 ${
-                    i === active ? "bg-trail-50 dark:bg-slate-800" : ""
-                  }`}
-                >
-                  <span className="font-medium text-trail-900 dark:text-slate-100">{r.name}</span>
-                  <span className="block truncate text-xs text-trail-500 dark:text-slate-400">
-                    {r.displayName}
-                  </span>
-                </button>
-              </li>
-            ))
-          )}
+                <span className="font-medium text-trail-900 dark:text-slate-100">{r.name}</span>
+                <span className="block truncate text-xs text-trail-500 dark:text-slate-400">
+                  {r.displayName}
+                </span>
+              </button>
+            </li>
+          ))}
         </ul>
       )}
     </div>

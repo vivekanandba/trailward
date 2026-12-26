@@ -1,6 +1,6 @@
 // Geocoding via Nominatim (spec 03). Free, no key. Honors usage policy with a
-// descriptive User-Agent and limited result count; debounce/throttle is the
-// caller's job (the origin picker component).
+// descriptive User-Agent, a limited result count, one request a second and no
+// repeats; searching only when asked is the caller's job (the origin picker).
 export interface GeocodeResult {
   name: string;
   lat: number;
@@ -25,19 +25,62 @@ export function parseGeocode(json: unknown): GeocodeResult[] {
   return results;
 }
 
-/** Search a place by free text. Returns [] for empty input or any failure. */
-export async function geocode(query: string): Promise<GeocodeResult[]> {
+// India, west,north,east,south. A preference and not a fence: Nominatim ranks
+// places inside it first ("Salem" is Tamil Nadu's, not Oregon's) and still finds
+// London when nothing inside matches.
+const INDIA = "&viewbox=68,37.5,97.5,6";
+
+// Policy: at most 1 request a second, and no repeating a query already answered.
+const MIN_GAP_MS = 1000;
+const GIVE_UP_MS = 10_000;
+let lastSent = 0;
+const answered = new Map<string, GeocodeResult[]>();
+
+/** Forget the session's answers and pacing (tests). */
+export function resetGeocode(): void {
+  lastSent = 0;
+  answered.clear();
+}
+
+/**
+ * Search a place by free text. [] means the service answered and knows no such
+ * place; a failure THROWS, with a message fit to show. Call it only when a
+ * person asks for a search: the policy forbids search-as-you-type outright.
+ */
+export async function geocode(query: string, signal?: AbortSignal): Promise<GeocodeResult[]> {
   const q = query.trim();
   if (!q) return [];
+  const key = q.toLowerCase();
+  const known = answered.get(key);
+  if (known) return known;
 
-  const url = `${NOMINATIM_URL}?q=${encodeURIComponent(q)}&format=jsonv2&limit=5`;
-  try {
-    const res = await fetch(url, {
-      headers: { "Accept-Language": "en", "User-Agent": "Trailward/0.1 (trek map)" },
-    });
-    if (!res.ok) return [];
-    return parseGeocode(await res.json());
-  } catch {
-    return [];
+  // Taken only when sending, so a search dropped while it waits costs no turn.
+  for (;;) {
+    if (signal?.aborted) throw new Error("Search dropped.");
+    const since = Date.now() - lastSent;
+    if (since < 0 || since >= MIN_GAP_MS) break; // < 0: the clock was set back
+    await new Promise((r) => setTimeout(r, MIN_GAP_MS - since));
   }
+  lastSent = Date.now();
+
+  const url = `${NOMINATIM_URL}?q=${encodeURIComponent(q)}&format=jsonv2&limit=5${INDIA}`;
+  let body: unknown;
+  try {
+    // Whichever comes first: an answer, or nothing within GIVE_UP_MS.
+    body = await Promise.race([
+      fetch(url, {
+        headers: { "Accept-Language": "en", "User-Agent": "Trailward/0.1 (trek map)" },
+        signal,
+      }).then((res) => (res.ok ? res.json().catch(() => null) : null)),
+      new Promise((r) => setTimeout(r, GIVE_UP_MS)),
+    ]);
+  } catch {
+    throw new Error("Couldn't reach place search — check your connection.");
+  }
+  if (!Array.isArray(body)) {
+    throw new Error("Place search isn't answering right now — try again in a minute.");
+  }
+  const results = parseGeocode(body);
+  answered.set(key, results);
+  return results;
 }

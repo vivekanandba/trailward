@@ -321,6 +321,57 @@ test("the command palette finds a summit anywhere in India (spec 38)", async ({ 
   await expect(page.getByRole("dialog").filter({ hasText: "Savandurga" }).first()).toBeVisible();
 });
 
+test("the palette keeps focus, closes on Escape and gives focus back (spec 38)", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const opener = page.getByRole("button", { name: "Search any summit in India" }).first();
+  // Pressed from the keyboard: that is who needs focus to come back.
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  const input = page.getByRole("combobox", { name: /Search summits by name/ });
+  await expect(input).toBeFocused();
+  await input.fill("kumara");
+  await expect(page.getByRole("option").first()).toBeVisible();
+  // The input is the only stop: Tab in either direction stays on it.
+  await page.keyboard.press("Tab");
+  await expect(input).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(input).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(input).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});
+
+test("a resting mouse does not take the palette's selection (spec 38)", async ({ page }) => {
+  // Only a browser lays rows out under the pointer; jsdom cannot show this.
+  await page.setViewportSize({ width: 1000, height: 600 });
+  await page.goto("/");
+  await page.keyboard.press("Control+k");
+  const input = page.getByRole("combobox", { name: /Search summits by name/ });
+  await expect(input).toBeFocused();
+  await page.mouse.move(500, 300); // where a row is about to appear
+  await input.fill("hill");
+  const rows = page.getByRole("option");
+  await expect(rows).toHaveCount(8);
+  // The browser reports a pointer over moved content a moment after it moves.
+  const settle = () => page.waitForTimeout(150);
+  await settle();
+  await expect(rows.nth(0)).toHaveAttribute("aria-selected", "true");
+  for (let i = 1; i < 8; i++) {
+    await page.keyboard.press("ArrowDown");
+    await settle();
+    await expect(rows.nth(i)).toHaveAttribute("aria-selected", "true");
+  }
+  // The last row was below the fold, so the list did scroll under the mouse.
+  const scrolled = () => page.getByRole("listbox").evaluate((el) => el.scrollTop);
+  expect(await scrolled()).toBeGreaterThan(0);
+  // A mouse that really moves still chooses.
+  await page.mouse.move(500, 240);
+  await page.mouse.move(500, 236);
+  await expect(rows.nth(7)).toHaveAttribute("aria-selected", "false");
+});
+
 test("a guided path narrows the results (spec 38)", async ({ page }) => {
   await page.goto("/");
   const count = async (): Promise<number> =>

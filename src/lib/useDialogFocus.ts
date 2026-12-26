@@ -52,7 +52,9 @@ export function useDialogFocus(
       }
       if (!trapRef.current || e.key !== "Tab" || !el) return;
       const items = Array.from(el.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-        (n) => n.offsetParent !== null,
+        // tabIndex < 0 is focusable but not a Tab stop (a listbox row): counting
+        // one as "last" let Tab walk out of the dialog from the real last stop.
+        (n) => n.offsetParent !== null && n.tabIndex >= 0,
       );
       if (items.length === 0) {
         e.preventDefault();
