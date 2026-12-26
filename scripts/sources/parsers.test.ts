@@ -190,6 +190,29 @@ describe("parseDetails (scrape)", () => {
     );
     expect(parseDetails("not even html <<<")).toEqual({});
   });
+
+  it("reads text inside a <template>, as it did before parse5", () => {
+    const html = "<body><p>Hill</p><template><p>Difficulty: Hard</p></template></body>";
+    expect(parseDetails(html).difficulty).toBe("Hard");
+  });
+
+  it("reads the page's text, never its title or comments", () => {
+    const html = `<html><head><title>Difficulty: Hard</title></head><body>
+      <!-- Difficulty: Easy --><p>Difficulty: <b>Moderate</b></p></body></html>`;
+    expect(parseDetails(html).difficulty).toBe("Moderate");
+  });
+
+  it("falls back to the whole document when the body has no text", () => {
+    expect(parseDetails("<title>Difficulty: Hard</title><body><img src=x></body>").difficulty).toBe(
+      "Hard",
+    );
+  });
+
+  it("reads a pathologically nested page rather than overflowing the stack", () => {
+    const depth = 20_000;
+    const html = `<body>${"<span>".repeat(depth)}Difficulty: Hard${"</span>".repeat(depth)}</body>`;
+    expect(parseDetails(html).difficulty).toBe("Hard");
+  });
 });
 
 describe("host allowlist", () => {

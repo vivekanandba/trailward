@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { defineConfig, type Plugin } from "vite";
-import { coverageConfigDefaults } from "vitest/config";
+import type { Plugin } from "vite";
+import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { appJsonLd, jsonLdScript } from "./src/lib/seo";
 
@@ -75,7 +75,9 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       reporter: ["text", "html"],
-      include: ["src/**", "scripts/**"],
+      // Named extensions: only these are source; the fonts, JSON and shell
+      // scripts beside them are not.
+      include: ["src/**/*.{ts,tsx}", "scripts/**/*.{ts,tsx}"],
       // Excluded ONLY with a stated reason (CON-COV-002), never to flatter
       // the number:
       //  - TrekMap: ~700 lines of Leaflet. jsdom has no layout engine, so it
@@ -86,12 +88,12 @@ export default defineConfig({
       //    src/lib/serviceWorker.ts precisely so it could be tested (spec 43),
       //    and it is. Nothing here makes a decision.
       //
-      // coverageConfigDefaults.exclude is spread in deliberately: vitest
-      // REPLACES this array rather than merging it, so setting it bare drops
-      // the default `**/*.test.ts` exclusion and instruments the test files
-      // themselves. They are ~100% covered by construction, which inflated
-      // every number here by about ten points until it was caught in review.
-      exclude: [...coverageConfigDefaults.exclude, "src/components/TrekMap.tsx", "src/main.tsx"],
+      // Tests and type declarations are named here rather than left to
+      // vitest's defaults: vitest REPLACES its default list when this array is
+      // set, and from vitest 4 that list is empty. Test files are ~100%
+      // covered by construction, which inflated every number here by about ten
+      // points until it was caught in review.
+      exclude: ["**/*.test.{ts,tsx}", "**/*.d.ts", "src/components/TrekMap.tsx", "src/main.tsx"],
       // Ratchet: set just below current levels so the suite can't silently
       // regress; raise as coverage grows. Recalibrated 70 → 68 when the
       // in-app feedback form (≈600 covered lines) was REMOVED in favour of

@@ -5,14 +5,13 @@ import { describe, it, expect } from "vitest";
 import { existsSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { coverageConfigDefaults } from "vitest/config";
 import config from "../../vite.config";
 
 /**
  * A coverage number that counts the test files is not a coverage number.
  *
  * Vitest REPLACES `coverage.exclude` rather than merging it, so writing the
- * array bare silently drops the default exclusion for `*.test.ts` files. The test
+ * array bare silently dropped the default exclusion for `*.test.ts` files. The test
  * files are ~100% covered by construction, which inflated every figure in this
  * repo by about ten points — global read 84.97% when it was 74.48%. It was
  * caught in review, not by any gate, so this is the gate (CON-PROC-003).
@@ -21,18 +20,11 @@ import config from "../../vite.config";
  * glob matches something, not that it matches the right things.
  */
 describe("coverage configuration (spec 40)", () => {
-  const exclude = (config as { test?: { coverage?: { exclude?: string[] } } }).test?.coverage
-    ?.exclude;
+  const coverage = (config as { test?: { coverage?: { include?: string[]; exclude?: string[] } } })
+    .test?.coverage;
 
-  it("keeps vitest's default exclusions instead of replacing them", () => {
-    expect(exclude).toBeDefined();
-    for (const pattern of coverageConfigDefaults.exclude) {
-      expect(exclude, `default exclusion dropped: ${pattern}`).toContain(pattern);
-    }
-  });
-
-  it("excludes test files, so they are never counted as covered source", () => {
-    expect(exclude!.some((p) => p.includes("test"))).toBe(true);
+  it("measures only source: named extensions, in src and scripts", () => {
+    expect(coverage?.include).toEqual(["src/**/*.{ts,tsx}", "scripts/**/*.{ts,tsx}"]);
   });
 
   it("points every per-directory floor at a directory that EXISTS", () => {
@@ -61,10 +53,15 @@ describe("coverage configuration (spec 40)", () => {
     }
   });
 
-  it("carries only the two deliberate project exclusions beyond the defaults", () => {
+  it("excludes tests, declarations and the two deliberate files, and nothing else", () => {
     // Each needs a stated reason (CON-COV-002); this pins the list so a third
     // one cannot be slipped in to flatter the number without a test changing.
-    const extra = exclude!.filter((p) => !coverageConfigDefaults.exclude.includes(p));
-    expect(extra.sort()).toEqual(["src/components/TrekMap.tsx", "src/main.tsx"]);
+    // Named here, not taken from vitest's defaults: those are empty in vitest 4.
+    expect([...(coverage?.exclude ?? [])].sort()).toEqual([
+      "**/*.d.ts",
+      "**/*.test.{ts,tsx}",
+      "src/components/TrekMap.tsx",
+      "src/main.tsx",
+    ]);
   });
 });

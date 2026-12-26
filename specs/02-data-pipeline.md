@@ -33,7 +33,7 @@ parsePeaks(overpassJson): Partial<Trek>[]                       // pure
 fetchElevation(points): Promise<Map<id, number>>               // Open-Meteo
 fetchRoute(origin, dest): Promise<{ distanceKm; driveTimeMin }> // OSRM
 fetchWiki(title): Promise<{ summary; image?: TrekImage }>      // Wikipedia/Commons
-scrapeDetails(url): Promise<Partial<Trek>>                      // cheerio, build-time only
+scrapeDetails(url): Promise<Partial<Trek>>                      // parse5, build-time only
 mergeTrek(parts: Partial<Trek>[]): Trek                         // pure, applies precedence
 ```
 

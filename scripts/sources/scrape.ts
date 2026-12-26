@@ -5,7 +5,7 @@
  * throw), so a site redesign degrades gracefully instead of breaking the build.
  * Only allowlisted hosts are fetched; arbitrary blogs are not.
  */
-import * as cheerio from "cheerio";
+import { parse, type DefaultTreeAdapterTypes } from "parse5";
 import type { Difficulty, Trek } from "../../src/lib/trek";
 import { fetchText, isAllowedHost } from "./http";
 
@@ -37,13 +37,36 @@ function parsePermit(lower: string): boolean | undefined {
   return undefined;
 }
 
+type HtmlNode = DefaultTreeAdapterTypes.Node;
+
+/**
+ * Every text node under `root`, in document order. Iterative on purpose: a
+ * page nested thousands deep would overflow a recursive walk. parse5 keeps a
+ * `<template>`'s children in `content`, not `childNodes`.
+ */
+function textOf(root: HtmlNode): string {
+  let text = "";
+  const stack: HtmlNode[] = [root];
+  for (let node = stack.pop(); node; node = stack.pop()) {
+    if (node.nodeName === "#text") text += (node as DefaultTreeAdapterTypes.TextNode).value;
+    else if ("content" in node) stack.push(node.content);
+    else if ("childNodes" in node) {
+      for (let i = node.childNodes.length - 1; i >= 0; i--) stack.push(node.childNodes[i]);
+    }
+  }
+  return text;
+}
+
 /** Pure parser: page HTML → partial Trek (difficulty / permit / fee if found). */
 export function parseDetails(html: string): Partial<Trek> {
   const out: Partial<Trek> = {};
   let text: string;
   try {
-    const $ = cheerio.load(html);
-    text = $("body").text() || $.root().text() || "";
+    const doc = parse(html);
+    const root = doc.childNodes.find((n) => n.nodeName === "html");
+    const body =
+      root && "childNodes" in root ? root.childNodes.find((n) => n.nodeName === "body") : undefined;
+    text = (body && textOf(body)) || textOf(doc);
   } catch {
     return {};
   }

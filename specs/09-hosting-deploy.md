@@ -42,6 +42,13 @@ validates and all tests pass**.
 - **Given** a maintainer adds a custom domain later, **when** `base` is set to `'/'`, **then** the
   app works at the domain root.
 
+- **Given** any page of the site, **when** the browser requests something from another site,
+  **then** it sends only our origin, never the path or query: every page carries
+  `<meta name="referrer" content="strict-origin-when-cross-origin">` before its first resource.
+  GitHub Pages cannot send headers (CON-SEC-004). It is not `no-referrer`, because the
+  OpenStreetMap services ask callers to identify themselves. `X-Content-Type-Options` has no meta
+  equivalent, and there is no Content-Security-Policy yet.
+
 ## Interfaces & data contracts
 
 - `.github/workflows/deploy.yml`:
@@ -73,6 +80,9 @@ validates and all tests pass**.
   and `visual-baselines.yml` (which has no failure reporter) can only be started by a person,
   whom GitHub emails.
 - Workflow lints/parses (actionlint optional) and job `needs` wiring matches this spec.
+
+- `scripts/lib/referrerPolicy.test.ts`: the policy on the app, the 404 page, a trek page and a
+  content page.
 
 ## Out of scope
 

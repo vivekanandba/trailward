@@ -400,6 +400,29 @@ describe("name suggestions are closed after landing (spec 29, issue #99)", () =>
   });
 });
 
+describe("security job (spec 42 §F)", () => {
+  type Step = { run?: string; if?: string; with?: Record<string, unknown> };
+  const job = jobs.find((j) => j.id === "ci.yml:security")?.job;
+  const steps = (job?.steps ?? []) as Step[];
+  const running = (run: string) => steps.find((s) => s.run === run);
+
+  it("scans the full history, on a checkout that has it", () => {
+    expect(running("bash scripts/scan-secrets.sh HEAD")).toBeDefined();
+    expect(steps[0].with?.["fetch-depth"]).toBe(0);
+  });
+
+  it("audits the shipped and build trees apart, whatever an earlier step found", () => {
+    for (const tree of ["shipped", "build"]) {
+      expect(running(`npm run check:audit -- ${tree}`)?.if, tree).toBe("${{ !cancelled() }}");
+    }
+  });
+
+  it("nothing in it is allowed to fail quietly", () => {
+    expect(job, "the security job").toBeDefined();
+    expect(JSON.stringify(job)).not.toMatch(/continue-on-error|\|\| true/);
+  });
+});
+
 interface Workflow {
   on: Record<string, unknown>;
   permissions?: Record<string, string>;
