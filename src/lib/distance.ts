@@ -60,10 +60,14 @@ export function formatTrip(d: TripDistance): string {
   const km = `~${Math.round(d.km)} km`;
   if (!d.byRoad) return `${km} in a straight line`;
   if (d.driveMin === undefined) return `${km} by road`;
+  return `${km} by road · ${formatMinutes(d.driveMin)} drive`;
+}
+
+/** "1 h 16 min", "45 min" or "2 h". */
+export function formatMinutes(minutes: number): string {
   // Round first, so 119.6 min reads "2 h", never "1 h 60 min".
-  const total = Math.round(d.driveMin);
+  const total = Math.round(minutes);
   const h = Math.floor(total / 60);
   const m = total % 60;
-  const time = h === 0 ? `${m} min` : m === 0 ? `${h} h` : `${h} h ${m} min`;
-  return `${km} by road · ${time} drive`;
+  return h === 0 ? `${m} min` : m === 0 ? `${h} h` : `${h} h ${m} min`;
 }

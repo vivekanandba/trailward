@@ -631,10 +631,18 @@ export function reportRegions(
   }
 }
 
-async function main(): Promise<void> {
+export async function main(): Promise<void> {
   const here = dirname(fileURLToPath(import.meta.url));
   const file = resolve(here, "../src/data/treks.json");
   const existing = JSON.parse(readFileSync(file, "utf8")) as Trek[];
+  // Read first: a damaged snapshot throws, and after the regions it would throw
+  // away 3-5 h of work (spec 10).
+  const summits = [...geonamesSummitsAll(), ...extraSummitsAll()];
+  const repoFile = (path: string): string => readFileSync(resolve(here, "..", path), "utf8");
+  const notHills = JSON.parse(repoFile("scripts/seed/not-hills.json")) as NotAHill[];
+  const hasPage = new Set(Object.values(readRegistry(repoFile(SLUGS_FILE))).map((e) => e.id));
+  const terrainSummits = detectedSummitsAll();
+  const human = humanNames();
   const fetchers = liveFetchers();
 
   // Attach terrain to the curated treks (Bengaluru) — best-effort.
@@ -658,10 +666,9 @@ async function main(): Promise<void> {
   // sweep (OSM nationwide, Wikidata), then every detected summit, deduped
   // against everything already placed. Named pins always win — an extra summit
   // within 400 m of a detected pin replaces it, naming the "Unnamed peak".
-  const summits = [...geonamesSummitsAll(), ...extraSummitsAll()];
   const listed = toListedTreks(summits, scored);
   console.log(`[discover] +${listed.length} listed summits (GeoNames + extra, nationwide).`);
-  const detected = toDetectedTreks(detectedSummitsAll(), [...scored, ...listed]);
+  const detected = toDetectedTreks(terrainSummits, [...scored, ...listed], human);
   console.log(`[discover] +${detected.length} terrain-detected summits (nationwide).`);
 
   // Carry hand-baked enrichment (climate/gazetteer/hillfeatures) onto the
@@ -674,12 +681,11 @@ async function main(): Promise<void> {
 
   // Names lost to unnamed pins, one hill pinned twice, and records that are not
   // hills: the same rules `tidy:data` applies to the committed file (spec 31).
-  const repoFile = (path: string): string => readFileSync(resolve(here, "..", path), "utf8");
   const { treks: next, report } = tidyPlaces(merged, {
     summits,
-    notHills: JSON.parse(repoFile("scripts/seed/not-hills.json")) as NotAHill[],
+    notHills,
     known: new Set(existing.map((t) => t.id)),
-    hasPage: new Set(Object.values(readRegistry(repoFile(SLUGS_FILE))).map((e) => e.id)),
+    hasPage,
   });
   console.log(
     `[discover] ${report.named.length} unnamed pins named, ${report.merged.length} same-named ` +
