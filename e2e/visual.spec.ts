@@ -91,8 +91,10 @@ test("visual: detail scrolled to its facts, sun and rainfall", async ({ page }) 
   for (const label of ["Elevation", "Ground cover", "Night trek"]) {
     await expect(page.getByText(label, { exact: true })).toBeInViewport({ ratio: 1 });
   }
-  await expect(page.getByText(/^Sunrise /)).toBeInViewport({ ratio: 1 });
-  await expect(page.getByText("Rainfall", { exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText(/^Sunrise \d/)).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("img", { name: /^Mean monthly rainfall/ })).toBeInViewport({
+    ratio: 1,
+  });
   await expect(page).toHaveScreenshot("detail-facts.png");
 });
 
