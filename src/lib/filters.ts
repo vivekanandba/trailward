@@ -26,6 +26,10 @@ export const HIDDEN_GEM_MIN = 0.7; // a gem scores at least this…
 export const HIDDEN_GEM_SHARE = 0.1; // …is in the best tenth of the named peaks in range…
 export const LANDMARK_SHARE = 0.05; // …and is not among the tallest summits in range.
 
+// The dataset is nationwide (spec 30): every origin gets the same reach.
+export const MIN_RADIUS_KM = 10;
+export const MAX_RADIUS_KM = 500;
+
 export const DEFAULT_FILTERS: FilterState = {
   radiusKm: 100,
   difficulties: [],

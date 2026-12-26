@@ -1,7 +1,7 @@
 // Encode/decode the shareable app state (origin, filters, selected trek) to and
 // from URL query params, so a view is deep-linkable and survives reload. Pure —
 // the App wires these to window.history (spec 03/05).
-import { DEFAULT_FILTERS, type FilterState } from "./filters";
+import { DEFAULT_FILTERS, MAX_RADIUS_KM, MIN_RADIUS_KM, type FilterState } from "./filters";
 import type { Difficulty, Origin, TrekType } from "./trek";
 
 const DIFFICULTIES: Difficulty[] = ["Easy", "Moderate", "Hard"];
@@ -58,7 +58,10 @@ export function decodeState(params: URLSearchParams): UrlState {
 
   const filters: FilterState = { ...DEFAULT_FILTERS, difficulties: [], types: [] };
   const r = Number(params.get("r"));
-  if (params.get("r") !== null && Number.isFinite(r) && r > 0) filters.radiusKm = r;
+  if (params.get("r") !== null && Number.isFinite(r) && r > 0) {
+    // The radius sets how many cells load, so a link gets no more than the slider.
+    filters.radiusKm = Math.min(MAX_RADIUS_KM, Math.max(MIN_RADIUS_KM, r));
+  }
 
   const d = params.get("d");
   if (d) {

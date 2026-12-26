@@ -73,6 +73,17 @@ describe("urlState", () => {
     expect(s.selectedId).toBeUndefined();
   });
 
+  it("holds a radius from a link to what the slider allows", () => {
+    // Every cell in the radius is listed before any loads: r=1e9 froze the tab.
+    const radius = (r: string) => decodeState(new URLSearchParams({ r })).filters.radiusKm;
+    expect(radius("1e9")).toBe(500);
+    expect(radius("501")).toBe(500);
+    expect(radius("500")).toBe(500);
+    expect(radius("10")).toBe(10);
+    expect(radius("0.001")).toBe(10);
+    for (const bad of ["0", "-5", "Infinity"]) expect(radius(bad)).toBe(DEFAULT_FILTERS.radiusKm);
+  });
+
   it("ignores unknown difficulty/type tokens", () => {
     const s = decodeState(new URLSearchParams("d=Easy,Bogus&t=Fort,Nope"));
     expect(s.filters.difficulties).toEqual(["Easy"]);

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Difficulty, TrekType } from "../lib/trek";
-import { DEFAULT_FILTERS, type FilterState } from "../lib/filters";
+import { DEFAULT_FILTERS, MIN_RADIUS_KM, type FilterState } from "../lib/filters";
 import { DIFFICULTY_COLORS } from "../lib/difficulty";
 
 interface FilterBarProps {
@@ -169,7 +169,7 @@ export default function FilterBar({
         </div>
         <input
           type="range"
-          min={10}
+          min={MIN_RADIUS_KM}
           max={maxRadiusKm}
           step={5}
           value={filters.radiusKm}

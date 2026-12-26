@@ -14,7 +14,8 @@ elevation, type, and other constraints — with the map, list, and count always 
 
 ## Acceptance criteria
 
-- **Given** the radius slider (10–150 km), **when** dragged, **then** the map ring, the visible
+- **Given** a link with a radius outside the slider's 10–500 km, **then** the nearest end is used.
+- **Given** the radius slider (10–500 km), **when** dragged, **then** the map ring, the visible
   pins, and the result count all update to treks whose distance ≤ radius.
 - **Given** multiple filters set, **when** applied, **then** results satisfy **all** of them
   (logical AND), and the visible count reflects the intersection.
@@ -83,7 +84,8 @@ straight line` (`formatTrip`). The map tooltip appends "by road" only to a road 
 - Radius boundary: trek exactly at R is included; R−ε excludes it.
 - Elevation range inclusive bounds; unknown-elevation handling matches the documented rule.
 - `src/lib/filters.test.ts`: an open top keeps every higher peak; `highestInRange` respects the
-  radius. `src/lib/urlState.test.ts`: `e=500-` round-trips and an old two-ended link is unchanged.
+  radius. `src/lib/urlState.test.ts`: `e=500-` round-trips and an old two-ended link is unchanged;
+  a radius beyond the slider is held to its ends.
 - `src/components/FilterBar.test.tsx`: moving only the minimum sets no upper limit; the sliders
   scale to the highest peak in range; the top stop is reachable and clears the limit.
 - Free-text matches name and `nearestTown`, case-insensitive.

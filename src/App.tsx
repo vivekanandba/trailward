@@ -3,6 +3,7 @@ import type { Trek } from "./lib/trek";
 import { loadOrigin, saveOrigin } from "./lib/origin";
 import {
   DEFAULT_FILTERS,
+  MAX_RADIUS_KM,
   applyFilters,
   hiddenGemIds,
   highestInRange,
@@ -85,9 +86,6 @@ function RegionStatsCard({ stats, place }: { stats: RegionStats; place: string }
     </div>
   );
 }
-
-// The dataset is nationwide (spec 30) — every origin gets the same reach.
-const MAX_RADIUS_KM = 500;
 
 export default function App() {
   // Seed from the URL (shareable / reload-restorable), falling back to the
@@ -347,7 +345,6 @@ export default function App() {
     setOrigin(o);
     saveOrigin(o);
     setSelectedId(undefined);
-    if (filters.radiusKm > MAX_RADIUS_KM) setFilters((f) => ({ ...f, radiusKm: MAX_RADIUS_KM }));
   };
 
   // Breakpoint split is JS-driven (spec 33): the FilterBar's input ids can't
