@@ -146,6 +146,17 @@ describe("geocode (fetch wrapper)", () => {
     expect(fetchMock.mock.calls[1][0]).toContain("Manali");
   });
 
+  it("stops a request already sent when its search is dropped", async () => {
+    const fetchMock = vi.fn<typeof fetch>(() => new Promise(() => {}));
+    vi.stubGlobal("fetch", fetchMock);
+    const search = new AbortController();
+    void geocode("Pune", search.signal);
+    const sent = fetchMock.mock.calls[0][1]!.signal!;
+    expect(sent.aborted).toBe(false);
+    search.abort();
+    expect(sent.aborted).toBe(true);
+  });
+
   it("gives up on a service that never answers, and says so", async () => {
     vi.useFakeTimers();
     vi.stubGlobal(

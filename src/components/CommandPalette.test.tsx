@@ -117,7 +117,7 @@ describe("CommandPalette (spec 38)", () => {
     const rows = await screen.findAllByRole("option");
     const at = { clientX: 50, clientY: 300 };
     // What a browser reports when rows appear or scroll under a still mouse.
-    fireEvent.mouseOver(rows[2], at);
+    fireEvent.mouseEnter(rows[2].querySelector("button")!, at);
     fireEvent.mouseMove(rows[2], at);
     expect(rows[0]).toHaveAttribute("aria-selected", "true");
     fireEvent.mouseMove(rows[1], at);
