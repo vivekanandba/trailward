@@ -101,6 +101,9 @@ describe("no surface works out its own grade or season", () => {
     "src/lib/voice.ts": ["bestSeasonFrom", "driestMonths", "dryMonths", "seasonSentence"],
     // Uses both only where the season is not withheld (TrekDetail.test.tsx).
     "src/components/TrekDetail.tsx": ["driestMonths", "seasonSentence"],
+    // Asks seasonWithheld first: no month is called drier where snow decides, and
+    // a season is shown only through seasonOf (drawings.test.ts).
+    "src/lib/drawings.ts": ["bestSeason", "dryMonths"],
     // Names the field in a type; counts through seasonOf.
     "scripts/lib/contentPage.ts": ["bestSeason"],
     // The pipeline: bakes the raw inputs, shows nobody anything.
@@ -130,6 +133,11 @@ describe("no surface works out its own grade or season", () => {
         if (names) found[`${dir}/${f}`] = [...new Set(names)].sort();
       }
     }
-    expect(found).toEqual(ALLOWED);
+    expect(
+      found,
+      "A file names a raw grade or season field, or no longer does. To show one, use gradeOf or " +
+        "seasonOf (src/lib/altitude.ts). If the file must name it, list it in ALLOWED above with " +
+        "the reason nobody is shown the raw value; if it stopped, remove its entry",
+    ).toEqual(ALLOWED);
   });
 });
