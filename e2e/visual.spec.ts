@@ -17,6 +17,7 @@ import {
   photosDrawn,
   tilesDrawn,
   resultsLoaded,
+  scrolledToTop,
   sheetAt,
 } from "./helpers/deterministic";
 
@@ -70,6 +71,29 @@ test("visual: detail open, dark", async ({ page }) => {
   await settled(page, `/?${BLR}&sel=skandagiri`);
   await detailComplete(page);
   await expect(page).toHaveScreenshot("detail-dark.png");
+});
+
+test("visual: detail scrolled to its facts, sun and rainfall", async ({ page }) => {
+  // The photo pushes all of this below the fold of the two images above: on the
+  // phone every fact, on the desktop the last ones.
+  await settled(page, `/?${BLR}&sel=skandagiri`);
+  await detailComplete(page);
+  if (isMobile(page)) {
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /resize panel/i })
+      .press("ArrowUp");
+    await sheetAt(page, 0.92);
+  }
+  const first = page.getByText("Distance from Bengaluru", { exact: true });
+  await scrolledToTop(first);
+  // The state this image exists for: all of it inside the panel at once.
+  for (const label of ["Elevation", "Ground cover", "Night trek"]) {
+    await expect(page.getByText(label, { exact: true })).toBeInViewport({ ratio: 1 });
+  }
+  await expect(page.getByText(/^Sunrise /)).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText("Rainfall", { exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(page).toHaveScreenshot("detail-facts.png");
 });
 
 test("visual: empty state (impossible filter combo)", async ({ page }) => {

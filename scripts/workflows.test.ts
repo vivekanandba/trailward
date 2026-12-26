@@ -332,10 +332,12 @@ describe("Playwright jobs run on one pinned image (spec 42 §E)", () => {
 });
 
 describe("the suite cannot hide a flake (spec 42 §E, CON-VER-008)", () => {
-  // Comments stripped, so a commented-out setting does not count.
-  const config = readFileSync(resolve(__dirname, "../playwright.config.ts"), "utf8")
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/^\s*\/\/.*$/gm, "");
+  // Comments stripped, so a commented-out setting or call does not count.
+  const code = (f: string) =>
+    readFileSync(resolve(__dirname, "..", f), "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/(^|\s)\/\/.*$/gm, "$1");
+  const config = code("playwright.config.ts");
 
   const walk = (dir: string): string[] =>
     readdirSync(dir).flatMap((n) => {
@@ -374,18 +376,63 @@ describe("the suite cannot hide a flake (spec 42 §E, CON-VER-008)", () => {
     expect(sleeps).toEqual(["e2e/smoke.spec.ts: waitForTimeout(250);"]);
   });
 
-  it("every app screenshot renders the captured records, never the live data (spec 42 §C)", () => {
-    const read = (f: string) => readFileSync(resolve(__dirname, "../e2e", f), "utf8");
-    // Each visual test opens its page through settled(), which stubs everything.
-    const visual = read("visual.spec.ts");
-    expect(visual.match(/page\.goto\(/g)).toHaveLength(1);
-    expect(visual).toMatch(/deterministicPage\(page\);\s*await page\.goto\(/);
-    const setup = read("helpers/deterministic.ts").match(
-      /export async function deterministicPage[\s\S]*?\n\}/,
-    )![0];
-    for (const call of ["clock.install(", "stubApis(", "stubPhotos(", "stubData("]) {
-      expect(setup).toContain(`await ${call.startsWith("clock") ? "page." : ""}${call}`);
-    }
+  describe("no screenshot renders the live data (spec 42 §C)", () => {
+    const root = resolve(__dirname, "..");
+    /** The tests of a spec file that take a screenshot, each up to its first one. */
+    const shots = (f: string) =>
+      code(f)
+        .split(/^(?=test\()/m)
+        .filter((t) => t.startsWith("test(") && t.includes("toHaveScreenshot("))
+        .map((t) => ({
+          name: t.match(/^test\("([^"]+)"/)![1],
+          before: t.slice(0, t.indexOf("toHaveScreenshot(")),
+        }));
+
+    it("only the two files checked below take screenshots", () => {
+      // A new one fails here until it is checked too.
+      const files = walk(resolve(root, "e2e"))
+        .map((f) => relative(root, f))
+        .filter((f) => /toHaveScreenshot|toMatchSnapshot/.test(code(f)));
+      expect(files.sort()).toEqual(["e2e/static.spec.ts", "e2e/visual.spec.ts"]);
+    });
+
+    it("every app screenshot opens its page through settled(), which stubs everything", () => {
+      const visual = code("e2e/visual.spec.ts");
+      expect(shots("e2e/visual.spec.ts").length).toBeGreaterThan(0);
+      for (const { name, before } of shots("e2e/visual.spec.ts")) {
+        expect(before, name).toContain("await settled(page, ");
+      }
+      expect(visual.match(/page\.goto\(/g)).toHaveLength(1);
+      expect(visual).toMatch(/await deterministicPage\(page\);\s*await page\.goto\(/);
+      const setup = code("e2e/helpers/deterministic.ts").match(
+        /export async function deterministicPage[\s\S]*?\n\}/,
+      )![0];
+      for (const call of [
+        "page.clock.install(",
+        "stubTiles(",
+        "stubApis(",
+        "stubPhotos(",
+        "stubData(",
+      ]) {
+        expect(setup).toContain(`await ${call}`);
+      }
+    });
+
+    it("a static screenshot is of hand-written prose, or of a page made from the captured record", () => {
+      const pages = shots("e2e/static.spec.ts").map(({ name, before }) => {
+        const url = before.match(/await page\.goto\("([^"]+)"\)/)?.[1];
+        if (url === "t/skandagiri/") {
+          // The record is rendered, then served in place of the built page.
+          expect(before, name).toMatch(
+            /const body = renderTrekPage\(capturedTrek\("skandagiri"\)[\s\S]*await page\.route\(\/\\\/t\\\/skandagiri\\\/\$\/, \(route\) =>\s*route\.fulfill\(\{ contentType: "text\/html", body \}\),\s*\);\s*await page\.goto\(/,
+          );
+          expect(before, name).toContain("await stubPhotos(page);");
+        }
+        return url;
+      });
+      // sources/ and about/ are content/*.md: no refresh writes them.
+      expect(pages).toEqual(["t/skandagiri/", "sources/", "about/"]);
+    });
   });
 });
 

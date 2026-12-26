@@ -16,7 +16,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { cellKeyFor } from "../../src/lib/cells";
 import type { Trek } from "../../src/lib/trek";
 
@@ -163,6 +163,25 @@ export async function sheetAt(page: Page, share: number): Promise<void> {
     const top = window.innerHeight * (1 - share);
     return sheet !== undefined && Math.abs(sheet.getBoundingClientRect().top - top) < 1.5;
   }, share);
+}
+
+/**
+ * Put an element at the top of the panel it scrolls in, and wait until it stands
+ * there. Only that panel moves: scrollIntoView would shift the page behind it.
+ */
+export async function scrolledToTop(target: Locator): Promise<void> {
+  const gap = (move: boolean) =>
+    target.evaluate((el, move) => {
+      let box = el.parentElement!;
+      while (box.scrollHeight <= box.clientHeight || getComputedStyle(box).overflowY !== "auto") {
+        box = box.parentElement!;
+      }
+      const gap = () => el.getBoundingClientRect().top - box.getBoundingClientRect().top;
+      if (move) box.scrollTop += Math.floor(gap());
+      return Math.abs(gap());
+    }, move);
+  await gap(true);
+  await expect.poll(() => gap(false)).toBeLessThan(1.5);
 }
 
 /**
