@@ -72,8 +72,8 @@ export function checkDeployedVersion(
   }
   // ANY other sha is treated as possibly-stale and retried, rather than failed
   // outright. The previous sha is often unknown — workflow_dispatch has no
-  // `github.event.before`, and a run cancelled by the concurrency group leaves
-  // the live site older than it — and in every one of those cases the likeliest
+  // `github.event.before`, and a run that failed, or was dropped while queued,
+  // leaves the live site older than it — and in every one of those cases the likeliest
   // explanation of "a different sha" is still CDN lag. Requiring previousSha
   // to earn a retry disabled the whole budget silently and reported "something
   // else is deployed" for what was usually "not yet" (CON-VER-005). The retry

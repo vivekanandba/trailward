@@ -1,5 +1,15 @@
 import { describe, it, expect } from "vitest";
-import { collectUrls, sampleByHost, runCheckLinks, probe } from "./check-links";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  collectUrls,
+  sampleByHost,
+  runCheckLinks,
+  probe,
+  githubOutput,
+  readListed,
+} from "./check-links";
 import { memoryIO } from "./lib/buildIO";
 import type { Result } from "./lib/linkcheck";
 import type { Trek } from "../src/lib/trek";
@@ -171,6 +181,43 @@ describe("check-links run (spec 37/41)", () => {
     expect(out.text).toMatch(/failed/i);
   });
 
+  it("hands over a verdict for the dead-link issue, from a full run only", async () => {
+    // A sample that happened to miss the dead link must not close the issue.
+    const io = () => seeded([trek({ id: "a", sources: ["https://gone.example/x"] })]);
+    const verdicts: string[] = [];
+    const deps = {
+      probe: async (u: string): Promise<Result> => ({ url: u, outcome: "failed", status: 404 }),
+      writeVerdict: (v: { result: string; message: string }) =>
+        void verdicts.push(`${v.result} ${v.message}`),
+    };
+    await runCheckLinks(io(), ROOT, deps, false);
+    expect(verdicts).toEqual([]);
+    await runCheckLinks(io(), ROOT, deps, true);
+    expect(verdicts).toHaveLength(1);
+    expect(verdicts[0]).toMatch(/^failure [\s\S]*https:\/\/gone\.example\/x/);
+  });
+
+  it("judges the run against what the open issue lists, read before probing", async () => {
+    const io = seeded([
+      trek({ id: "a", sources: ["https://was-dead.example/x", "https://b.example/x"] }),
+    ]);
+    const order: string[] = [];
+    await runCheckLinks(
+      io,
+      ROOT,
+      {
+        listedBefore: () => (order.push("read"), ["https://was-dead.example/x"]),
+        probe: async (u) => (
+          order.push("probe"),
+          u.includes("was-dead") ? { url: u, outcome: "unverified", status: 429 } : ok(u)
+        ),
+        writeVerdict: (v) => void order.push(v.result),
+      },
+      true,
+    );
+    expect(order).toEqual(["read", "probe", "probe", "skipped"]);
+  });
+
   it("passes its report to the CI step summary when one is available", async () => {
     const io = seeded([trek({ id: "a", sources: ["https://a.example/x"] })]);
     const written: string[] = [];
@@ -204,5 +251,59 @@ describe("probe (spec 37)", () => {
     const r = await probe("https://nope.example/", fake);
     expect(r.status).toBe(0);
     expect(r.outcome).toBeTruthy();
+  });
+});
+
+describe("githubOutput", () => {
+  it("writes a multi-line value between two copies of its delimiter", () => {
+    expect(githubOutput({ result: "failure", message: "a\nb" }, "EOF1")).toBe(
+      "result<<EOF1\nfailure\nEOF1\nmessage<<EOF1\na\nb\nEOF1\n",
+    );
+  });
+});
+
+describe("readListed — what the open issue says is dead (spec 37)", () => {
+  // A fake gh serving the REST shapes, applying the script's own --jq filter.
+  const list = (...urls: string[]) => ["```", ...urls.map((u) => `${u} (404)`), "```"].join("\n");
+  const issue = (number: number, type: string, body: string) => ({
+    number,
+    title: "T",
+    user: { type },
+    body,
+  });
+  function read(issues: object[], comments: object[], rc = 0) {
+    const dir = mkdtempSync(join(tmpdir(), "listed-"));
+    try {
+      writeFileSync(join(dir, "issues"), JSON.stringify(issues));
+      writeFileSync(join(dir, "comments"), JSON.stringify(comments));
+      writeFileSync(
+        join(dir, "gh"),
+        `#!/bin/bash\n[ ${rc} = 0 ] || exit ${rc}\ncase "$3" in */comments*) f=comments ;; *) f=issues ;; esac\njq -r "$5" "${dir}/$f"\n`,
+      );
+      chmodSync(join(dir, "gh"), 0o755);
+      const PATH = `${dir}:${process.env.PATH}`;
+      return readListed({ ...process.env, PATH, DEAD_LINKS_TITLE: "T", GH_REPO: "o/r" });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it("is the bot's latest list, whatever anyone else writes there", () => {
+    const comments = [
+      { user: { type: "Bot" }, body: list("https://a/2") },
+      { user: { type: "User" }, body: list("https://evil/3") },
+    ];
+    expect(read([issue(5, "Bot", list("https://a/1"))], comments)).toEqual(["https://a/2"]);
+    expect(read([issue(5, "Bot", list("https://a/1"))], [])).toEqual(["https://a/1"]);
+  });
+
+  it("is empty with no issue of the bot's, and unknown with one it cannot read", () => {
+    expect(read([issue(5, "User", list("https://a/1"))], [])).toEqual([]);
+    expect(read([issue(5, "Bot", "edited away")], [])).toBeNull();
+  });
+
+  it("throws when gh fails or it is not told where to look", () => {
+    expect(() => read([], [], 1)).toThrow();
+    expect(() => readListed({})).toThrow(/required/);
   });
 });
