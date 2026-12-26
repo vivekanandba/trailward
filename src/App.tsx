@@ -47,11 +47,7 @@ function RegionStatsCard({ stats, place }: { stats: RegionStats; place: string }
         {regionSentence(stats, place)}
       </p>
       {graded > 0 && (
-        <div
-          className="mt-2 flex h-2 gap-px overflow-hidden rounded-full"
-          role="img"
-          aria-label={`Difficulty spread: ${spread.Easy} easy, ${spread.Moderate} moderate, ${spread.Hard} hard`}
-        >
+        <div className="mt-2 flex h-2 gap-px overflow-hidden rounded-full" aria-hidden>
           {(["Easy", "Moderate", "Hard"] as const).map((d) =>
             spread[d] > 0 ? (
               <span
@@ -66,6 +62,13 @@ function RegionStatsCard({ stats, place }: { stats: RegionStats; place: string }
         </div>
       )}
       <div className="mt-2 flex flex-wrap gap-x-3 text-trail-600 dark:text-slate-400">
+        {/* The bar in words, in the bar's order: its colours alone do not
+            survive red-green colour blindness (issue #111). */}
+        {graded > 0 && (
+          <span data-testid="spread">
+            {spread.Easy} easy · {spread.Moderate} moderate · {spread.Hard} hard
+          </span>
+        )}
         {stats.highestM !== undefined && <span>highest {stats.highestM} m</span>}
         {stats.maxReliefM !== undefined && <span>max relief {stats.maxReliefM} m</span>}
         {stats.tooHigh > 0 && (
@@ -81,6 +84,9 @@ function RegionStatsCard({ stats, place }: { stats: RegionStats; place: string }
 
 // The dataset is nationwide (spec 30) — every origin gets the same reach.
 const MAX_RADIUS_KM = 500;
+
+// How much of a phone's height the results sheet takes: peek, half, full.
+const RESULTS_SNAPS = [0.22, 0.55, 0.92];
 
 export default function App() {
   // Seed from the URL (shareable / reload-restorable), falling back to the
@@ -597,6 +603,7 @@ export default function App() {
       onRadiusChange={(km) => setFilters((f) => ({ ...f, radiusKm: km }))}
       maxRadiusKm={maxRadiusKm}
       theme={theme}
+      covered={isDesktop ? 0 : RESULTS_SNAPS[resultsSnap]}
     />
   );
 
@@ -717,7 +724,7 @@ export default function App() {
           </div>
 
           <Sheet
-            snapPoints={[0.22, 0.55, 0.92]}
+            snapPoints={RESULTS_SNAPS}
             snap={resultsSnap}
             onSnapChange={setResultsSnap}
             // Present from page load, not opened by the user: taking focus

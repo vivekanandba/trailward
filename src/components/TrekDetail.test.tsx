@@ -655,6 +655,7 @@ describe("TrekDetail section titles (spec 37)", () => {
     liveEnrich.mockResolvedValue({
       wildlife: { records: 12, species: [{ name: "Painted Stork" }] },
       voyage: { title: "Nandi Hills", url: "https://en.wikivoyage.org/wiki/Nandi_Hills" },
+      failed: [],
     });
     render(
       <TrekDetail

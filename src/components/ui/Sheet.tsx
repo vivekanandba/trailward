@@ -34,6 +34,8 @@ export interface SheetProps {
 }
 
 const DEFAULT_SNAPS = [0.25, 0.55, 0.92];
+// How far a finger may wander on the handle and still be tapping it.
+const TAP_SLOP_PX = 6;
 
 export function Sheet({
   snapPoints = DEFAULT_SNAPS,
@@ -55,6 +57,7 @@ export function Sheet({
     lastT: number;
     velocity: number;
   } | null>(null);
+  const dragged = useRef(false);
 
   const maxSnap = snapPoints[snapPoints.length - 1];
   const closeRef = useRef(onClose);
@@ -122,6 +125,7 @@ export function Sheet({
       d.lastY = e.clientY;
       d.lastT = now;
     }
+    if (Math.abs(e.clientY - d.startY) > TAP_SLOP_PX) dragged.current = true;
     const ty = Math.max(0, d.startTranslate + (e.clientY - d.startY));
     el.style.transform = `translateY(${ty}px)`;
     if (contentRef.current) contentRef.current.style.paddingBottom = `${ty}px`;
@@ -130,6 +134,8 @@ export function Sheet({
     const d = dragging.current;
     const el = ref.current;
     dragging.current = null;
+    // The click that ends a drag comes before any timer; later ones are taps.
+    setTimeout(() => (dragged.current = false));
     if (!d || !el) return;
     const vh = window.innerHeight;
     const m = /translateY\(([-\d.]+)px\)/.exec(el.style.transform);
@@ -143,11 +149,11 @@ export function Sheet({
     if (target !== snap) onSnapChange(target);
   };
 
-  // Enter, Space, or a screen reader's activate: one step up, and from the top
-  // back to the lowest. A finger's tap or drag also ends in a click, but one with
-  // a click count; that gesture was already settled on pointer-up.
-  const onHandleClick = (e: React.MouseEvent) => {
-    if (e.detail === 0) onSnapChange(snap < snapPoints.length - 1 ? snap + 1 : 0);
+  // Enter, Space, a tap, or a screen reader's activate (which may look like
+  // either): one step up, and from the top back to the lowest. A drag also ends
+  // in a click, but was already settled on pointer-up.
+  const onHandleClick = () => {
+    if (!dragged.current) onSnapChange(snap < snapPoints.length - 1 ? snap + 1 : 0);
   };
   const onHandleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
     if (e.key === "ArrowUp" && snap < snapPoints.length - 1) {

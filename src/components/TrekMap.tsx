@@ -62,6 +62,8 @@ interface TrekMapProps {
   onRadiusChange?(km: number): void;
   maxRadiusKm?: number;
   theme?: "light" | "dark";
+  /** Fraction of the viewport height the results sheet covers from below (mobile). */
+  covered?: number;
 }
 
 const RADIUS_MIN = 10;
@@ -211,20 +213,23 @@ function FitToResults({
 }
 
 // MapContainer passes unknown props to Leaflet, not to the DOM, so the map's
-// name has to be set on the container itself.
+// name has to be set on the container itself. The zoom buttons come after every
+// pin in Leaflet's DOM; moved to the front, they are the map's first tab stops.
 function NameMap() {
   const map = useMap();
   useEffect(() => {
     const el = map.getContainer();
     el.setAttribute("role", "region");
     el.setAttribute("aria-label", "Map of treks");
+    const zoom = el.querySelector(".leaflet-top.leaflet-left");
+    if (zoom) el.prepend(zoom);
   }, [map]);
   return null;
 }
 
 // Pins and clusters are buttons to a keyboard and a screen reader (spec 37).
-// Only what is in view is a tab stop: the padded margin around the view is drawn
-// too, and focus must not land on something off screen.
+// Only what is in view is a tab stop: the padded margin around the view and the
+// part behind the results sheet are drawn too, and focus must not land there.
 function useMapButton(
   layer: RefObject<L.CircleMarker | L.Marker>,
   name: string,
@@ -299,7 +304,9 @@ function TrekPin({
           weight: selected ? 3.5 : unnamed ? 1.5 : 3,
           fillColor: color,
           mark: difficultyMark(grade),
-          fillOpacity: unnamed && !selected ? 0.55 : 1,
+          // Slate fades into the light tiles sooner than the difficulty colours do,
+          // and takes the white dot with it.
+          fillOpacity: unnamed && !selected ? (grade ? 0.55 : 0.85) : 1,
           className: "trek-pin",
         }}
       />
@@ -341,8 +348,7 @@ function ClusterPin({
   const { members } = cluster;
   const marker = useRef<L.Marker>(null);
   useMapButton(marker, `${members.length} treks, zoom in`, inView);
-  // Returns whether the map zoomed, which takes this cluster off the map.
-  const open = (): boolean => {
+  const open = () => {
     // A click must always ANSWER (spec 33). When every member is
     // near-coincident, fitBounds cannot zoom further — open the
     // strongest member instead of doing visibly nothing.
@@ -354,7 +360,10 @@ function ClusterPin({
         maxZoom: CLUSTER_MAX_ZOOM + 2,
         animate: !prefersReducedMotion(),
       });
-      return true;
+      // Zooming takes this cluster off the map, and focus with it: hand focus to
+      // the map. Clicks too, because that is what a screen reader sends.
+      map.getContainer().focus({ preventScroll: true });
+      return;
     }
     const top = [...members].sort(
       (a, b) =>
@@ -362,7 +371,6 @@ function ClusterPin({
         (b.reliefM ?? -1) - (a.reliefM ?? -1),
     )[0];
     onSelect(top.id);
-    return false;
   };
   return (
     <Marker
@@ -373,13 +381,8 @@ function ClusterPin({
       // activate and no name; useMapButton and onPress do both.
       keyboard={false}
       eventHandlers={{
-        click: () => void open(),
-        keydown: (e) =>
-          onPress(e, () => {
-            // The pressed cluster is about to be removed, and focus with it:
-            // hand focus to the map, whose next tab stop is a pin.
-            if (open()) map.getContainer().focus({ preventScroll: true });
-          }),
+        click: open,
+        keydown: (e) => onPress(e, open),
       }}
     >
       <Tooltip direction="top" offset={[0, -22]}>
@@ -396,6 +399,7 @@ function Markers({
   treks,
   selectedId,
   onSelect,
+  covered = 0,
 }: Omit<TrekMapProps, "radiusKm" | "theme">) {
   const map = useMap();
   const [zoom, setZoom] = useState(() => map.getZoom());
@@ -456,6 +460,12 @@ function Markers({
     (a, b) => Number(a.id === selectedId) - Number(b.id === selectedId),
   );
 
+  // What a person can see: the view, less the strip behind the results sheet.
+  const sheetTop = map.getSize().y - covered * window.innerHeight;
+  const lowest = map.containerPointToLatLng([0, sheetTop]).lat;
+  const visible = (at: { lat: number; lng: number }) =>
+    at.lat >= lowest && bounds.contains([at.lat, at.lng]);
+
   return (
     <>
       {clusters.map((c) => (
@@ -463,7 +473,7 @@ function Markers({
           key={`cluster:${c.members.map((m) => m.id).join(",")}`}
           cluster={c}
           icon={clusterIcon(c.members.length)}
-          inView={bounds.contains([c.lat, c.lng])}
+          inView={visible(c)}
           onSelect={onSelect}
         />
       ))}
@@ -473,7 +483,7 @@ function Markers({
           trek={t}
           origin={origin}
           selected={t.id === selectedId}
-          inView={bounds.contains([t.lat, t.lng])}
+          inView={visible(t)}
           onSelect={onSelect}
         />
       ))}
@@ -530,6 +540,7 @@ export default function TrekMap({
   onRadiusChange,
   maxRadiusKm = 150,
   theme = "light",
+  covered = 0,
 }: TrekMapProps) {
   const [basemap, setBasemap] = useState<Basemap>(loadBasemap);
   const [renderer] = useState(() => new MarkRenderer());
@@ -593,7 +604,13 @@ export default function TrekMap({
           />
         )}
 
-        <Markers origin={origin} treks={treks} selectedId={selectedId} onSelect={onSelect} />
+        <Markers
+          origin={origin}
+          treks={treks}
+          selectedId={selectedId}
+          onSelect={onSelect}
+          covered={covered}
+        />
       </MapContainer>
 
       {/* Basemap toggle — street map vs topographic terrain (spec 13). */}
@@ -620,8 +637,15 @@ export default function TrekMap({
       </div>
 
       {/* Difficulty legend with live counts (spec 15/33): what the shapes
-          and colours mean AND how many of each are in the current result set. */}
-      <div className="absolute bottom-8 left-2 z-[500] max-w-[45vw] rounded-lg border border-trail-200 bg-white/90 px-2.5 py-1.5 text-[11px] shadow backdrop-blur-sm dark:border-slate-600 dark:bg-slate-800/90">
+          and colours mean AND how many of each are in the current result set.
+          It rides just above the results sheet, but never up over the zoom buttons. */}
+      <div
+        data-testid="legend"
+        style={{
+          bottom: covered ? `min(${covered * 100}dvh + 0.5rem, 100% - 11rem)` : "2rem",
+        }}
+        className="absolute left-2 z-[500] max-w-[45vw] rounded-lg border border-trail-200 bg-white/90 px-2.5 py-1.5 text-[11px] shadow backdrop-blur-sm dark:border-slate-600 dark:bg-slate-800/90"
+      >
         {(["Easy", "Moderate", "Hard"] as const).map((d) => (
           <div key={d} className="flex items-center gap-1.5 text-trail-700 dark:text-slate-300">
             <LegendMark difficulty={d} />

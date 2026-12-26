@@ -40,7 +40,7 @@ describe("difficulty marks: a second encoding beside colour (issue #111, spec 08
     }
   });
 
-  it("stays inside the invisible 16 px tap ring at the largest pin size", () => {
+  it("reaches at most a pixel past the invisible 16 px tap ring at the largest pin size", () => {
     for (const mark of ["square", "triangle"] as const) {
       for (const [x, y] of points(markPath(mark, 0, 0, 11))) {
         expect(Math.hypot(x, y)).toBeLessThanOrEqual(17);
