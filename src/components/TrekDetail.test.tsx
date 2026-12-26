@@ -533,7 +533,7 @@ describe("TrekDetail up high (spec 46)", () => {
     render(<TrekDetail trek={high} origin={origin} onClose={vi.fn()} />);
     expect(screen.getByText("Not graded: high altitude")).toBeInTheDocument();
     expect(screen.getByText(/We do not grade summits at 3,500 m or higher/)).toBeInTheDocument();
-    expect(screen.getByText("Not given: depends on snow, not only rain")).toBeInTheDocument();
+    expect(screen.getByText("Not given: may depend on snow, not only rain")).toBeInTheDocument();
     expect(screen.getByText(/This is rainfall only, not a season to go/)).toBeInTheDocument();
     expect(screen.queryByText(/\bEasy\b/)).not.toBeInTheDocument();
     expect(screen.queryByText(/\(driest\)|^Now is/)).not.toBeInTheDocument();

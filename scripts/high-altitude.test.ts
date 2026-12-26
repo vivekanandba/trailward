@@ -48,7 +48,7 @@ describe("the shipped dataset up high", () => {
       difficulties: ["Easy", "Moderate", "Hard"],
     });
     expect(graded).toEqual([]);
-    const stats = regionStats(high);
+    const stats = regionStats(high, new Set());
     expect(stats.spread).toEqual({ Easy: 0, Moderate: 0, Hard: 0 });
     expect(stats.tooHigh).toBe(high.length);
   });

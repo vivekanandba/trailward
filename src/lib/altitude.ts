@@ -59,7 +59,7 @@ export function gradeLabel(t: Parameters<typeof gradeOf>[0]): string {
   return difficultyLabel(g.kind === "curated" ? g.difficulty : undefined);
 }
 
-export const NO_SEASON = "Not given: depends on snow, not only rain";
+export const NO_SEASON = "Not given: may depend on snow, not only rain";
 
 /** True where rainfall cannot say when to go, and nobody has said it by hand.
  *  In the north an unknown height counts as high. */

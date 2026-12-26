@@ -40,6 +40,24 @@ describe("urlState", () => {
     expect(s.selectedId).toBe("skandagiri");
   });
 
+  it("round-trips a minimum elevation with no upper limit", () => {
+    const filters: FilterState = { ...DEFAULT_FILTERS, elevation: [500, Infinity] };
+    expect(encodeState(origin, filters)).toMatch(/(^|&)e=500-(&|$)/);
+    expect(roundTrip(origin, filters).filters.elevation).toEqual([500, Infinity]);
+  });
+
+  it("an old link keeps the exact range it was shared with", () => {
+    const s = decodeState(new URLSearchParams("e=500-2000"));
+    expect(s.filters.elevation).toEqual([500, 2000]);
+  });
+
+  it("drops an elevation range that excludes nothing or cannot be read", () => {
+    for (const e of ["0-", "-", "500", "x-", "500-x"]) {
+      const s = decodeState(new URLSearchParams({ e }));
+      expect(s.filters.elevation, e).toBeUndefined();
+    }
+  });
+
   it("rejects garbage terrain-filter params (spec 33)", () => {
     const s = decodeState(new URLSearchParams("hg=yes&nm=0&mr=-5"));
     expect(s.filters.hiddenGemsOnly).toBe(false);
@@ -53,6 +71,17 @@ describe("urlState", () => {
     expect(s.filters.elevation).toBeUndefined();
     expect(s.origin).toBeUndefined(); // incomplete origin (no lat/lng/name) → dropped
     expect(s.selectedId).toBeUndefined();
+  });
+
+  it("holds a radius from a link to what the slider allows", () => {
+    // Every cell in the radius is listed before any loads: r=1e9 froze the tab.
+    const radius = (r: string) => decodeState(new URLSearchParams({ r })).filters.radiusKm;
+    expect(radius("1e9")).toBe(500);
+    expect(radius("501")).toBe(500);
+    expect(radius("500")).toBe(500);
+    expect(radius("10")).toBe(10);
+    expect(radius("0.001")).toBe(10);
+    for (const bad of ["0", "-5", "Infinity"]) expect(radius(bad)).toBe(DEFAULT_FILTERS.radiusKm);
   });
 
   it("ignores unknown difficulty/type tokens", () => {

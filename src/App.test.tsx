@@ -84,7 +84,9 @@ describe("App", () => {
     fireEvent.click(screen.getByRole("button", { name: "Easy" }));
     expect(screen.getByText("Nandi Hills")).toBeInTheDocument();
     expect(screen.queryByText("High Summit")).not.toBeInTheDocument();
-    expect(screen.getByText(/^1 summit at 3,500 m or higher left out/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/^1 summit at 3,500 m or higher, or of unknown height, left out/),
+    ).toBeInTheDocument();
   });
 
   it("renders the filter controls and a reset action", () => {

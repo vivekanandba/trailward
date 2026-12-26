@@ -6,9 +6,11 @@ import { DEFAULT_FILTERS, type FilterState } from "../lib/filters";
 
 // Render a controlled FilterBar; onChange captures each pushed filter state,
 // mirroring how App owns the state.
-function setup(initial: FilterState = DEFAULT_FILTERS) {
+function setup(initial: FilterState = DEFAULT_FILTERS, highestM?: number) {
   const onChange = vi.fn();
-  const utils = render(<FilterBar filters={initial} onChange={onChange} resultCount={3} />);
+  const utils = render(
+    <FilterBar filters={initial} onChange={onChange} resultCount={3} highestM={highestM} />,
+  );
   return { onChange, ...utils };
 }
 
@@ -54,10 +56,48 @@ describe("FilterBar", () => {
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ types: [] }));
   });
 
-  it("sets filters.elevation when the minimum elevation changes", () => {
-    const { onChange } = setup();
+  it("moving only the minimum elevation sets no upper limit", () => {
+    const { onChange } = setup(DEFAULT_FILTERS, 7791);
     fireChange(screen.getByLabelText("Minimum elevation in metres"), "500");
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ elevation: [500, 2000] }));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ elevation: [500, Infinity] }));
+  });
+
+  it("scales the elevation sliders to the highest peak in range", () => {
+    setup(DEFAULT_FILTERS, 7791);
+    const max = screen.getByLabelText("Maximum elevation in metres");
+    expect(max).toHaveAttribute("max", "7800");
+    expect(max).toHaveValue("7800");
+    expect(max).toHaveAttribute("aria-valuetext", "No upper limit");
+  });
+
+  it("the top stop of the maximum means no upper limit; below it is a limit", () => {
+    const { onChange } = setup({ ...DEFAULT_FILTERS, elevation: [500, 3000] }, 7791);
+    expect(screen.getByText("500–3000 m")).toBeInTheDocument();
+    const max = screen.getByLabelText("Maximum elevation in metres");
+    fireChange(max, "7800");
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ elevation: [500, Infinity] }),
+    );
+    fireChange(max, "7000");
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ elevation: [500, 7000] }));
+  });
+
+  it("the top stop is reachable from a minimum that is not on a step", () => {
+    setup({ ...DEFAULT_FILTERS, elevation: [523, 1000] }, 1712);
+    const max = screen.getByLabelText("Maximum elevation in metres");
+    const [min, top, step] = ["min", "max", "step"].map((a) => Number(max.getAttribute(a)));
+    expect(top).toBe(1750);
+    expect((top - min) % step).toBe(0);
+  });
+
+  it("says a minimum with no limit in words, never as Infinity", () => {
+    setup({ ...DEFAULT_FILTERS, elevation: [500, Infinity] }, 7791);
+    expect(screen.getByText("500 m and up")).toBeInTheDocument();
+  });
+
+  it("a minimum above every peak here still shows where it is set", () => {
+    setup({ ...DEFAULT_FILTERS, elevation: [5000, Infinity] }, 1712);
+    expect(screen.getByLabelText("Minimum elevation in metres")).toHaveValue("5000");
   });
 
   it("clears filters.elevation when the range returns to full", () => {

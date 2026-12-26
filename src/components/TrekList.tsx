@@ -54,8 +54,9 @@ export default function TrekList({
       {!loading && ungradedHidden > 0 && (
         <p className="px-4 py-2 text-xs text-trail-600 dark:text-slate-400">
           {ungradedHidden === 1 ? "1 summit" : `${ungradedHidden.toLocaleString()} summits`} at{" "}
-          {UNGRADED_FROM_M.toLocaleString("en-IN")} m or higher left out: we do not grade them.
-          Clear the difficulty filter to see {ungradedHidden === 1 ? "it" : "them"}.
+          {UNGRADED_FROM_M.toLocaleString("en-IN")} m or higher, or of unknown height, left out: we
+          do not grade them. Clear the difficulty filter to see{" "}
+          {ungradedHidden === 1 ? "it" : "them"}.
         </p>
       )}
       <ul

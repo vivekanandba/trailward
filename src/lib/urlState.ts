@@ -1,7 +1,7 @@
 // Encode/decode the shareable app state (origin, filters, selected trek) to and
 // from URL query params, so a view is deep-linkable and survives reload. Pure —
 // the App wires these to window.history (spec 03/05).
-import { DEFAULT_FILTERS, type FilterState } from "./filters";
+import { DEFAULT_FILTERS, MAX_RADIUS_KM, MIN_RADIUS_KM, type FilterState } from "./filters";
 import type { Difficulty, Origin, TrekType } from "./trek";
 
 const DIFFICULTIES: Difficulty[] = ["Easy", "Moderate", "Hard"];
@@ -26,7 +26,11 @@ export function encodeState(origin: Origin, filters: FilterState, selectedId?: s
   if (filters.radiusKm !== DEFAULT_FILTERS.radiusKm) p.set("r", String(filters.radiusKm));
   if (filters.difficulties.length) p.set("d", filters.difficulties.join(","));
   if (filters.types.length) p.set("t", filters.types.join(","));
-  if (filters.elevation) p.set("e", `${filters.elevation[0]}-${filters.elevation[1]}`);
+  if (filters.elevation) {
+    // "500-" is a minimum with no upper limit; "500-2000" keeps both ends.
+    const [min, max] = filters.elevation;
+    p.set("e", `${min}-${max === Infinity ? "" : max}`);
+  }
   if (filters.trailLengthMaxKm !== undefined) p.set("tl", String(filters.trailLengthMaxKm));
   if (filters.durationMaxHrs !== undefined) p.set("du", String(filters.durationMaxHrs));
   if (filters.permitRequired !== undefined) p.set("p", filters.permitRequired ? "1" : "0");
@@ -54,7 +58,10 @@ export function decodeState(params: URLSearchParams): UrlState {
 
   const filters: FilterState = { ...DEFAULT_FILTERS, difficulties: [], types: [] };
   const r = Number(params.get("r"));
-  if (params.get("r") !== null && Number.isFinite(r) && r > 0) filters.radiusKm = r;
+  if (params.get("r") !== null && Number.isFinite(r) && r > 0) {
+    // The radius sets how many cells load, so a link gets no more than the slider.
+    filters.radiusKm = Math.min(MAX_RADIUS_KM, Math.max(MIN_RADIUS_KM, r));
+  }
 
   const d = params.get("d");
   if (d) {
@@ -68,8 +75,13 @@ export function decodeState(params: URLSearchParams): UrlState {
   }
   const e = params.get("e");
   if (e) {
-    const [mn, mx] = e.split("-").map(Number);
-    if (Number.isFinite(mn) && Number.isFinite(mx)) filters.elevation = [mn, mx];
+    const [lo, hi] = e.split("-");
+    const mn = Number(lo);
+    if (hi === "") {
+      if (Number.isFinite(mn) && mn > 0) filters.elevation = [mn, Infinity];
+    } else if (Number.isFinite(mn) && Number.isFinite(Number(hi))) {
+      filters.elevation = [mn, Number(hi)];
+    }
   }
   const tl = params.get("tl");
   if (tl !== null && Number.isFinite(Number(tl))) filters.trailLengthMaxKm = Number(tl);
