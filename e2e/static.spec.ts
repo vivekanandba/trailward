@@ -7,6 +7,10 @@
  * asset-resolution bugs surface here rather than in production.
  */
 import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import type { Trek } from "../src/lib/trek";
+import { qualifyingTreks, widestTreks } from "../scripts/lib/pages";
+import { SLUGS_FILE, readRegistry, slugsFromRegistry } from "../scripts/lib/slugs";
 import { stubPhotos } from "./helpers/deterministic";
 
 test("a trek page serves its facts in the HTML, without JavaScript", async ({ page }) => {
@@ -178,6 +182,39 @@ test("visual: the about content page", async ({ page }) => {
   await page.goto("about/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page).toHaveScreenshot("about-page.png");
+});
+
+test("no page scrolls sideways on a phone, whatever its longest string (spec 35)", async ({
+  page,
+}) => {
+  // The pages with the longest strings in the dataset, chosen from the data so a
+  // refresh that adds a longer one is tested too, plus the content pages.
+  await stubPhotos(page);
+  const pages = qualifyingTreks(JSON.parse(readFileSync("src/data/treks.json", "utf8")) as Trek[]);
+  const slugs = slugsFromRegistry(pages, readRegistry(readFileSync(SLUGS_FILE, "utf8")));
+  const sample = widestTreks(pages).map((t) => ({ path: `t/${slugs.get(t.id)!}/`, name: t.name }));
+  expect(sample.length).toBeGreaterThan(5);
+  for (const slug of ["about", "sources", "data"]) sample.push({ path: `${slug}/`, name: "" });
+
+  const tooWide: string[] = [];
+  for (const { path, name } of sample) {
+    await page.goto(path);
+    // A missing page falls back to the app with a 200: prove this is the page.
+    await expect(page.locator('link[rel="canonical"]'), path).toHaveAttribute(
+      "href",
+      `https://vivekanandba.github.io/trailward/${path}`,
+    );
+    if (name) await expect(page.getByRole("heading", { level: 1 }), path).toHaveText(name);
+    for (const width of [320, 393]) {
+      await page.setViewportSize({ width, height: 800 });
+      const actual = await page.evaluate(async () => {
+        await document.fonts.ready;
+        return document.documentElement.scrollWidth;
+      });
+      if (actual > width) tooWide.push(`${path} is ${actual}px wide at ${width}px`);
+    }
+  }
+  expect(tooWide).toEqual([]);
 });
 
 test("a trek page prints as a field card (spec 44 R5)", async ({ page }) => {
