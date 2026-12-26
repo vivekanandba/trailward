@@ -13,9 +13,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, resolve } from "node:path";
 import type { Origin, Trek } from "../src/lib/trek";
 import { validateDataset, validateTrek } from "../src/lib/trek";
-import { distanceFrom } from "../src/lib/distance";
 import { nodeIO, type BuildIO } from "./lib/buildIO";
-import { CARRYOVER_KM, photoCarries } from "./lib/carryover";
+import { photoCarries, samePlace } from "./lib/carryover";
 import { seasonFor, type MonthlyRain } from "../src/lib/climate";
 import climateGrid from "../src/data/climate.json";
 import { mergeTrek } from "./sources/merge";
@@ -193,10 +192,10 @@ export function foldCurated(built: Trek[], existing: Trek[]): Trek[] {
     const fresh = Object.fromEntries(Object.entries(t).filter(([, v]) => v !== undefined));
     // A seed whose coordinates moved further than discovery's rescan distance
     // (spec 27) describes a different point; nothing baked for the old one carries.
-    const samePlace = distanceFrom(prev, t) <= CARRYOVER_KM;
+    const unmoved = samePlace(prev, t);
     const keep = (k: string): boolean => {
       const owner = OWNER[k as keyof Trek];
-      if (owner === "place") return samePlace;
+      if (owner === "place") return unmoved;
       if (owner === "sources") {
         return photoCarries(prev, t);
       }

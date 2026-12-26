@@ -13,7 +13,8 @@ nearby **parking / drinking water / viewpoint**, so no extra request.
 - One combined query per top peak: paths (`out geom`) + POI nodes
   (`amenity=parking|drinking_water`, `natural=spring`, `tourism=viewpoint`) within ~1.5 km.
 - Keep the **nearest of each kind**; store `pois?: { kind: "parking"|"water"|"viewpoint";
-lat: number; lng: number; distM: number }[]` on the Trek (validated). Detail shows Facts
+lat: number; lng: number; distM: number; seenOn?: string }[]` on the Trek (validated; kept across
+  refreshes and dated as the trail is, spec 14). Detail shows Facts
   ("Parking · ~800 m", "Water · ~1.2 km", "Viewpoint · ~400 m").
 
 ## B. Photo gallery (data)
@@ -40,12 +41,12 @@ Summits too high to grade are counted apart from the spread (spec 46).
 
 ```ts
 // src/lib/trek.ts
-pois?: { kind: "parking" | "water" | "viewpoint"; lat: number; lng: number; distM: number }[];
+pois?: { kind: "parking" | "water" | "viewpoint"; lat: number; lng: number; distM: number; seenOn?: string }[];
 gallery?: TrekImage[];
 
 // scripts/sources/trails.ts — trail fetch also returns nearest POIs
 parsePois(json, summit): TrailPoi[];             // nodes → nearest per kind
-fetchTrailAndPois(summit, fetchElev): Promise<{ trail?; pois? }>;
+fetchTrailAndPois(summit, fetchElev): Promise<{ trail?; pois?; failed? }>;
 
 // scripts/sources/commons.ts
 fetchNearbyPhotos(lat, lng, radiusM, limit=3): Promise<TrekImage[]>;  // geosearch + 1 multi imageinfo

@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   parseTrailWays,
   pickNearestTrail,
@@ -8,6 +8,7 @@ import {
   parsePois,
   parseHillFeatures,
   parseProtectedArea,
+  fetchTrailAndPois,
 } from "./trails";
 
 const geomFixture = {
@@ -199,5 +200,43 @@ describe("parseProtectedArea (spec 24)", () => {
       parseProtectedArea({ elements: [{ type: "way", tags: { name: "x" } }] }),
     ).toBeUndefined();
     expect(parseProtectedArea({})).toBeUndefined();
+  });
+});
+
+describe("fetchTrailAndPois provenance (spec 14)", () => {
+  const summit = { lat: 13.3417, lng: 79.2032 };
+  const answer = {
+    elements: [
+      ...geomFixture.elements,
+      { type: "node", lat: 13.3407, lon: 79.2032, tags: { amenity: "parking" } },
+    ],
+  };
+  const elev = async (pts: unknown[]) => pts.map(() => 900);
+
+  it("dates the trail and each POI with the day OSM returned them", async () => {
+    const out = await fetchTrailAndPois(summit, elev, async () => answer, "2026-12-21");
+    expect(out.trail?.seenOn).toBe("2026-12-21");
+    expect(out.pois?.map((p) => p.seenOn)).toEqual(["2026-12-21"]);
+    expect(out.failed).toBeUndefined();
+  });
+
+  it("tells a failed lookup from an answer with nothing in it (CON-VER-009)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const failed = await fetchTrailAndPois(
+      summit,
+      elev,
+      async () => Promise.reject(new Error("HTTP 504")),
+      "2026-12-21",
+    );
+    expect(failed).toEqual({ failed: true });
+    expect(warn.mock.calls[0][0]).toContain("HTTP 504");
+    warn.mockRestore();
+    const empty = await fetchTrailAndPois(
+      summit,
+      elev,
+      async () => ({ elements: [] }),
+      "2026-12-21",
+    );
+    expect(empty).toEqual({});
   });
 });

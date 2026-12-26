@@ -50,7 +50,7 @@ never stripped. An ON-hill feature (forest/temple/pass) always outranks it.
   cross-generation matches are possible.
 - **`scripts/check-enrichment-drift.ts`** — the weekly refresh workflow now diffs per-field
   counts (records, non-Unnamed names, bestSeason, landCover, historicalNote, hillFeatures,
-  protectedArea, heritage) against committed HEAD and refuses to commit on a >2% drop. A bake
+  protectedArea, heritage, trail, pois) against committed HEAD and refuses to commit on a >2% drop. A bake
   that "succeeds" while silently stripping fields (the WorldCover poisoning incident) fails CI
   instead of shipping.
 

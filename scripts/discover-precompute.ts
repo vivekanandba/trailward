@@ -11,7 +11,7 @@
  * A region whose essential fetch fails is skipped — its prior records are left
  * intact, never silently emptied; enrichment is best-effort per peak.
  */
-import { CARRYOVER_KM, DISCOVERY_CARRIED } from "./lib/carryover";
+import { carries, CARRYOVER_KM, DISCOVERY_CARRIED, withKnownClimb } from "./lib/carryover";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, resolve } from "node:path";
@@ -58,6 +58,7 @@ export interface DiscoverFetchers {
     trail?: Trek["trail"];
     pois?: Trek["pois"];
     hillFeatures?: Trek["hillFeatures"];
+    failed?: true;
   }>;
 }
 
@@ -128,11 +129,12 @@ export function preserveEnrichment(next: Trek[], previous: Trek[]): Trek[] {
     if (!prev) return t;
     const out = { ...t };
     for (const f of PRESERVED_FIELDS) {
-      if (out[f] === undefined && prev[f] !== undefined) {
+      if (out[f] === undefined && prev[f] !== undefined && carries(f, prev, t)) {
         // Type-safe per-field copy: same key on both sides.
         (out as Record<string, unknown>)[f] = prev[f];
       }
     }
+    if (out.trail) out.trail = withKnownClimb(out.trail, prev.trail);
     return out;
   });
 }
@@ -395,15 +397,21 @@ export async function precomputeRegion(
   if (fetchers.trailAndPois) {
     const topTrail = results.slice(0, config.trailLimit);
     const manualsT = results.filter((t) => t.id.startsWith("manual-") && !topTrail.includes(t));
+    const tally = { found: 0, none: 0, failed: 0 };
     for (const t of [...topTrail, ...manualsT]) {
-      const { trail, pois, hillFeatures } = await fetchers.trailAndPois({
+      const { trail, pois, hillFeatures, failed } = await fetchers.trailAndPois({
         lat: t.lat,
         lng: t.lng,
       });
       if (trail) t.trail = trail;
       if (pois && pois.length > 0) t.pois = pois;
       if (hillFeatures && hillFeatures.length > 0) t.hillFeatures = hillFeatures;
+      tally[failed ? "failed" : trail ? "found" : "none"]++;
     }
+    console.log(
+      `[discover] ${origin.name}: trail lookups: ${tally.found} found, ` +
+        `${tally.none} answered with none, ${tally.failed} failed.`,
+    );
   }
 
   return results;
@@ -576,7 +584,9 @@ export async function recomputeRegions(
       // An Overpass timeout can return no elements rather than throwing —
       // treat as failure so the region's prior records are kept.
       if (treks.length === 0) throw new Error("0 peaks returned");
-      for (const t of treks) byId.set(t.id, t);
+      // Last write wins, but a summit ranked too low to be asked for a trail here
+      // keeps what an overlapping region found earlier in this run (spec 14).
+      for (const t of preserveEnrichment(treks, [...byId.values()])) byId.set(t.id, t);
       succeeded.push(origin);
       console.log(`[discover] ${origin.name}: ${treks.length} ranked discovery peaks.`);
     } catch (err) {

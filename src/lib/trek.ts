@@ -63,7 +63,15 @@ export interface Trek {
   estimatedDifficulty?: Difficulty; // terrain-derived; read via gradeOf (spec 46)
   // Nearest OSM walking path to the summit (spec 14): polyline + measures +
   // optional per-vertex elevation (aligned to coords) for the profile chart.
-  trail?: { coords: [number, number][]; lengthKm: number; gainM: number; profile?: number[] };
+  trail?: {
+    coords: [number, number][];
+    lengthKm: number;
+    gainM: number;
+    profile?: number[];
+    // The day (YYYY-MM-DD) OSM last returned this path. A refresh that does not
+    // find it keeps it with its old date, so an old date means "not confirmed since".
+    seenOn?: string;
+  };
 
   // Classification & planning (rich = curated)
   difficulty?: Difficulty;
@@ -83,7 +91,13 @@ export interface Trek {
   image?: TrekImage;
   gallery?: TrekImage[]; // extra nearby Commons photos (spec 15)
   // Nearby trailhead POIs (spec 15): nearest of each kind to the summit.
-  pois?: { kind: "parking" | "water" | "viewpoint"; lat: number; lng: number; distM: number }[];
+  pois?: {
+    kind: "parking" | "water" | "viewpoint";
+    lat: number;
+    lng: number;
+    distM: number;
+    seenOn?: string; // as trail.seenOn
+  }[];
   // Coordinate-verified excerpt from a public-domain gazetteer (spec 21). Kept
   // separate from `highlights` because it is a HISTORICAL description, not
   // current fact, and must always be shown with its source + year.
@@ -127,6 +141,14 @@ type ValidateResult = { ok: true; trek: Trek } | { ok: false; error: string };
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+/** Absent, or a real calendar day written YYYY-MM-DD (`2026-02-30` is neither). */
+function isDayOrAbsent(v: unknown): boolean {
+  if (v === undefined) return true;
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(v);
 }
 
 /**
@@ -239,6 +261,9 @@ export function validateTrek(input: unknown): ValidateResult {
     ) {
       return fail("trail.profile", "must be an array of numbers");
     }
+    if (!isDayOrAbsent((t as { seenOn?: unknown }).seenOn)) {
+      return fail("trail.seenOn", "must be a YYYY-MM-DD date when present");
+    }
   }
 
   // Image: a url requires an attribution (licensing requirement).
@@ -269,9 +294,10 @@ export function validateTrek(input: unknown): ValidateResult {
           typeof p.lat === "number" &&
           typeof p.lng === "number" &&
           typeof p.distM === "number" &&
-          p.distM >= 0,
+          p.distM >= 0 &&
+          isDayOrAbsent(p.seenOn),
       );
-    if (!okPois) return fail("pois", "must be an array of {kind, lat, lng, distM}");
+    if (!okPois) return fail("pois", "must be an array of {kind, lat, lng, distM, seenOn?}");
   }
 
   // Historical note (spec 21): must carry its provenance, or it reads as fact.
