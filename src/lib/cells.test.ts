@@ -97,6 +97,30 @@ describe("loads that overlap (spec 30)", () => {
   });
 });
 
+describe("a request that stalls (spec 30)", () => {
+  it("is given up after a minute, counted as missing, and asked for again", async () => {
+    const limit = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(limit.signal);
+    const fetched = vi.fn((path: string, init?: RequestInit) =>
+      path.endsWith("/index.json")
+        ? Promise.resolve(Response.json({ cells: { "12_77": 1 } }))
+        : new Promise<Response>((_, reject) =>
+            init?.signal?.addEventListener("abort", () => reject(new Error("timed out"))),
+          ),
+    );
+    vi.stubGlobal("fetch", fetched);
+    const load = loadCellsReport(12.97, 77.59, 50);
+    await vi.waitFor(() => expect(fetched).toHaveBeenCalledTimes(2));
+    limit.abort();
+    expect((await load).missing).toBe(1);
+    expect(timeout).toHaveBeenCalledWith(60_000);
+    fetched.mockResolvedValue(Response.json([]));
+    expect((await loadCellsReport(12.97, 77.59, 50)).missing).toBe(0);
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+});
+
 describe("loadCellsReport — an empty list is not proof of an empty radius (spec 44 R11)", () => {
   it("counts the cells it could not fetch, alongside the treks it could", async () => {
     resetCellCache();

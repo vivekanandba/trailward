@@ -41,7 +41,9 @@ export interface CellIndex {
 type FetchJson = (path: string) => Promise<unknown>;
 
 const defaultFetch: FetchJson = async (path) => {
-  const res = await fetch(path);
+  // Overlapping loads share a request, so one that stalls would be waited on
+  // for good. Older browsers have no AbortSignal.timeout.
+  const res = await fetch(path, { signal: AbortSignal.timeout?.(60_000) });
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${path}`);
   return res.json();
 };

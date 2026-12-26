@@ -28,7 +28,8 @@ on the next call). Result: **the dataset left the JS bundle entirely** (app JS f
 gzipped) and payload now scales with _where you look_, not with how much India we cover. 73 cells
 today; the largest is 1,657 records. A radius that grows loads once, 300 ms after the last change,
 so a drag does not download every radius it passes through; the list reads as loading meanwhile.
-Overlapping loads share a request that is still under way.
+Overlapping loads share a request that is still under way; one that takes over a minute is given
+up and counts as failed.
 
 ## Any-city search
 
