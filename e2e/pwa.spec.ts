@@ -104,7 +104,11 @@ async function waitingBuild(page: Page): Promise<string> {
   return page.evaluate(async () => {
     const reg = await navigator.serviceWorker.getRegistration();
     const { port1, port2 } = new MessageChannel();
-    const answer = new Promise<string>((resolve) => (port1.onmessage = (e) => resolve(e.data)));
+    const answer = new Promise<string>((resolve) => {
+      port1.onmessage = (e) => resolve(e.data);
+      // A worker replaced after we found it never answers: let the caller ask again.
+      setTimeout(() => resolve("no answer"), 2000);
+    });
     reg!.waiting!.postMessage("WHICH_BUILD", [port2]);
     return answer;
   });
@@ -253,20 +257,30 @@ test.describe("successive deploys (spec 43 §B)", () => {
     page,
     context,
   }) => {
-    // The visit itself puts the new shell in the browser's own cache.
+    // The visit itself puts the new shell in the browser's own cache, which
+    // answers offline for as long as the host's max-age allows.
     const site = await serveDeploys("A");
     try {
       await page.goto(site.url);
       await workerReady(page);
 
       site.deploy("B", { broken: true });
-      await page.reload();
+      const link = `${site.url}?from=a-link`; // not opened before, so not held yet
+      await page.goto(link);
       expect(await pageBuild(page)).toBe("B");
       await expect.poll(() => site.refused()).toBeGreaterThan(0);
+      await expect
+        .poll(() =>
+          page.evaluate(async (url) => {
+            const init: RequestInit = { cache: "only-if-cached", mode: "same-origin" };
+            return (await fetch(url, init)).text();
+          }, link),
+        )
+        .toContain('content="B"');
 
       await context.setOffline(true);
       await page.goto("about:blank");
-      await page.goto(site.url);
+      await page.goto(link);
       await expect(page.getByRole("heading", { name: "Trailward" })).toBeVisible();
       expect(await pageBuild(page)).toBe("A");
     } finally {
