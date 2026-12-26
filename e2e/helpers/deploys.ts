@@ -2,8 +2,9 @@
  * The real build in dist/, served so a test can deploy over it (spec 43 §B).
  *
  * `vite preview` serves one build forever. Here each deploy gives the shell and
- * sw.js a new build id and the entry script a new name, and, like the live
- * host, stops serving the entry script of the build before.
+ * sw.js a new build id and the app's own scripts (the entry and the on-demand
+ * panel, which import each other) new names, and, like the live host, stops
+ * serving the scripts of the build before.
  */
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -18,13 +19,13 @@ const TYPES: Record<string, string> = {
   ".svg": "image/svg+xml",
   ".webmanifest": "application/manifest+json",
 };
-const ENTRY = /(\/assets\/main-[^"]+?)\.js/;
+const SCRIPTS = /\b((?:main|TrekDetail)-[\w-]{8})\.js/g;
 
 export interface Deploys {
   url: string;
-  /** Put a build live. With `broken`, its entry script cannot be fetched. */
+  /** Put a build live. With `broken`, its scripts cannot be fetched. */
   deploy(id: string, opts?: { broken?: boolean }): void;
-  /** How many times the broken entry script was asked for. */
+  /** How many times a broken script was asked for. */
   refused(): number;
   close(): Promise<void>;
 }
@@ -36,20 +37,21 @@ export async function serveDeploys(first: string): Promise<Deploys> {
 
   const read = async (path: string): Promise<Buffer | string> => {
     const file = path.endsWith("/") ? `${path}index.html` : path;
-    const entry = /^(assets\/main-.+)--(\w+)\.js$/.exec(file);
-    if (entry) {
-      if (entry[2] !== live) throw new Error("an earlier build");
+    const script = /^(assets\/.+)--(\w+)\.js$/.exec(file);
+    if (script) {
+      if (script[2] !== live) throw new Error("an earlier build");
       if (broken) {
         refused++;
         throw new Error("signal lost");
       }
-      return readFile(join("dist", `${entry[1]}.js`));
+      const code = await readFile(join("dist", `${script[1]}.js`), "utf8");
+      return code.replace(SCRIPTS, `$1--${live}.js`);
     }
     const body = await readFile(join("dist", file));
     if (file === "index.html") {
       return body
         .toString()
-        .replace(ENTRY, `$1--${live}.js`)
+        .replace(SCRIPTS, `$1--${live}.js`)
         .replace(/(name="trailward-build" content=")[^"]*/, `$1${live}`);
     }
     if (file === "sw.js") {

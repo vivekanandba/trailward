@@ -4,6 +4,7 @@
  * `static` project.
  */
 import { test, expect, type Page } from "@playwright/test";
+import { serveDeploys } from "./helpers/deploys";
 import { stubApis, stubTiles } from "./helpers/deterministic";
 
 const CHUNK = /\/assets\/TrekDetail-[^/]+\.js$/;
@@ -18,27 +19,32 @@ test("a trek opens offline though its code was never used online (spec 43 §A)",
   page,
   context,
 }) => {
-  // Hold off the page's own preload, so only the worker's precache can help.
+  // A server that really stops: going offline in the browser alone left the
+  // worker able to fetch the code. And the page's own preload is held off, so
+  // only the worker's precache can help.
+  const site = await serveDeploys("A");
   await page.addInitScript(() => {
     window.requestIdleCallback = () => 0;
   });
-  await page.goto("");
-  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-  await page.reload(); // a return visit: now the cells pass through the worker
-  const row = page.locator("#results").getByText("Skandagiri");
-  await expect(row).toBeVisible();
-  const asked = await page.evaluate(() =>
-    performance.getEntriesByType("resource").map((e) => e.name),
-  );
-  expect(asked.filter((url) => CHUNK.test(url))).toEqual([]);
-
-  await context.setOffline(true);
   try {
+    await page.goto(site.url);
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+    await page.reload(); // a return visit: now the cells pass through the worker
+    const row = page.locator("#results").getByText("Skandagiri");
+    await expect(row).toBeVisible();
+    const asked = await page.evaluate(() =>
+      performance.getEntriesByType("resource").map((e) => e.name),
+    );
+    expect(asked.filter((url) => CHUNK.test(url))).toEqual([]);
+
+    await context.setOffline(true);
+    await site.close();
     await page.reload();
     await row.click();
     await expect(content(page)).toBeVisible();
   } finally {
     await context.setOffline(false);
+    await site.close();
   }
 });
 
