@@ -1,12 +1,18 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   parseNameIssueBody,
   validateSuggestion,
   applyToData,
   triageIssues,
   closeApplied,
+  listSuggestions,
+  verdictReply,
+  quoted,
+  checkerFor,
+  CHECK_BUDGET_MS,
   type HumanNames,
 } from "./apply-name-issues";
+import type { Evidence, Verdict } from "./sources/namecheck";
 
 const FORM_BODY = `### Pin id
 
@@ -63,6 +69,15 @@ describe("validateSuggestion", () => {
     expect(
       validateSuggestion({ pinId: "d12-2947-1901-246-99", name: "Unnamed thing" }, known),
     ).toMatch(/Unnamed/);
+    expect(
+      validateSuggestion({ pinId: "d12-2947-1901-246-99", name: "<b>Betta</b>" }, known),
+    ).toMatch(/one script/);
+  });
+
+  it("quotes a hostile pin id so that nothing in it is markup or a mention", () => {
+    const e = validateSuggestion({ pinId: "x` @owner **b** <!-- `", name: "X Hill" }, known);
+    expect(e).toContain("pin id `x @owner **b** <!--` doesn't");
+    expect(quoted("a\u202Eb\n\nc " + "z".repeat(99))).toBe("`a b c " + "z".repeat(74) + "`");
   });
 });
 
@@ -101,6 +116,27 @@ describe("applyToData", () => {
     expect(out.treks[0].highlights).toBe("Named by the community via issue #57.");
   });
 
+  it("says which sources bear the name out, and links them", () => {
+    const evidence = [
+      {
+        source: "OpenStreetMap",
+        url: "https://osm/1",
+        name: "B",
+        distanceM: 9,
+        checkedOn: "2026-12-27",
+      },
+      { source: "Wikidata", url: "https://wd/2", name: "B", distanceM: 9, checkedOn: "2026-12-27" },
+    ] as Evidence[];
+    const named = { "d12-1-2-3-4": { name: "Bilikal Betta", issue: 57, evidence } };
+    const out = applyToData([summit], [{ ...trek, sources: ["https://topo/x"] }], named);
+    expect(out.treks[0].highlights).toBe(
+      "Named by the community via issue #57; OpenStreetMap and Wikidata had the name on 2026-12-27.",
+    );
+    expect(out.treks[0].sources).toEqual(["https://topo/x", "https://osm/1", "https://wd/2"]);
+    // Applied again on every run: the links must not pile up.
+    expect(applyToData(out.summits, out.treks, named).treks[0].sources).toHaveLength(3);
+  });
+
   it("leaves unmatched records untouched (same object identity)", () => {
     const other = { ...trek, id: "gn-9" };
     const out = applyToData([{ ...summit, id: "d12-9-9-9-9" }], [other], names);
@@ -114,33 +150,115 @@ describe("applyToData", () => {
 // rename is discarded, and a closed issue would say it had been applied.
 describe("triageIssues / closeApplied", () => {
   const PIN = "d12-2947-1901-246-99";
+  const EVIDENCE: Evidence[] = [
+    {
+      source: "OpenStreetMap",
+      url: "https://www.openstreetmap.org/node/1",
+      name: "Bilikal Betta",
+      distanceM: 40,
+      checkedOn: "2026-12-27",
+    },
+  ];
+  const OK: Verdict = { status: "corroborated", evidence: EVIDENCE };
+  const NOT_FOUND: Verdict = { status: "not_found", nearMisses: [] };
+  /** GitHub with a memory: comments posted come back when they are listed. */
   const fakeGh = () => {
     const calls: string[][] = [];
-    return { calls, gh: (args: string[]) => (calls.push(args), "") };
+    const comments: { login: string; body: string }[] = [];
+    const gh = (args: string[]) => {
+      if (args.includes("--paginate")) return comments.map((c) => JSON.stringify(c)).join("\n");
+      calls.push(args);
+      if (args[1].endsWith("/comments")) {
+        comments.push({ login: "github-actions[bot]", body: args[3].slice("body=".length) });
+      }
+      return "";
+    };
+    return { calls, comments, gh };
   };
-  const issues = [
-    { number: 7, title: "name", body: FORM_BODY },
-    { number: 8, title: "name", body: "no form here" },
-  ];
+  const issue = (number: number, body = FORM_BODY) => ({ number, title: "name", body });
+  const triage = (
+    issues: ReturnType<typeof issue>[],
+    gh: (a: string[]) => string,
+    verdict: Verdict | ((name: string) => Verdict),
+    names: HumanNames = {},
+    now?: () => number,
+  ) =>
+    triageIssues(issues, new Set([PIN]), names, gh, "o/r", {
+      check: (s) => Promise.resolve(typeof verdict === "function" ? verdict(s.name) : verdict),
+      now,
+    });
 
-  it("records a valid suggestion without thanking or closing its issue", () => {
+  it("records a corroborated name with its evidence, leaving its issue alone", async () => {
     const { calls, gh } = fakeGh();
     const names: HumanNames = {};
-    const applied = triageIssues(issues, new Set([PIN]), names, gh, "o/r");
+    const applied = await triage([issue(7)], gh, OK, names);
     expect(applied).toEqual([{ issue: 7, pinId: PIN, name: "Bilikal Betta" }]);
-    expect(names[PIN]).toEqual({ name: "Bilikal Betta", issue: 7 });
-    const touched7 = calls.filter((c) => c.some((a) => a.includes("issues/7")));
-    expect(touched7).toEqual([]);
+    expect(names[PIN]).toEqual({ name: "Bilikal Betta", issue: 7, evidence: EVIDENCE });
+    expect(calls).toEqual([]);
   });
 
-  it("still asks for what is missing on an invalid suggestion", () => {
+  it("asks for what is missing on an invalid suggestion, once", async () => {
     const { calls, gh } = fakeGh();
-    triageIssues(issues, new Set([PIN]), {}, gh, "o/r");
-    const on8 = calls.filter((c) => c.some((a) => a.includes("issues/8")));
-    expect(on8.map((c) => c[1])).toEqual([
-      "repos/o/r/issues/8/comments",
+    const bad = issue(8, "no form here");
+    await triage([bad], gh, OK);
+    expect(calls.map((c) => c[1])).toEqual([
       "repos/o/r/issues/8/labels",
+      "repos/o/r/issues/8/comments",
     ]);
+    await triage([bad], gh, OK);
+    expect(calls).toHaveLength(2);
+  });
+
+  it("answers a name it can't find once, and again only when the answer changes", async () => {
+    const { calls, gh } = fakeGh();
+    const names: HumanNames = {};
+    expect(await triage([issue(7)], gh, NOT_FOUND, names)).toEqual([]);
+    expect(names).toEqual({});
+    await triage([issue(7)], gh, NOT_FOUND);
+    expect(calls.filter((c) => c[1].endsWith("/comments"))).toHaveLength(1);
+    const near = { url: "https://x/1", source: "Wikidata" as const, why: "it is 3.0 km away" };
+    await triage([issue(7)], gh, { status: "not_found", nearMisses: [near] });
+    await triage([issue(7)], gh, NOT_FOUND);
+    expect(calls.filter((c) => c[1].endsWith("/comments"))).toHaveLength(3);
+  });
+
+  it("is not silenced by someone else's copy of its marker", async () => {
+    const { calls, comments, gh } = fakeGh();
+    await triage([issue(7)], gh, NOT_FOUND);
+    comments[0].login = "someone";
+    await triage([issue(7)], gh, NOT_FOUND);
+    expect(calls.filter((c) => c[1].endsWith("/comments"))).toHaveLength(2);
+  });
+
+  it("says nothing on the issue when a source did not answer", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const { calls, gh } = fakeGh();
+    const v: Verdict = { status: "could_not_check", unreachable: ["OpenStreetMap"] };
+    expect(await triage([issue(7)], gh, v)).toEqual([]);
+    expect(calls).toEqual([]);
+    expect(log.mock.calls.flat().join("\n")).toMatch(/::warning::1 name suggestion/);
+    log.mockRestore();
+  });
+
+  it("stops starting lookups when the time is up, and starts elsewhere next week", async () => {
+    const { gh } = fakeGh();
+    const week = 7 * 86_400_000;
+    const checkedIn = async (weekNo: number): Promise<string[]> => {
+      const seen: string[] = [];
+      let t = weekNo * week;
+      const issues = ["One Betta", "Two Betta", "Three Betta"].map((n, i) =>
+        issue(i + 1, FORM_BODY.replace("Bilikal Betta", n)),
+      );
+      const check = (name: string): Verdict => {
+        seen.push(name);
+        t += CHECK_BUDGET_MS / 2;
+        return OK;
+      };
+      await triage(issues, gh, check, {}, () => t);
+      return seen;
+    };
+    expect(await checkedIn(3)).toEqual(["One Betta", "Two Betta"]);
+    expect(await checkedIn(4)).toEqual(["Two Betta", "Three Betta"]);
   });
 
   it("thanks and closes each applied issue", () => {
@@ -158,22 +276,13 @@ describe("triageIssues / closeApplied", () => {
     ]);
   });
 
-  it("answers an earlier suggestion for the same pin as superseded, never as applied", () => {
+  it("answers an earlier suggestion for the same pin as superseded, never as applied", async () => {
     const { calls, gh } = fakeGh();
     const names: HumanNames = {};
     const second = FORM_BODY.replace("Bilikal Betta", "Bilikal Hill");
     // The API lists newest first; the latest suggestion is the one that stands.
-    const applied = triageIssues(
-      [
-        { number: 9, title: "name", body: second },
-        { number: 7, title: "name", body: FORM_BODY },
-      ],
-      new Set([PIN]),
-      names,
-      gh,
-      "o/r",
-    );
-    expect(names[PIN]).toEqual({ name: "Bilikal Hill", issue: 9 });
+    const applied = await triage([issue(9, second), issue(7)], gh, OK, names);
+    expect(names[PIN]).toMatchObject({ name: "Bilikal Hill", issue: 9 });
     expect(applied).toEqual([
       { issue: 7, pinId: PIN, name: "Bilikal Betta", supersededBy: 9 },
       { issue: 9, pinId: PIN, name: "Bilikal Hill" },
@@ -185,18 +294,102 @@ describe("triageIssues / closeApplied", () => {
     expect(bodies[1]).toMatch(/now named \*\*Bilikal Hill\*\*/);
   });
 
-  it("points every earlier suggestion at the one that stands, not at another superseded one", () => {
+  it("does not let a later suggestion without evidence displace one that has it", async () => {
     const { gh } = fakeGh();
-    const issues3 = [9, 7, 5].map((number) => ({
-      number,
-      title: "name",
-      body: FORM_BODY.replace("Bilikal Betta", `Bilikal ${number}`),
-    }));
-    const applied = triageIssues(issues3, new Set([PIN]), {}, gh, "o/r");
+    const names: HumanNames = {};
+    const later = FORM_BODY.replace("Bilikal Betta", "Prank Hill");
+    const applied = await triage(
+      [issue(7), issue(9, later)],
+      gh,
+      (n) => (n === "Prank Hill" ? NOT_FOUND : OK),
+      names,
+    );
+    expect(applied).toEqual([{ issue: 7, pinId: PIN, name: "Bilikal Betta" }]);
+    expect(names[PIN].issue).toBe(7);
+  });
+
+  it("points every earlier suggestion at the one that stands, not at another superseded one", async () => {
+    const { gh } = fakeGh();
+    const issues3 = [9, 7, 5].map((n) =>
+      issue(n, FORM_BODY.replace("Bilikal Betta", `Bilikal ${n}`)),
+    );
+    const applied = await triage(issues3, gh, OK);
     expect(applied.map((a) => [a.issue, a.supersededBy])).toEqual([
       [5, 9],
       [7, 9],
       [9, undefined],
     ]);
+  });
+});
+
+describe("listSuggestions", () => {
+  it("reads every page, and finds suggestions filed without the label", () => {
+    let asked: string[] = [];
+    const rows = [
+      { number: 1, title: "a", body: FORM_BODY, labels: ["name-suggestion"] },
+      { number: 2, title: "b", body: FORM_BODY.replace(/\n/g, "\r\n"), labels: [] },
+      { number: 3, title: "c", body: null, labels: ["name-suggestion"] },
+      { number: 4, title: "d", body: "A bug", labels: ["bug"] },
+      { number: 5, title: "e", body: null, labels: [] },
+    ];
+    const gh = (args: string[]) => ((asked = args), rows.map((r) => JSON.stringify(r)).join("\n"));
+    expect(listSuggestions(gh, "o/r").map((i) => i.number)).toEqual([1, 2, 3]);
+    expect(asked).toContain("--paginate");
+    // The issues endpoint lists pull requests too.
+    expect(asked.at(-1)).toContain("select(.pull_request | not)");
+    expect(listSuggestions(() => "", "o/r")).toEqual([]);
+  });
+});
+
+describe("verdictReply", () => {
+  const at = (name: string) => ({
+    source: "OpenStreetMap" as const,
+    url: "https://www.openstreetmap.org/node/1",
+    name,
+    distanceM: 40,
+  });
+
+  it("says what evidence would help when a name isn't on record", () => {
+    const text = verdictReply("Bilikal Betta", {
+      status: "not_found",
+      nearMisses: [{ url: "https://w/Q1", source: "Wikidata", why: "it is 3.0 km away" }],
+    })!;
+    expect(text).toContain("- Wikidata https://w/Q1: it is 3.0 km away");
+    expect(text).toMatch(/link to that record/);
+  });
+
+  it("shows both names in a dispute, quoting what the source holds", () => {
+    const text = verdictReply("Bilikal Betta", {
+      status: "contradicted",
+      others: [at("Kari `@owner` Gudda")],
+      matches: [at("Bilikal")],
+    })!;
+    expect(text).toContain("`Kari @owner Gudda`, 40 m from the pin");
+    expect(text).toContain("`Bilikal`, 40 m from the pin");
+  });
+
+  it("explains the wait for a fresh entry, and stays silent on the rest", () => {
+    expect(verdictReply("B", { status: "too_new", matches: [at("B")] })).toMatch(/30 days/);
+    expect(verdictReply("B", { status: "corroborated", evidence: [] })).toBeUndefined();
+    expect(verdictReply("B", { status: "could_not_check", unreachable: [] })).toBeUndefined();
+  });
+});
+
+describe("checkerFor", () => {
+  it("looks from the pin's own position, with its neighbours and the linked ids", async () => {
+    const at = (id: string, lat: number) =>
+      ({ id, name: "Unnamed", lat, lng: 77, elevationM: 900 }) as Parameters<
+        typeof checkerFor
+      >[0][number];
+    const list = [at("a", 13), at("near", 13.005), at("far", 13.02)];
+    const look = vi.fn(() => Promise.resolve<Verdict>({ status: "not_found", nearMisses: [] }));
+    await checkerFor(list, look)(
+      { pinId: "a", name: "X Hill" },
+      "https://www.wikidata.org/wiki/Q5",
+    );
+    expect(look).toHaveBeenCalledWith("X Hill", list[0], {
+      links: { osm: [], items: ["Q5"], articles: [] },
+      neighbours: [list[1]],
+    });
   });
 });

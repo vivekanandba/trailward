@@ -60,7 +60,8 @@ be inferred — from an adjacent reserved forest, a temple, or a village whose o
 word — it is applied, with the source shown on the pin.
 
 The rest depend on people who know the hills. Every unnamed pin carries a link to suggest its
-name, which arrives as an issue on the project's repository and is applied automatically.
+name. A suggestion arrives as an issue on the project's repository and goes on the map once a public
+record, such as OpenStreetMap or Wikidata, has the same name for that hill.
 
 ## Sources and licences
 

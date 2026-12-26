@@ -8,14 +8,35 @@ import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import type { Origin } from "../../src/lib/trek";
 import { distanceFrom } from "../../src/lib/distance";
-import { readNames, readSnapshot, type AcceptedNames } from "../lib/snapshot";
+import { readNames, readSnapshot } from "../lib/snapshot";
 import { isPlausibleSummit, type DetectedSummit } from "../build-detect";
+import type { Evidence } from "./namecheck";
 
 let cache: DetectedSummit[] | null = null;
-let humanCache: AcceptedNames | null = null;
+let humanCache: HumanNames | null = null;
+
+/** A community name, and the public records that bear it out (spec 47). */
+export interface HumanName {
+  name: string;
+  issue: number;
+  evidence?: Evidence[];
+}
+export type HumanNames = Record<string, HumanName>;
+
+/** How the map says where a community name comes from. */
+export function communityHighlights(h: HumanName): string {
+  const by = `Named by the community via issue #${h.issue}`;
+  if (!h.evidence?.length) return `${by}.`;
+  const sources = [...new Set(h.evidence.map((e) => e.source))].join(" and ");
+  return `${by}; ${sources} had the name on ${h.evidence[0].checkedOn}.`;
+}
+
+export function evidenceUrls(h: HumanName): string[] {
+  return (h.evidence ?? []).map((e) => e.url);
+}
 
 /** Community-supplied names (spec 29), keyed by summit id. */
-export function humanNames(): AcceptedNames {
+export function humanNames(): HumanNames {
   if (!humanCache) {
     const here = dirname(fileURLToPath(import.meta.url));
     humanCache = readNames(resolve(here, "../detected/human-names.json"));

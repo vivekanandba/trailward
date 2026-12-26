@@ -33,19 +33,22 @@ Three surfaces → three templates:
 refresh, so applied names ride the same deploy) + `workflow_dispatch`; permissions
 `contents: write, issues: write`; runs **`npm run apply:names`** (`scripts/apply-name-issues.ts`):
 
-1. Lists open `name-suggestion` issues (`gh api`, built-in token).
+1. Lists every open name suggestion (`gh api`, built-in token), known by the `name-suggestion`
+   label or by the form's headings.
 2. `parseNameIssueBody` (pure, tested) extracts `### Pin id` / `### Suggested name`;
    `validateSuggestion` (pure, tested) checks the pin exists in
-   `scripts/detected/india-detected.json`, name 3–60 chars, not "Unnamed…".
-3. Valid → recorded in committed **`scripts/detected/human-names.json`**, renamed in the detected
-   subset AND the baked `treks.json` (highlights: _"Named by the community via issue #N."_), and
-   listed in `$APPLIED_NAMES_FILE`. Invalid → a comment explaining what's missing +
-   `needs-info` label, left open.
+   `scripts/detected/india-detected.json` and the name is plain text (spec 47 §A).
+3. **The name is looked up in public records around the pin (spec 47)**; nobody approves it by
+   hand. Corroborated → recorded in committed **`scripts/detected/human-names.json`**, renamed in the detected
+   subset AND the baked `treks.json` (highlights: _"Named by the community via issue #N; OpenStreetMap
+   had the name on DATE."_, plus links to the records), and listed in `$APPLIED_NAMES_FILE`.
+   Invalid, not found or disputed → one comment saying what would help, left open. A source did
+   not answer → tried again next run.
 4. Commits as trailward-bot only when something changed, through `scripts/push-data.sh`
    (spec 10).
 5. Only once that step succeeds, on `main` — the rename is on the map — `npm run close:names`
    closes and then thanks each listed issue (`closeApplied`); a dispatch on a branch closes
-   nothing. When two suggestions name the same pin in one run, the latest stands and the earlier
+   nothing. When two suggestions name the same pin in one run, the latest corroborated one stands and the earlier
    issue is answered as superseded, never as applied ("latest" is the highest issue number). An
    issue is closed before it is thanked, so a failed comment leaves it closed without a reply
    rather than thanked twice on the next run. If landing is refused, the rename is discarded
@@ -63,7 +66,7 @@ migrations/backup stack — there is no system-of-record database here at all an
 Unit: issue-URL building (template routing, prefill params, encoding), issue-body parsing
 (well-formed, missing/blank fields, junk), suggestion validation (unknown pin, malformed id, bad
 name), human-name override in `toDetectedTreks`, the two link surfaces in component tests.
-Triage leaves a valid issue untouched and `closeApplied` thanks and closes it
+Triage leaves a corroborated issue untouched and `closeApplied` thanks and closes it
 (`scripts/apply-name-issues.test.ts`); the close step follows the landing step and runs only when
 it succeeded (`scripts/workflows.test.ts`).
 Live: file a test issue via the app's prefilled link, run the workflow via `workflow_dispatch`,
