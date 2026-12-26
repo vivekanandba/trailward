@@ -89,7 +89,7 @@ test("visual: detail scrolled to its facts, sun and rainfall", async ({ page }) 
   await scrolledToTop(first);
   // The state this image exists for: all of it inside the panel at once.
   for (const label of ["Elevation", "Ground cover", "Night trek"]) {
-    await expect(page.getByText(label, { exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("dt", { hasText: label })).toBeInViewport({ ratio: 1 });
   }
   await expect(page.getByText(/^Sunrise \d/)).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole("img", { name: /^Mean monthly rainfall/ })).toBeInViewport({
