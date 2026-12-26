@@ -133,9 +133,9 @@ that implements each one names its check. R1 is enforced by the tests named unde
     outside the panel: palette #119 2,850, a11y #122 2,428, mapdata #127 2,312, deps #118 1,360,
     filters #123 1,351, photos #121 1,307. That is 11,608 B if none of it were in the panel, and
     some of it is.
-  - `totalJsCss` rises from 700,000 to 718,124: 697,547 (main) + 4,435 (this change with the
+  - `totalJsCss` rises from 700,000 to 718,124: 697,553 (main with #115) + 4,435 (this change with the
     update banner #112 it is based on; the split's own share is about 3,900) + those six PRs'
-    11,608 + weather #117 4,528 + drawings #115 6. There is no other headroom in it: whatever
+    11,608 + weather #117 4,528. There is no other headroom in it: whatever
     comes next raises it with its own reason.
   - Not split, because the gain is trivial: the search palette with its search and distance code
     is about 5.5 KB minified, the update banner 0.6 KB. The filters (8.6 KB) are on screen at
