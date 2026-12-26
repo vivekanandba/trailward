@@ -9,13 +9,53 @@
  */
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, resolve } from "node:path";
+import { hasEmail, photosOf } from "../src/lib/credit";
 import { validateDataset } from "../src/lib/trek";
+import type { Trek } from "../src/lib/trek";
 import { nodeIO, type BuildIO } from "./lib/buildIO";
+import { countDefects } from "./lib/tidyPlaces";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
+/**
+ * The most of each known defect the dataset may hold (spec 31). These only go
+ * down: lower one when a fix lands, and never raise one to let a build through.
+ */
+export const DEFECT_CEILINGS: ReturnType<typeof countDefects> = {
+  otherScript: 435,
+  atOrBelowSea: 8,
+  twins: 0,
+};
+
+const DEFECT_LABELS: Record<keyof typeof DEFECT_CEILINGS, string> = {
+  otherScript: "name(s) with no Latin letters",
+  atOrBelowSea: "record(s) at or below 0 m",
+  twins: "same-named pair(s) within 300 m",
+};
+
+/** Refuses more of a defect than its ceiling; says when a ceiling can come down. */
+export function checkCeilings(
+  treks: Trek[],
+  log: (line: string) => void,
+  ceilings = DEFECT_CEILINGS,
+): void {
+  const counts = countDefects(treks);
+  const keys = Object.keys(ceilings) as (keyof typeof ceilings)[];
+  const over = keys.filter((k) => counts[k] > ceilings[k]);
+  for (const k of keys.filter((k) => counts[k] < ceilings[k])) {
+    log(`[validate-data] ${counts[k]} ${DEFECT_LABELS[k]}: lower its ceiling from ${ceilings[k]}`);
+  }
+  if (over.length > 0) {
+    throw new Error(
+      over
+        .map((k) => `${counts[k]} ${DEFECT_LABELS[k]}, at most ${ceilings[k]} allowed`)
+        .join("; ") + " — run npm run tidy:data, or fix the source (spec 31)",
+    );
+  }
+}
+
 /** Returns the record count. Throws with a human reason on any failure. */
-export function runValidateData(io: BuildIO, dataPath: string): number {
+export function runValidateData(io: BuildIO, dataPath: string, ceilings = DEFECT_CEILINGS): number {
   if (!io.exists(dataPath)) {
     throw new Error(`${dataPath} is missing — the app has no dataset to serve`);
   }
@@ -37,6 +77,14 @@ export function runValidateData(io: BuildIO, dataPath: string): number {
   }
   const result = validateDataset(parsed);
   if (!result.ok) throw new Error(result.error);
+  const leaky = result.treks.filter((t) => photosOf(t).some((p) => hasEmail(p.attribution)));
+  if (leaky.length > 0) {
+    const ids = leaky.map((t) => t.id).join(", ");
+    throw new Error(
+      `email address in the photo credit of ${ids} — run npm run tidy:data (spec 31)`,
+    );
+  }
+  checkCeilings(result.treks, (line) => io.log(line), ceilings);
   io.log(`[validate-data] ok — ${result.treks.length} trek record(s)`);
   return result.treks.length;
 }

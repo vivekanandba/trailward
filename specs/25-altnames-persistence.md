@@ -13,6 +13,8 @@ summits-with-alternates to **122 genuine variants** (79 on shipped pins) — sma
 searching "Sahyadri" or "Conollys" now finds the peak.
 
 - Model: `altNames?: string[]` (validated, short non-empty strings).
+- An OSM summit shown under its English name keeps its original-script name here (spec 31), up to
+  the model's 60 characters.
 - Search: `applyFilters` includes altNames in the free-text haystack.
 - Detail: an "Also known as …" line above the description.
 - Pipeline: baked into `india-summits.json` by `build:geonames`; `toListedTreks` carries it.

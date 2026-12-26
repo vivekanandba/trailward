@@ -34,6 +34,10 @@ const SLUG = /^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/;
 // A rescan moves a summit by at most a few DEM pixels (spec 27's carryover).
 const SAME_PLACE_KM = 0.12;
 
+// How far apart two records merged as one hill can stand (tidyPlaces), with a
+// metre for the registry's rounded positions.
+const MERGED_KM = 0.301;
+
 /**
  * The name a slug is matched on. A name with any non-Latin letter keys as `~`
  * and the name itself (NFC, case and spacing normalised), so "ಕೋಟೆ 2A" and
@@ -228,6 +232,35 @@ export function slugsFromRegistry(pages: Trek[], reg: SlugRegistry): Map<string,
     );
   }
   return new Map(pages.map((t) => [t.id, slugOf.get(t.id)!]));
+}
+
+/**
+ * Retired slug → the page that hill is on now. Two records of one hill, same
+ * name within 300 m, are merged into one (spec 31), and the other's page went
+ * with it. Only a record gone from the dataset is moved, and only when a single
+ * record of that name stands there: otherwise its URL stays retired.
+ */
+export function movedSlugs(
+  dataset: Trek[],
+  slugOf: ReadonlyMap<string, string>,
+  reg: SlugRegistry,
+): Map<string, string> {
+  const live = new Set(dataset.map((t) => t.id));
+  const gone = Object.entries(reg).filter(([, e]) => !live.has(e.id));
+  const names = new Set(gone.map(([, e]) => e.name));
+  const sameName = new Map<string, Trek[]>();
+  for (const t of names.size > 0 ? dataset : []) {
+    const key = nameKey(t);
+    if (names.has(key)) sameName.set(key, [...(sameName.get(key) ?? []), t]);
+  }
+  const out = new Map<string, string>();
+  for (const [slug, e] of gone) {
+    const at = { id: "", name: "", lat: e.lat, lng: e.lng };
+    const here = (sameName.get(e.name) ?? []).filter((t) => distanceFrom(at, t) <= MERGED_KM);
+    const to = here.length === 1 ? slugOf.get(here[0].id) : undefined;
+    if (to) out.set(slug, to);
+  }
+  return out;
 }
 
 /** The registry the old order-dependent rules would give `treks` — the bootstrap. */

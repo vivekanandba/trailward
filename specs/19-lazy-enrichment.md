@@ -63,7 +63,8 @@ so it searched gallery pages. What it asks for and accepts now:
   imports leave a "Depicted place: … (coordinates)" template in the author field, after the author's
   own paragraph. That exact shape is cut. If anything else is mixed in, or the field runs past 120
   characters (some hold a message to reusers), nothing is guessed: the credit reads "the author
-  named on the file page", which the caption links to.
+  named on the file page", which the caption links to. An email address in the field is dropped
+  (spec 31).
 
 The pipeline (`scripts/sources/commons.ts`, spec 11) already asked for files, but kept page-id order
 and took maps. It now uses the same `isPhoto` and keeps geosearch's nearest-first order. "Too busy"

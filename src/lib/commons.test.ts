@@ -105,6 +105,11 @@ describe("authorText: only the author, or where to find them", () => {
     expect(by("Please credit me. ".repeat(20))).toBe("the author named on the file page");
   });
 
+  it("drops an email address, and never credits one alone (spec 31)", () => {
+    expect(by('<a href="//x">A. Person</a> (a.person@example.org)')).toBe("A. Person");
+    expect(by("a.person@example.org")).toBe("the author named on the file page");
+  });
+
   it("leaves every other credit exactly as it is", () => {
     const long = "Earth Science and Remote Sensing Unit, NASA Johnson Space Center";
     expect(by(`<a href="//x">${long}</a>`)).toBe(long);

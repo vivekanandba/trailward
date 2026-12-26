@@ -26,6 +26,7 @@ import { fetchOverpass } from "./sources/overpass";
 import { createDemTiles } from "./sources/demtiles";
 import { parseOsmSummits, parseWikidataSummits, type ExtraSummit } from "./sources/extrasummits";
 import { inIndia, loadIndiaMask } from "./build-detect";
+import { makeOccupancy } from "./discover-precompute";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const outFile = resolve(here, "extra/india-extra-summits.json");
@@ -36,6 +37,7 @@ const BAND_DEG = 2; // an all-India Overpass query times out; 2° bands don't
 const ROSETTE_RADIUS_M = 450; // same geometry as every other scorer
 const WDQS = "https://query.wikidata.org/sparql";
 const WD_PAGE = 2000;
+const EXTRA_DEDUP_KM = 0.25;
 
 /**
  * Silent-cap guard (spec 31): a sweep that fetched materially less than the
@@ -134,26 +136,18 @@ async function fetchWikidata(): Promise<ExtraSummit[]> {
 }
 
 /** Dedupe extras against each other: first by id (a Wikidata item with two
- *  P625 coordinates arrives as two rows), then on a ~250 m grid (OSM beats
- *  Wikidata — surveyed positions over imported ones); pure, tested. */
+ *  P625 coordinates arrives as two rows), then by distance: one within 250 m
+ *  of a kept one is dropped (OSM beats Wikidata, surveyed positions over
+ *  imported ones). Pure, tested. */
 export function dedupeExtras(summits: ExtraSummit[]): ExtraSummit[] {
-  const cell = 0.0025;
-  const seen = new Set<string>();
+  const { occupy, nearOccupied } = makeOccupancy(EXTRA_DEDUP_KM);
   const seenIds = new Set<string>();
   const out: ExtraSummit[] = [];
   for (const s of summits) {
     if (seenIds.has(s.fullId)) continue;
     seenIds.add(s.fullId);
-    const bx = Math.floor(s.lat / cell);
-    const by = Math.floor(s.lng / cell);
-    let hit = false;
-    for (let dx = -1; dx <= 1 && !hit; dx++) {
-      for (let dy = -1; dy <= 1 && !hit; dy++) {
-        if (seen.has(`${bx + dx}:${by + dy}`)) hit = true;
-      }
-    }
-    if (hit) continue;
-    seen.add(`${bx}:${by}`);
+    if (nearOccupied(s.lat, s.lng)) continue;
+    occupy(s.lat, s.lng);
     out.push(s);
   }
   return out;

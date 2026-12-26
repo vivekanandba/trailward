@@ -3,6 +3,7 @@
  * when a pin opens (spec 19) and the ones baked by the pipeline (spec 11).
  * Pure; the callers do the fetching.
  */
+import { withoutEmail } from "./credit";
 import { distanceFrom } from "./distance";
 import type { TrekImage } from "./trek";
 
@@ -104,7 +105,7 @@ const LONGEST_NAME = 120;
 export function authorText(page: CommonsPage): string {
   const raw = page.imageinfo?.[0]?.extmetadata?.Artist?.value;
   if (typeof raw !== "string" || !raw) return "";
-  const name = plainText(raw.replace(DEPICTED_PLACE, "$1"));
+  const name = withoutEmail(plainText(raw.replace(DEPICTED_PLACE, "$1")));
   return name && name.length <= LONGEST_NAME && !name.includes("Depicted place:")
     ? name
     : "the author named on the file page";

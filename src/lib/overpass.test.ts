@@ -78,6 +78,13 @@ describe("parsePeaks (pure, shared with pipeline)", () => {
     expect(skanda.notability.osmProminenceM).toBeUndefined();
   });
 
+  it("takes a Latin name from name:en or int_name, never one in another script", () => {
+    const nameOf = (tags: Record<string, string>) =>
+      parsePeaks({ elements: [{ id: 1, lat: 13, lon: 77, tags }] })[0].notability.nameEn;
+    expect(nameOf({ name: "ಕೋಟೆ ಬೆಟ್ಟ", int_name: "Kote Betta" })).toBe("Kote Betta");
+    expect(nameOf({ name: "ಬೆಟ್ಟ", "name:en": "ಬೆಟ್ಟ" })).toBeUndefined();
+  });
+
   it("names unnamed peaks and omits unparseable elevation", () => {
     const peaks = parsePeaks(overpassFixture);
     expect(peaks[1].name).toBe("Unnamed Peak");

@@ -10,7 +10,7 @@ session) is safe by default.
 ## The one hard rule: treks.json writers run SERIALIZED
 
 `build:discovery`, `build:climate`, `build:landcover`, `build:names`, `build:gazetteer`,
-`build:hillfeatures`, `apply:names`, and `migrate` all read-modify-write `src/data/treks.json`.
+`build:hillfeatures`, `apply:names`, `tidy:data`, and `migrate` all read-modify-write `src/data/treks.json`.
 Two running at once is a lost update: whichever finishes first has its fields destroyed by the
 second's write. This happened (climate vs landcover) and cost a full repair cycle. There is no
 lock file by design — the tools are hand-run; the rule is procedural: **one writer at a time,

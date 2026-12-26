@@ -392,7 +392,7 @@
   {
     "id": "5312448106",
     "fullId": "osmx-5312448106",
-    "name": "കൊണ്ടകെട്ടി മല",
+    "name": "Kondaketti hills",
     "lat": 8.4719797,
     "lng": 77.2153795,
     "sourceUrl": "https://www.openstreetmap.org/node/5312448106",
@@ -402,7 +402,8 @@
     "meanSlopeDeg": 28.1,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["കൊണ്ടകെട്ടി മല"]
   },
   {
     "id": "5329239846",
@@ -827,7 +828,7 @@
   {
     "id": "13715907301",
     "fullId": "osmx-13715907301",
-    "name": "കൂനിച്ചി മല",
+    "name": "Koonichi hill",
     "lat": 8.4700687,
     "lng": 77.2096685,
     "sourceUrl": "https://www.openstreetmap.org/node/13715907301",
@@ -837,7 +838,8 @@
     "meanSlopeDeg": 23.9,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["കൂനിച്ചി മല"]
   },
   {
     "id": "13811927639",
@@ -13652,7 +13654,7 @@
   {
     "id": "5450180100",
     "fullId": "osmx-5450180100",
-    "name": "मंगळगड/कांगोरिगड",
+    "name": "Mangalgad",
     "lat": 18.0510907,
     "lng": 73.5787065,
     "sourceUrl": "https://www.openstreetmap.org/node/5450180100",
@@ -13662,7 +13664,8 @@
     "meanSlopeDeg": 26.9,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["मंगळगड/कांगोरिगड"]
   },
   {
     "id": "5450188945",
@@ -16607,7 +16610,7 @@
   {
     "id": "477229387",
     "fullId": "osmx-477229387",
-    "name": "কেওক্রাডং",
+    "name": "Keokradong",
     "lat": 21.9498761,
     "lng": 92.5145205,
     "elevationM": 972,
@@ -16617,7 +16620,8 @@
     "meanSlopeDeg": 11.4,
     "terrainConfidence": 1,
     "discoveryScore": 0.871,
-    "estimatedDifficulty": "Easy"
+    "estimatedDifficulty": "Easy",
+    "altNames": ["কেওক্রাডং"]
   },
   {
     "id": "700881203",
@@ -16682,7 +16686,7 @@
   {
     "id": "1496112948",
     "fullId": "osmx-1496112948",
-    "name": "શેત્રુંજય",
+    "name": "Shetrunjay",
     "lat": 21.4838809,
     "lng": 71.7946297,
     "elevationM": 602,
@@ -16692,7 +16696,8 @@
     "meanSlopeDeg": 15.7,
     "terrainConfidence": 1,
     "discoveryScore": 0.924,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["શેત્રુંજય"]
   },
   {
     "id": "2633861349",
@@ -20627,7 +20632,7 @@
   {
     "id": "12409529248",
     "fullId": "osmx-12409529248",
-    "name": "પાવાગઢ",
+    "name": "Pavagadh",
     "lat": 22.4637354,
     "lng": 73.5153472,
     "elevationM": 808,
@@ -20637,7 +20642,8 @@
     "meanSlopeDeg": 21,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["પાવાગઢ"]
   },
   {
     "id": "13005440748",
@@ -21962,7 +21968,7 @@
   {
     "id": "6582753920",
     "fullId": "osmx-6582753920",
-    "name": "কালা পাহাড়",
+    "name": "Kala Pahar",
     "lat": 24.4092071,
     "lng": 92.0795987,
     "elevationM": 328,
@@ -21972,7 +21978,8 @@
     "meanSlopeDeg": 12.9,
     "terrainConfidence": 1,
     "discoveryScore": 0.846,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["কালা পাহাড়"]
   },
   {
     "id": "6705167831",
@@ -24422,7 +24429,7 @@
   {
     "id": "1466774435",
     "fullId": "osmx-1466774435",
-    "name": "纠戈隆",
+    "name": "Chugalung",
     "lat": 27.7544715,
     "lng": 88.8590975,
     "sourceUrl": "https://www.openstreetmap.org/node/1466774435",
@@ -24432,7 +24439,8 @@
     "meanSlopeDeg": 29.3,
     "terrainConfidence": 1,
     "discoveryScore": 0.934,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["纠戈隆"]
   },
   {
     "id": "1466774530",
@@ -24482,7 +24490,7 @@
   {
     "id": "1466788860",
     "fullId": "osmx-1466788860",
-    "name": "恩久拉",
+    "name": "Merug La",
     "lat": 27.3382815,
     "lng": 88.9364949,
     "elevationM": 4627,
@@ -24492,7 +24500,8 @@
     "meanSlopeDeg": 17.9,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["恩久拉"]
   },
   {
     "id": "1466789353",
@@ -24632,7 +24641,7 @@
   {
     "id": "3020675421",
     "fullId": "osmx-3020675421",
-    "name": "切儿卡",
+    "name": "Cherka",
     "lat": 27.3006341,
     "lng": 88.9393862,
     "sourceUrl": "https://www.openstreetmap.org/node/3020675421",
@@ -24642,7 +24651,8 @@
     "meanSlopeDeg": 12.3,
     "terrainConfidence": 1,
     "discoveryScore": 0.87,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["切儿卡"]
   },
   {
     "id": "3086379704",
@@ -25112,7 +25122,7 @@
   {
     "id": "5030618228",
     "fullId": "osmx-5030618228",
-    "name": "司播母",
+    "name": "Batang La peak",
     "lat": 27.3272984,
     "lng": 88.9207948,
     "elevationM": 4564,
@@ -25122,7 +25132,8 @@
     "meanSlopeDeg": 14.6,
     "terrainConfidence": 1,
     "discoveryScore": 0.91,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["司播母"]
   },
   {
     "id": "5030855803",
@@ -25202,7 +25213,7 @@
   {
     "id": "5045798570",
     "fullId": "osmx-5045798570",
-    "name": "白登贡扎",
+    "name": "Badengonza",
     "lat": 27.3438668,
     "lng": 88.8970757,
     "sourceUrl": "https://www.openstreetmap.org/node/5045798570",
@@ -25212,12 +25223,13 @@
     "meanSlopeDeg": 20.9,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["白登贡扎"]
   },
   {
     "id": "5045807791",
     "fullId": "osmx-5045807791",
-    "name": "察曲龙郭",
+    "name": "Chaqu Longguo",
     "lat": 27.360667,
     "lng": 88.881256,
     "sourceUrl": "https://www.openstreetmap.org/node/5045807791",
@@ -25227,12 +25239,13 @@
     "meanSlopeDeg": 29.8,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["察曲龙郭"]
   },
   {
     "id": "5045809639",
     "fullId": "osmx-5045809639",
-    "name": "拉巴",
+    "name": "Laba",
     "lat": 27.3290751,
     "lng": 88.9056641,
     "sourceUrl": "https://www.openstreetmap.org/node/5045809639",
@@ -25242,12 +25255,13 @@
     "meanSlopeDeg": 10.6,
     "terrainConfidence": 1,
     "discoveryScore": 0.788,
-    "estimatedDifficulty": "Easy"
+    "estimatedDifficulty": "Easy",
+    "altNames": ["拉巴"]
   },
   {
     "id": "5045817908",
     "fullId": "osmx-5045817908",
-    "name": "恩穷拉山",
+    "name": "Nqiongla",
     "lat": 27.3121367,
     "lng": 88.9239514,
     "elevationM": 4272,
@@ -25257,12 +25271,13 @@
     "meanSlopeDeg": 5.9,
     "terrainConfidence": 1,
     "discoveryScore": 0.728,
-    "estimatedDifficulty": "Easy"
+    "estimatedDifficulty": "Easy",
+    "altNames": ["恩穷拉山"]
   },
   {
     "id": "5045822987",
     "fullId": "osmx-5045822987",
-    "name": "莫热岗",
+    "name": "Mauregang",
     "lat": 27.2929455,
     "lng": 88.973701,
     "sourceUrl": "https://www.openstreetmap.org/node/5045822987",
@@ -25272,12 +25287,13 @@
     "meanSlopeDeg": 21.5,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["莫热岗"]
   },
   {
     "id": "5045822988",
     "fullId": "osmx-5045822988",
-    "name": "果拉",
+    "name": "Gola",
     "lat": 27.3002106,
     "lng": 88.9905023,
     "sourceUrl": "https://www.openstreetmap.org/node/5045822988",
@@ -25287,12 +25303,13 @@
     "meanSlopeDeg": 23.1,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["果拉"]
   },
   {
     "id": "5045822990",
     "fullId": "osmx-5045822990",
-    "name": "仁岗贡",
+    "name": "Renganggong",
     "lat": 27.2471593,
     "lng": 88.9604909,
     "elevationM": 3932,
@@ -25302,12 +25319,13 @@
     "meanSlopeDeg": 13,
     "terrainConfidence": 1,
     "discoveryScore": 0.906,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["仁岗贡"]
   },
   {
     "id": "5045826561",
     "fullId": "osmx-5045826561",
-    "name": "夏巨拉",
+    "name": "Shajula",
     "lat": 27.3307828,
     "lng": 88.9447102,
     "elevationM": 4491,
@@ -25317,12 +25335,13 @@
     "meanSlopeDeg": 17.4,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["夏巨拉"]
   },
   {
     "id": "5045848000",
     "fullId": "osmx-5045848000",
-    "name": "节节日",
+    "name": "Jandorhi",
     "lat": 27.3753211,
     "lng": 88.8985884,
     "elevationM": 4609,
@@ -25332,7 +25351,8 @@
     "meanSlopeDeg": 19.1,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["节节日"]
   },
   {
     "id": "5045856723",
@@ -25352,7 +25372,7 @@
   {
     "id": "5045888500",
     "fullId": "osmx-5045888500",
-    "name": "尖姆奇",
+    "name": "Janmuchi",
     "lat": 27.4351462,
     "lng": 88.9851165,
     "elevationM": 3543,
@@ -25362,12 +25382,13 @@
     "meanSlopeDeg": 21.2,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["尖姆奇"]
   },
   {
     "id": "5045889485",
     "fullId": "osmx-5045889485",
-    "name": "司杠",
+    "name": "Sigang",
     "lat": 27.4360889,
     "lng": 88.955808,
     "sourceUrl": "https://www.openstreetmap.org/node/5045889485",
@@ -25377,7 +25398,8 @@
     "meanSlopeDeg": 20.5,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["司杠"]
   },
   {
     "id": "5089487876",
@@ -25487,7 +25509,7 @@
   {
     "id": "5640849207",
     "fullId": "osmx-5640849207",
-    "name": "错嘎尔",
+    "name": "Cuogaer",
     "lat": 27.5918747,
     "lng": 88.9415359,
     "elevationM": 4605,
@@ -25497,7 +25519,8 @@
     "meanSlopeDeg": 22,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["错嘎尔"]
   },
   {
     "id": "5640850065",
@@ -25787,7 +25810,7 @@
   {
     "id": "6261313766",
     "fullId": "osmx-6261313766",
-    "name": "阿桑夏",
+    "name": "Lower Asam peak",
     "lat": 27.2568731,
     "lng": 88.9584887,
     "elevationM": 4041,
@@ -25797,12 +25820,13 @@
     "meanSlopeDeg": 15.7,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["阿桑夏"]
   },
   {
     "id": "6261364923",
     "fullId": "osmx-6261364923",
-    "name": "切拉日东山",
+    "name": "Qie Ri East",
     "lat": 27.2646793,
     "lng": 88.9454863,
     "elevationM": 4186,
@@ -25812,7 +25836,8 @@
     "meanSlopeDeg": 18.2,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["切拉日东山"]
   },
   {
     "id": "6266425940",
@@ -26357,7 +26382,7 @@
   {
     "id": "7231487998",
     "fullId": "osmx-7231487998",
-    "name": "塔格拉山",
+    "name": "Thagla ridge",
     "lat": 27.8501514,
     "lng": 91.6719784,
     "elevationM": 5055,
@@ -26367,7 +26392,8 @@
     "meanSlopeDeg": 26.3,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["塔格拉山"]
   },
   {
     "id": "7234304965",
@@ -26597,7 +26623,7 @@
   {
     "id": "9120758294",
     "fullId": "osmx-9120758294",
-    "name": "俄珠",
+    "name": "Ezhu",
     "lat": 27.3157877,
     "lng": 89.0027547,
     "sourceUrl": "https://www.openstreetmap.org/node/9120758294",
@@ -26607,7 +26633,8 @@
     "meanSlopeDeg": 18.6,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["俄珠"]
   },
   {
     "id": "9176387226",
@@ -26627,7 +26654,7 @@
   {
     "id": "9288028924",
     "fullId": "osmx-9288028924",
-    "name": "红岑查香",
+    "name": "Honcchenchasiang",
     "lat": 27.3970788,
     "lng": 88.9871112,
     "sourceUrl": "https://www.openstreetmap.org/node/9288028924",
@@ -26637,7 +26664,8 @@
     "meanSlopeDeg": 16,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["红岑查香"]
   },
   {
     "id": "9289677062",
@@ -26687,7 +26715,7 @@
   {
     "id": "9300910881",
     "fullId": "osmx-9300910881",
-    "name": "岗错朗",
+    "name": "Chorang",
     "lat": 27.9004207,
     "lng": 92.2936735,
     "sourceUrl": "https://www.openstreetmap.org/node/9300910881",
@@ -26697,7 +26725,8 @@
     "meanSlopeDeg": 25.5,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["岗错朗"]
   },
   {
     "id": "9307667401",
@@ -26777,7 +26806,7 @@
   {
     "id": "9574732578",
     "fullId": "osmx-9574732578",
-    "name": "托成约路",
+    "name": "Shudu Tsenpa",
     "lat": 27.9274824,
     "lng": 88.8595878,
     "elevationM": 6968,
@@ -26787,12 +26816,13 @@
     "meanSlopeDeg": 36,
     "terrainConfidence": 1,
     "discoveryScore": 0.932,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["托成约路"]
   },
   {
     "id": "9574779044",
     "fullId": "osmx-9574779044",
-    "name": "乱波仁青",
+    "name": "Luanporenchin",
     "lat": 27.8995813,
     "lng": 88.8717313,
     "elevationM": 6676,
@@ -26802,7 +26832,8 @@
     "meanSlopeDeg": 40.6,
     "terrainConfidence": 1,
     "discoveryScore": 0.884,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["乱波仁青"]
   },
   {
     "id": "9579037575",
@@ -26837,7 +26868,7 @@
   {
     "id": "9579091260",
     "fullId": "osmx-9579091260",
-    "name": "射强",
+    "name": "Sekyang",
     "lat": 27.9804814,
     "lng": 88.1214007,
     "elevationM": 6795,
@@ -26847,7 +26878,8 @@
     "meanSlopeDeg": 32.2,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["射强"]
   },
   {
     "id": "9579113706",
@@ -26972,7 +27004,7 @@
   {
     "id": "9752360924",
     "fullId": "osmx-9752360924",
-    "name": "草隆日",
+    "name": "Caolong Ri",
     "lat": 27.8103074,
     "lng": 91.8291807,
     "sourceUrl": "https://www.openstreetmap.org/node/9752360924",
@@ -26982,7 +27014,8 @@
     "meanSlopeDeg": 16.7,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["草隆日"]
   },
   {
     "id": "9752360977",
@@ -27047,7 +27080,7 @@
   {
     "id": "9865191891",
     "fullId": "osmx-9865191891",
-    "name": "农巴脑",
+    "name": "Nungba'nau",
     "lat": 27.9785348,
     "lng": 88.2140357,
     "elevationM": 6171,
@@ -27057,7 +27090,8 @@
     "meanSlopeDeg": 28.4,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["农巴脑"]
   },
   {
     "id": "9978475839",
@@ -27152,7 +27186,7 @@
   {
     "id": "10276682884",
     "fullId": "osmx-10276682884",
-    "name": "迪乌日",
+    "name": "Dêu Ri",
     "lat": 27.8167154,
     "lng": 93.2811174,
     "sourceUrl": "https://www.openstreetmap.org/node/10276682884",
@@ -27162,12 +27196,13 @@
     "meanSlopeDeg": 24.4,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["迪乌日"]
   },
   {
     "id": "10276734921",
     "fullId": "osmx-10276734921",
-    "name": "古明新则峰",
+    "name": "Kunmingxingzê Feng",
     "lat": 27.8686913,
     "lng": 94.5909353,
     "sourceUrl": "https://www.openstreetmap.org/node/10276734921",
@@ -27177,7 +27212,8 @@
     "meanSlopeDeg": 16.9,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["古明新则峰"]
   },
   {
     "id": "10276745446",
@@ -27197,7 +27233,7 @@
   {
     "id": "10276862097",
     "fullId": "osmx-10276862097",
-    "name": "论珠日",
+    "name": "Lhünzhub Ri",
     "lat": 27.3987792,
     "lng": 93.8236334,
     "sourceUrl": "https://www.openstreetmap.org/node/10276862097",
@@ -27207,7 +27243,8 @@
     "meanSlopeDeg": 17.3,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["论珠日"]
   },
   {
     "id": "10314172264",
@@ -28247,7 +28284,7 @@
   {
     "id": "13157834324",
     "fullId": "osmx-13157834324",
-    "name": "伏特山",
+    "name": "Foot Hills",
     "lat": 26.9639292,
     "lng": 92.4304903,
     "elevationM": 454,
@@ -28257,7 +28294,8 @@
     "meanSlopeDeg": 7.9,
     "terrainConfidence": 1,
     "discoveryScore": 0.746,
-    "estimatedDifficulty": "Easy"
+    "estimatedDifficulty": "Easy",
+    "altNames": ["伏特山"]
   },
   {
     "id": "13188305237",
@@ -29012,7 +29050,7 @@
   {
     "id": "13977909570",
     "fullId": "osmx-13977909570",
-    "name": "巴夏",
+    "name": "Pasha",
     "lat": 27.341499,
     "lng": 88.976504,
     "sourceUrl": "https://www.openstreetmap.org/node/13977909570",
@@ -29022,7 +29060,8 @@
     "meanSlopeDeg": 17.2,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["巴夏"]
   },
   {
     "id": "13977909574",
@@ -29267,7 +29306,7 @@
   {
     "id": "2137449443",
     "fullId": "osmx-2137449443",
-    "name": "白些博巫",
+    "name": "White witches",
     "lat": 28.7108704,
     "lng": 93.4468327,
     "sourceUrl": "https://www.openstreetmap.org/node/2137449443",
@@ -29277,7 +29316,8 @@
     "meanSlopeDeg": 18.1,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["白些博巫"]
   },
   {
     "id": "2137450642",
@@ -29387,7 +29427,7 @@
   {
     "id": "4071924471",
     "fullId": "osmx-4071924471",
-    "name": "拉德格列",
+    "name": "Radgley",
     "lat": 28.3281382,
     "lng": 93.0224228,
     "sourceUrl": "https://www.openstreetmap.org/node/4071924471",
@@ -29397,7 +29437,8 @@
     "meanSlopeDeg": 26.2,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["拉德格列"]
   },
   {
     "id": "4150778383",
@@ -29417,7 +29458,7 @@
   {
     "id": "4150941364",
     "fullId": "osmx-4150941364",
-    "name": "塔尼拉孜拉",
+    "name": "Tani Razi",
     "lat": 28.0587267,
     "lng": 97.3187626,
     "sourceUrl": "https://www.openstreetmap.org/node/4150941364",
@@ -29427,7 +29468,8 @@
     "meanSlopeDeg": 21.2,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["塔尼拉孜拉"]
   },
   {
     "id": "4161773289",
@@ -29522,7 +29564,7 @@
   {
     "id": "5416068414",
     "fullId": "osmx-5416068414",
-    "name": "卓玛拉山",
+    "name": "Drölma Lha",
     "lat": 28.6360837,
     "lng": 93.2789833,
     "elevationM": 5439,
@@ -29532,7 +29574,8 @@
     "meanSlopeDeg": 36.6,
     "terrainConfidence": 1,
     "discoveryScore": 0.928,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["卓玛拉山"]
   },
   {
     "id": "5416114499",
@@ -29582,7 +29625,7 @@
   {
     "id": "5638392079",
     "fullId": "osmx-5638392079",
-    "name": "坡作空隆",
+    "name": "Pocoi Konglung",
     "lat": 28.6586884,
     "lng": 93.3280843,
     "elevationM": 5198,
@@ -29592,7 +29635,8 @@
     "meanSlopeDeg": 31.8,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["坡作空隆"]
   },
   {
     "id": "5638392081",
@@ -29612,7 +29656,7 @@
   {
     "id": "5638392088",
     "fullId": "osmx-5638392088",
-    "name": "巴热果",
+    "name": "Barago",
     "lat": 28.6776745,
     "lng": 93.6898115,
     "elevationM": 5247,
@@ -29622,7 +29666,8 @@
     "meanSlopeDeg": 23,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["巴热果"]
   },
   {
     "id": "5638392114",
@@ -29657,7 +29702,7 @@
   {
     "id": "6065620413",
     "fullId": "osmx-6065620413",
-    "name": "贡堆颇章神山",
+    "name": "Kundu Dorsem Podrang",
     "lat": 29.208299,
     "lng": 95.5054492,
     "elevationM": 4267,
@@ -29667,7 +29712,8 @@
     "meanSlopeDeg": 21.1,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["贡堆颇章神山"]
   },
   {
     "id": "6330607617",
@@ -30077,7 +30123,7 @@
   {
     "id": "6437943012",
     "fullId": "osmx-6437943012",
-    "name": "达瓜西热/དག་པ་ཤེལ་རི",
+    "name": "Dakpa Sheri",
     "lat": 28.6007057,
     "lng": 93.2263244,
     "elevationM": 5654,
@@ -30087,7 +30133,8 @@
     "meanSlopeDeg": 29.9,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["达瓜西热/དག་པ་ཤེལ་རི"]
   },
   {
     "id": "7215498129",
@@ -30103,21 +30150,6 @@
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
     "estimatedDifficulty": "Hard"
-  },
-  {
-    "id": "8002401226",
-    "fullId": "osmx-8002401226",
-    "name": "Mr. Amit Bisht House",
-    "lat": 29.3787321,
-    "lng": 79.4312342,
-    "sourceUrl": "https://www.openstreetmap.org/node/8002401226",
-    "elevationM": 1770,
-    "reliefM": 372,
-    "prominenceProxyM": 131,
-    "meanSlopeDeg": 15.7,
-    "terrainConfidence": 1,
-    "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
   },
   {
     "id": "8116846365",
@@ -30227,7 +30259,7 @@
   {
     "id": "8575299541",
     "fullId": "osmx-8575299541",
-    "name": "嘎灵公",
+    "name": "Galinggong",
     "lat": 28.3325965,
     "lng": 97.0296389,
     "sourceUrl": "https://www.openstreetmap.org/node/8575299541",
@@ -30237,12 +30269,13 @@
     "meanSlopeDeg": 21.1,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["嘎灵公"]
   },
   {
     "id": "8587003861",
     "fullId": "osmx-8587003861",
-    "name": "达瓜西瑞",
+    "name": "Daguasiri",
     "lat": 28.701671,
     "lng": 93.466755,
     "sourceUrl": "https://www.openstreetmap.org/node/8587003861",
@@ -30252,7 +30285,8 @@
     "meanSlopeDeg": 27,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["达瓜西瑞"]
   },
   {
     "id": "8891242702",
@@ -30377,7 +30411,7 @@
   {
     "id": "9271047373",
     "fullId": "osmx-9271047373",
-    "name": "底仁布",
+    "name": "Direnbu",
     "lat": 28.3742688,
     "lng": 93.0767257,
     "sourceUrl": "https://www.openstreetmap.org/node/9271047373",
@@ -30387,7 +30421,8 @@
     "meanSlopeDeg": 29.9,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["底仁布"]
   },
   {
     "id": "9288220264",
@@ -30482,7 +30517,7 @@
   {
     "id": "9579140552",
     "fullId": "osmx-9579140552",
-    "name": "龙琼脑",
+    "name": "Lungqungnau",
     "lat": 28.0099934,
     "lng": 88.38109,
     "elevationM": 6111,
@@ -30492,12 +30527,13 @@
     "meanSlopeDeg": 32.3,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["龙琼脑"]
   },
   {
     "id": "9865110841",
     "fullId": "osmx-9865110841",
-    "name": "康团次玛",
+    "name": "Kangtengcarma",
     "lat": 28.0153447,
     "lng": 88.1280945,
     "elevationM": 6321,
@@ -30507,12 +30543,13 @@
     "meanSlopeDeg": 23.4,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["康团次玛"]
   },
   {
     "id": "9865110842",
     "fullId": "osmx-9865110842",
-    "name": "克隆岗",
+    "name": "Kelung Kang",
     "lat": 28.010481,
     "lng": 88.1619598,
     "elevationM": 6215,
@@ -30522,7 +30559,8 @@
     "meanSlopeDeg": 21.4,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["克隆岗"]
   },
   {
     "id": "9865152450",
@@ -30557,7 +30595,7 @@
   {
     "id": "9865161150",
     "fullId": "osmx-9865161150",
-    "name": "节潘塘",
+    "name": "Gyepanthang",
     "lat": 28.0171796,
     "lng": 88.4222292,
     "elevationM": 5643,
@@ -30567,12 +30605,13 @@
     "meanSlopeDeg": 19.5,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["节潘塘"]
   },
   {
     "id": "9865161153",
     "fullId": "osmx-9865161153",
-    "name": "龙琼吓",
+    "name": "Lungchungshar",
     "lat": 28.0169446,
     "lng": 88.390258,
     "elevationM": 5997,
@@ -30582,12 +30621,13 @@
     "meanSlopeDeg": 24.7,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["龙琼吓"]
   },
   {
     "id": "9865253731",
     "fullId": "osmx-9865253731",
-    "name": "郎阿",
+    "name": "Langnga",
     "lat": 28.0296905,
     "lng": 88.0939023,
     "elevationM": 6221,
@@ -30597,7 +30637,8 @@
     "meanSlopeDeg": 26.4,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["郎阿"]
   },
   {
     "id": "9874235737",
@@ -30722,7 +30763,7 @@
   {
     "id": "10276876427",
     "fullId": "osmx-10276876427",
-    "name": "曲登嘎布日",
+    "name": "Qoidengarbo Ri",
     "lat": 28.2804993,
     "lng": 93.7657472,
     "sourceUrl": "https://www.openstreetmap.org/node/10276876427",
@@ -30732,7 +30773,8 @@
     "meanSlopeDeg": 16.6,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["曲登嘎布日"]
   },
   {
     "id": "10563558184",
@@ -30857,7 +30899,7 @@
   {
     "id": "11827102542",
     "fullId": "osmx-11827102542",
-    "name": "金牙日",
+    "name": "Gyinya Ri",
     "lat": 28.6866605,
     "lng": 93.6244771,
     "elevationM": 4923,
@@ -30867,12 +30909,13 @@
     "meanSlopeDeg": 22.5,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["金牙日"]
   },
   {
     "id": "11827102543",
     "fullId": "osmx-11827102543",
-    "name": "汤恩林波",
+    "name": "Tangngoin Linpo",
     "lat": 28.711037,
     "lng": 93.6109091,
     "elevationM": 4810,
@@ -30882,12 +30925,13 @@
     "meanSlopeDeg": 26.6,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["汤恩林波"]
   },
   {
     "id": "11827102544",
     "fullId": "osmx-11827102544",
-    "name": "朗采尔日",
+    "name": "Langcar Ri",
     "lat": 28.666939,
     "lng": 93.6584874,
     "elevationM": 4575,
@@ -30897,7 +30941,8 @@
     "meanSlopeDeg": 25.1,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["朗采尔日"]
   },
   {
     "id": "11827102545",
@@ -30917,7 +30962,7 @@
   {
     "id": "11827102546",
     "fullId": "osmx-11827102546",
-    "name": "佯加日",
+    "name": "Yanggya Ri",
     "lat": 28.6785454,
     "lng": 93.5895198,
     "elevationM": 4635,
@@ -30927,7 +30972,8 @@
     "meanSlopeDeg": 26.3,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["佯加日"]
   },
   {
     "id": "12307719126",
@@ -31367,7 +31413,7 @@
   {
     "id": "13158999555",
     "fullId": "osmx-13158999555",
-    "name": "约尔京山",
+    "name": "Vorjing",
     "lat": 28.3416192,
     "lng": 94.4016466,
     "sourceUrl": "https://www.openstreetmap.org/node/13158999555",
@@ -31377,7 +31423,8 @@
     "meanSlopeDeg": 16.5,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["约尔京山"]
   },
   {
     "id": "13165109299",
@@ -31817,7 +31864,7 @@
   {
     "id": "13255391511",
     "fullId": "osmx-13255391511",
-    "name": "更玉",
+    "name": "More jade",
     "lat": 28.6269531,
     "lng": 93.3125959,
     "sourceUrl": "https://www.openstreetmap.org/node/13255391511",
@@ -31827,7 +31874,8 @@
     "meanSlopeDeg": 33.9,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["更玉"]
   },
   {
     "id": "13260720111",
@@ -32147,7 +32195,7 @@
   {
     "id": "13282428349",
     "fullId": "osmx-13282428349",
-    "name": "罗格",
+    "name": "Roger",
     "lat": 28.3595313,
     "lng": 93.0343206,
     "sourceUrl": "https://www.openstreetmap.org/node/13282428349",
@@ -32157,7 +32205,8 @@
     "meanSlopeDeg": 15.5,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["罗格"]
   },
   {
     "id": "13282428351",
@@ -32177,7 +32226,7 @@
   {
     "id": "13282428355",
     "fullId": "osmx-13282428355",
-    "name": "卡鲁塔拉",
+    "name": "Karutara",
     "lat": 28.3604377,
     "lng": 93.0503776,
     "sourceUrl": "https://www.openstreetmap.org/node/13282428355",
@@ -32187,7 +32236,8 @@
     "meanSlopeDeg": 18.9,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["卡鲁塔拉"]
   },
   {
     "id": "13282428358",
@@ -33497,7 +33547,7 @@
   {
     "id": "3966625942",
     "fullId": "osmx-3966625942",
-    "name": "加穷",
+    "name": "Gya Chhun",
     "lat": 30.1064215,
     "lng": 81.084214,
     "elevationM": 6349,
@@ -33507,12 +33557,13 @@
     "meanSlopeDeg": 38.4,
     "terrainConfidence": 1,
     "discoveryScore": 0.897,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["加穷"]
   },
   {
     "id": "3966625945",
     "fullId": "osmx-3966625945",
-    "name": "拉沙",
+    "name": "Lasa",
     "lat": 30.1356547,
     "lng": 81.082659,
     "elevationM": 6140,
@@ -33522,7 +33573,8 @@
     "meanSlopeDeg": 40.3,
     "terrainConfidence": 1,
     "discoveryScore": 0.898,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["拉沙"]
   },
   {
     "id": "3966625946",
@@ -36617,7 +36669,7 @@
   {
     "id": "7673663430",
     "fullId": "osmx-7673663430",
-    "name": "扎拉日",
+    "name": "Zhala Ri",
     "lat": 30.1929678,
     "lng": 81.0799366,
     "elevationM": 5603,
@@ -36627,7 +36679,8 @@
     "meanSlopeDeg": 23.1,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["扎拉日"]
   },
   {
     "id": "7674635422",
@@ -37292,7 +37345,7 @@
   {
     "id": "8560606742",
     "fullId": "osmx-8560606742",
-    "name": "甲塘日",
+    "name": "Jadhang",
     "lat": 31.2301866,
     "lng": 79.0702035,
     "elevationM": 5305,
@@ -37302,7 +37355,8 @@
     "meanSlopeDeg": 26.3,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["甲塘日"]
   },
   {
     "id": "8626647868",
@@ -40997,7 +41051,7 @@
   {
     "id": "13715639062",
     "fullId": "osmx-13715639062",
-    "name": "亚拉山",
+    "name": "Yala Shan",
     "lat": 31.4941098,
     "lng": 78.8380147,
     "sourceUrl": "https://www.openstreetmap.org/node/13715639062",
@@ -41007,7 +41061,8 @@
     "meanSlopeDeg": 31,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["亚拉山"]
   },
   {
     "id": "13935289518",
@@ -41432,7 +41487,7 @@
   {
     "id": "2119619854",
     "fullId": "osmx-2119619854",
-    "name": "巴皮山",
+    "name": "Bapi",
     "lat": 33.4035316,
     "lng": 78.9380727,
     "sourceUrl": "https://www.openstreetmap.org/node/2119619854",
@@ -41442,7 +41497,8 @@
     "meanSlopeDeg": 26.1,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["巴皮山"]
   },
   {
     "id": "2119619966",
@@ -41462,7 +41518,7 @@
   {
     "id": "2119619982",
     "fullId": "osmx-2119619982",
-    "name": "达给日巨",
+    "name": "Dage",
     "lat": 33.4746292,
     "lng": 78.9290502,
     "sourceUrl": "https://www.openstreetmap.org/node/2119619982",
@@ -41472,12 +41528,13 @@
     "meanSlopeDeg": 22.4,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["达给日巨"]
   },
   {
     "id": "2119620031",
     "fullId": "osmx-2119620031",
-    "name": "第拉山",
+    "name": "Dila peak",
     "lat": 33.5693318,
     "lng": 78.8969275,
     "elevationM": 6057,
@@ -41487,12 +41544,13 @@
     "meanSlopeDeg": 24.6,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["第拉山"]
   },
   {
     "id": "2119620039",
     "fullId": "osmx-2119620039",
-    "name": "曼冬日",
+    "name": "Matung Nyungtsa",
     "lat": 33.5762188,
     "lng": 78.885111,
     "elevationM": 6126,
@@ -41502,7 +41560,8 @@
     "meanSlopeDeg": 25.1,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["曼冬日"]
   },
   {
     "id": "2119620042",
@@ -41582,7 +41641,7 @@
   {
     "id": "2119836294",
     "fullId": "osmx-2119836294",
-    "name": "迪宏/乔格赛",
+    "name": "Dikong/Jogse",
     "lat": 32.026272,
     "lng": 78.724588,
     "sourceUrl": "https://www.openstreetmap.org/node/2119836294",
@@ -41592,7 +41651,8 @@
     "meanSlopeDeg": 25.7,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["迪宏/乔格赛"]
   },
   {
     "id": "2119837224",
@@ -42152,7 +42212,7 @@
   {
     "id": "4435813435",
     "fullId": "osmx-4435813435",
-    "name": "日琼隆",
+    "name": "Rechinlong",
     "lat": 33.4415468,
     "lng": 78.9275021,
     "sourceUrl": "https://www.openstreetmap.org/node/4435813435",
@@ -42162,7 +42222,8 @@
     "meanSlopeDeg": 22.7,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["日琼隆"]
   },
   {
     "id": "4435814620",
@@ -42182,7 +42243,7 @@
   {
     "id": "4435814621",
     "fullId": "osmx-4435814621",
-    "name": "秋迪日（三角山）",
+    "name": "Black Top",
     "lat": 33.6229903,
     "lng": 78.773996,
     "elevationM": 5671,
@@ -42192,7 +42253,8 @@
     "meanSlopeDeg": 19.8,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["秋迪日（三角山）"]
   },
   {
     "id": "4539949531",
@@ -44612,7 +44674,7 @@
   {
     "id": "7597536244",
     "fullId": "osmx-7597536244",
-    "name": "班公洛",
+    "name": "Pangonglo",
     "lat": 33.5502195,
     "lng": 78.7953199,
     "elevationM": 4863,
@@ -44622,12 +44684,13 @@
     "meanSlopeDeg": 19.4,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["班公洛"]
   },
   {
     "id": "7597536245",
     "fullId": "osmx-7597536245",
-    "name": "产岗哟",
+    "name": "Changangyo",
     "lat": 33.5273879,
     "lng": 78.8052028,
     "sourceUrl": "https://www.openstreetmap.org/node/7597536245",
@@ -44637,7 +44700,8 @@
     "meanSlopeDeg": 11.9,
     "terrainConfidence": 1,
     "discoveryScore": 0.843,
-    "estimatedDifficulty": "Easy"
+    "estimatedDifficulty": "Easy",
+    "altNames": ["产岗哟"]
   },
   {
     "id": "7614826874",
@@ -44732,7 +44796,7 @@
   {
     "id": "7651420863",
     "fullId": "osmx-7651420863",
-    "name": "扎那纳布",
+    "name": "Zananab",
     "lat": 33.7378538,
     "lng": 79.099232,
     "sourceUrl": "https://www.openstreetmap.org/node/7651420863",
@@ -44742,12 +44806,13 @@
     "meanSlopeDeg": 18.2,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["扎那纳布"]
   },
   {
     "id": "7651420865",
     "fullId": "osmx-7651420865",
-    "name": "喀奇普",
+    "name": "Kachip",
     "lat": 33.7190385,
     "lng": 79.0780116,
     "sourceUrl": "https://www.openstreetmap.org/node/7651420865",
@@ -44757,12 +44822,13 @@
     "meanSlopeDeg": 17.8,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["喀奇普"]
   },
   {
     "id": "7660156303",
     "fullId": "osmx-7660156303",
-    "name": "甲布隆仁莫",
+    "name": "Jablon Renmo",
     "lat": 33.65,
     "lng": 78.77,
     "sourceUrl": "https://www.openstreetmap.org/node/7660156303",
@@ -44772,7 +44838,8 @@
     "meanSlopeDeg": 7.3,
     "terrainConfidence": 1,
     "discoveryScore": 0.604,
-    "estimatedDifficulty": "Easy"
+    "estimatedDifficulty": "Easy",
+    "altNames": ["甲布隆仁莫"]
   },
   {
     "id": "7668036348",
@@ -44882,7 +44949,7 @@
   {
     "id": "7682175548",
     "fullId": "osmx-7682175548",
-    "name": "尼玛垄",
+    "name": "Nimalong",
     "lat": 33.6762285,
     "lng": 78.8451747,
     "elevationM": 4924,
@@ -44892,7 +44959,8 @@
     "meanSlopeDeg": 25.7,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["尼玛垄"]
   },
   {
     "id": "7687270720",
@@ -46967,7 +47035,7 @@
   {
     "id": "7731659890",
     "fullId": "osmx-7731659890",
-    "name": "班公湖南山",
+    "name": "Pangong South",
     "lat": 33.6457943,
     "lng": 78.8070304,
     "elevationM": 5462,
@@ -46977,7 +47045,8 @@
     "meanSlopeDeg": 24.6,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["班公湖南山"]
   },
   {
     "id": "7731659910",
@@ -46997,7 +47066,7 @@
   {
     "id": "7731659912",
     "fullId": "osmx-7731659912",
-    "name": "拉班日",
+    "name": "Laban peak",
     "lat": 33.6221662,
     "lng": 78.9062429,
     "elevationM": 5922,
@@ -47007,7 +47076,8 @@
     "meanSlopeDeg": 26,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["拉班日"]
   },
   {
     "id": "7847687863",
@@ -47087,7 +47157,7 @@
   {
     "id": "7862816875",
     "fullId": "osmx-7862816875",
-    "name": "古朗山",
+    "name": "Gurung Hill",
     "lat": 33.6306049,
     "lng": 78.7490426,
     "sourceUrl": "https://www.openstreetmap.org/node/7862816875",
@@ -47097,12 +47167,13 @@
     "meanSlopeDeg": 15.8,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["古朗山"]
   },
   {
     "id": "7862816876",
     "fullId": "osmx-7862816876",
-    "name": "玛格山",
+    "name": "Magar Hill",
     "lat": 33.5144799,
     "lng": 78.7897049,
     "sourceUrl": "https://www.openstreetmap.org/node/7862816876",
@@ -47112,7 +47183,8 @@
     "meanSlopeDeg": 10.3,
     "terrainConfidence": 1,
     "discoveryScore": 0.795,
-    "estimatedDifficulty": "Easy"
+    "estimatedDifficulty": "Easy",
+    "altNames": ["玛格山"]
   },
   {
     "id": "7866410603",
@@ -47162,7 +47234,7 @@
   {
     "id": "7888158356",
     "fullId": "osmx-7888158356",
-    "name": "穆赫帕里",
+    "name": "Mukhpari",
     "lat": 33.5010674,
     "lng": 78.8004304,
     "sourceUrl": "https://www.openstreetmap.org/node/7888158356",
@@ -47172,7 +47244,8 @@
     "meanSlopeDeg": 17.8,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["穆赫帕里"]
   },
   {
     "id": "7894355301",
@@ -47192,7 +47265,7 @@
   {
     "id": "7917565190",
     "fullId": "osmx-7917565190",
-    "name": "强隆贡玛",
+    "name": "Changlung Gongma",
     "lat": 33.7987847,
     "lng": 79.0365921,
     "sourceUrl": "https://www.openstreetmap.org/node/7917565190",
@@ -47202,7 +47275,8 @@
     "meanSlopeDeg": 16.7,
     "terrainConfidence": 1,
     "discoveryScore": 0.937,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["强隆贡玛"]
   },
   {
     "id": "7917565192",
@@ -47222,7 +47296,7 @@
   {
     "id": "7917565193",
     "fullId": "osmx-7917565193",
-    "name": "尖山",
+    "name": "Jianshan",
     "lat": 33.8329394,
     "lng": 78.8503806,
     "sourceUrl": "https://www.openstreetmap.org/node/7917565193",
@@ -47232,7 +47306,8 @@
     "meanSlopeDeg": 25.4,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["尖山"]
   },
   {
     "id": "7917565198",
@@ -47252,7 +47327,7 @@
   {
     "id": "7917565200",
     "fullId": "osmx-7917565200",
-    "name": "日庆隆",
+    "name": "Rechinlong",
     "lat": 33.4612713,
     "lng": 78.8700666,
     "sourceUrl": "https://www.openstreetmap.org/node/7917565200",
@@ -47262,7 +47337,8 @@
     "meanSlopeDeg": 15.1,
     "terrainConfidence": 1,
     "discoveryScore": 0.918,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["日庆隆"]
   },
   {
     "id": "7991896983",
@@ -48332,7 +48408,7 @@
   {
     "id": "8887796589",
     "fullId": "osmx-8887796589",
-    "name": "卡尔东",
+    "name": "Kardong",
     "lat": 32.7442612,
     "lng": 79.4214434,
     "sourceUrl": "https://www.openstreetmap.org/node/8887796589",
@@ -48342,7 +48418,8 @@
     "meanSlopeDeg": 4.9,
     "terrainConfidence": 0.34,
     "discoveryScore": 0.377,
-    "estimatedDifficulty": "Easy"
+    "estimatedDifficulty": "Easy",
+    "altNames": ["卡尔东"]
   },
   {
     "id": "8903542218",
@@ -48707,7 +48784,7 @@
   {
     "id": "9438977665",
     "fullId": "osmx-9438977665",
-    "name": "大南山",
+    "name": "Mt. Onami",
     "lat": 33.5313847,
     "lng": 78.8024897,
     "sourceUrl": "https://www.openstreetmap.org/node/9438977665",
@@ -48717,7 +48794,8 @@
     "meanSlopeDeg": 15.9,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["大南山"]
   },
   {
     "id": "9457118652",
@@ -52757,7 +52835,7 @@
   {
     "id": "12886004087",
     "fullId": "osmx-12886004087",
-    "name": "岗麦隆",
+    "name": "Gangmailung",
     "lat": 32.0580155,
     "lng": 78.7725915,
     "elevationM": 6155,
@@ -52767,7 +52845,8 @@
     "meanSlopeDeg": 22,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["岗麦隆"]
   },
   {
     "id": "12900377993",
@@ -54167,7 +54246,7 @@
   {
     "id": "991892950",
     "fullId": "osmx-991892950",
-    "name": "察坎山",
+    "name": "Chāmkang",
     "lat": 34.4235956,
     "lng": 79.2255964,
     "elevationM": 6096,
@@ -54177,7 +54256,8 @@
     "meanSlopeDeg": 18.7,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["察坎山"]
   },
   {
     "id": "1179387516",
@@ -54272,7 +54352,7 @@
   {
     "id": "2118828400",
     "fullId": "osmx-2118828400",
-    "name": "马鞍山",
+    "name": "Point 5459",
     "lat": 35.27413,
     "lng": 78.0113474,
     "elevationM": 5409,
@@ -54282,7 +54362,8 @@
     "meanSlopeDeg": 12.2,
     "terrainConfidence": 1,
     "discoveryScore": 0.731,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["马鞍山"]
   },
   {
     "id": "2118830489",
@@ -54302,7 +54383,7 @@
   {
     "id": "2119620804",
     "fullId": "osmx-2119620804",
-    "name": "塔玛山",
+    "name": "Tamah",
     "lat": 34.0320079,
     "lng": 78.669,
     "elevationM": 6160,
@@ -54312,7 +54393,8 @@
     "meanSlopeDeg": 22.3,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["塔玛山"]
   },
   {
     "id": "2119620997",
@@ -54347,7 +54429,7 @@
   {
     "id": "2119621077",
     "fullId": "osmx-2119621077",
-    "name": "羌臣摩山",
+    "name": "Changchenmo Shan",
     "lat": 34.1246806,
     "lng": 78.8261029,
     "elevationM": 6192,
@@ -54357,7 +54439,8 @@
     "meanSlopeDeg": 15.9,
     "terrainConfidence": 1,
     "discoveryScore": 0.937,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["羌臣摩山"]
   },
   {
     "id": "2119621125",
@@ -54377,7 +54460,7 @@
   {
     "id": "2119621128",
     "fullId": "osmx-2119621128",
-    "name": "塔马特山",
+    "name": "Tamat",
     "lat": 34.1409294,
     "lng": 78.9058063,
     "sourceUrl": "https://www.openstreetmap.org/node/2119621128",
@@ -54387,7 +54470,8 @@
     "meanSlopeDeg": 21.8,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["塔马特山"]
   },
   {
     "id": "2119621211",
@@ -54407,7 +54491,7 @@
   {
     "id": "2119621306",
     "fullId": "osmx-2119621306",
-    "name": "加过扎嘎",
+    "name": "Gyabgochaggar",
     "lat": 34.2416142,
     "lng": 79.5906599,
     "sourceUrl": "https://www.openstreetmap.org/node/2119621306",
@@ -54417,12 +54501,13 @@
     "meanSlopeDeg": 25.1,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["加过扎嘎"]
   },
   {
     "id": "2119621349",
     "fullId": "osmx-2119621349",
-    "name": "西隆贡玛日",
+    "name": "Silung Kongma Peak",
     "lat": 34.281651,
     "lng": 78.9731716,
     "sourceUrl": "https://www.openstreetmap.org/node/2119621349",
@@ -54432,12 +54517,13 @@
     "meanSlopeDeg": 11.1,
     "terrainConfidence": 1,
     "discoveryScore": 0.856,
-    "estimatedDifficulty": "Easy"
+    "estimatedDifficulty": "Easy",
+    "altNames": ["西隆贡玛日"]
   },
   {
     "id": "2119621438",
     "fullId": "osmx-2119621438",
-    "name": "曲多日",
+    "name": "Qudo",
     "lat": 34.3252383,
     "lng": 79.0453655,
     "elevationM": 5346,
@@ -54447,7 +54533,8 @@
     "meanSlopeDeg": 9.5,
     "terrainConfidence": 1,
     "discoveryScore": 0.744,
-    "estimatedDifficulty": "Easy"
+    "estimatedDifficulty": "Easy",
+    "altNames": ["曲多日"]
   },
   {
     "id": "2872204365",
@@ -54497,7 +54584,7 @@
   {
     "id": "3529317131",
     "fullId": "osmx-3529317131",
-    "name": "گاشر برم پنجم",
+    "name": "Gasherbrum V",
     "lat": 35.7296879,
     "lng": 76.6137002,
     "elevationM": 6899,
@@ -54507,7 +54594,8 @@
     "meanSlopeDeg": 35.3,
     "terrainConfidence": 1,
     "discoveryScore": 0.911,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["گاشر برم پنجم"]
   },
   {
     "id": "3529317132",
@@ -54572,7 +54660,7 @@
   {
     "id": "3956583349",
     "fullId": "osmx-3956583349",
-    "name": "لیلی چوٹی",
+    "name": "Laila Peak",
     "lat": 35.5939072,
     "lng": 76.4125994,
     "elevationM": 5413,
@@ -54582,7 +54670,8 @@
     "meanSlopeDeg": 25,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["لیلی چوٹی"]
   },
   {
     "id": "4080378689",
@@ -55082,7 +55171,7 @@
   {
     "id": "5920082417",
     "fullId": "osmx-5920082417",
-    "name": "三坎山",
+    "name": "Samkang",
     "lat": 34.4130467,
     "lng": 79.0740108,
     "elevationM": 6128,
@@ -55092,7 +55181,8 @@
     "meanSlopeDeg": 19,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["三坎山"]
   },
   {
     "id": "5920471844",
@@ -55217,7 +55307,7 @@
   {
     "id": "6469911198",
     "fullId": "osmx-6469911198",
-    "name": "章图山",
+    "name": "Zhangtu",
     "lat": 34.3210047,
     "lng": 79.0542372,
     "sourceUrl": "https://www.openstreetmap.org/node/6469911198",
@@ -55227,7 +55317,8 @@
     "meanSlopeDeg": 20.7,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["章图山"]
   },
   {
     "id": "6718689184",
@@ -55862,7 +55953,7 @@
   {
     "id": "7090380893",
     "fullId": "osmx-7090380893",
-    "name": "马鞍山",
+    "name": "Maanshan",
     "lat": 34.6383799,
     "lng": 79.0973186,
     "sourceUrl": "https://www.openstreetmap.org/node/7090380893",
@@ -55872,12 +55963,13 @@
     "meanSlopeDeg": 15.9,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["马鞍山"]
   },
   {
     "id": "7090380894",
     "fullId": "osmx-7090380894",
-    "name": "火烧云",
+    "name": "Huoshaoyun",
     "lat": 34.6049749,
     "lng": 79.1499315,
     "sourceUrl": "https://www.openstreetmap.org/node/7090380894",
@@ -55887,7 +55979,8 @@
     "meanSlopeDeg": 12.6,
     "terrainConfidence": 1,
     "discoveryScore": 0.858,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["火烧云"]
   },
   {
     "id": "7090380895",
@@ -56792,7 +56885,7 @@
   {
     "id": "9013453000",
     "fullId": "osmx-9013453000",
-    "name": "长台子",
+    "name": "Changtaize",
     "lat": 35.2990142,
     "lng": 78.0185824,
     "sourceUrl": "https://www.openstreetmap.org/node/9013453000",
@@ -56802,12 +56895,13 @@
     "meanSlopeDeg": 2.5,
     "terrainConfidence": 0.1,
     "discoveryScore": 0.34,
-    "estimatedDifficulty": "Easy"
+    "estimatedDifficulty": "Easy",
+    "altNames": ["长台子"]
   },
   {
     "id": "9013453001",
     "fullId": "osmx-9013453001",
-    "name": "观龙口",
+    "name": "Guanlongkou",
     "lat": 35.3139048,
     "lng": 78.0414886,
     "sourceUrl": "https://www.openstreetmap.org/node/9013453001",
@@ -56817,12 +56911,13 @@
     "meanSlopeDeg": 4.2,
     "terrainConfidence": 0.44,
     "discoveryScore": 0.389,
-    "estimatedDifficulty": "Easy"
+    "estimatedDifficulty": "Easy",
+    "altNames": ["观龙口"]
   },
   {
     "id": "9013453002",
     "fullId": "osmx-9013453002",
-    "name": "蛇山西坡",
+    "name": "Sheshan West Slope",
     "lat": 35.3372471,
     "lng": 78.0504253,
     "elevationM": 5334,
@@ -56832,12 +56927,13 @@
     "meanSlopeDeg": 4.8,
     "terrainConfidence": 0.91,
     "discoveryScore": 0.531,
-    "estimatedDifficulty": "Easy"
+    "estimatedDifficulty": "Easy",
+    "altNames": ["蛇山西坡"]
   },
   {
     "id": "9013453003",
     "fullId": "osmx-9013453003",
-    "name": "蛇山南坡",
+    "name": "Sheshan South Slope",
     "lat": 35.3342888,
     "lng": 78.0550601,
     "elevationM": 5364,
@@ -56847,12 +56943,13 @@
     "meanSlopeDeg": 9.7,
     "terrainConfidence": 1,
     "discoveryScore": 0.7,
-    "estimatedDifficulty": "Easy"
+    "estimatedDifficulty": "Easy",
+    "altNames": ["蛇山南坡"]
   },
   {
     "id": "9013453004",
     "fullId": "osmx-9013453004",
-    "name": "蛇山北坡",
+    "name": "She Shan North",
     "lat": 35.3398805,
     "lng": 78.0681331,
     "elevationM": 5588,
@@ -56862,12 +56959,13 @@
     "meanSlopeDeg": 21.7,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["蛇山北坡"]
   },
   {
     "id": "9013453005",
     "fullId": "osmx-9013453005",
-    "name": "蛇山",
+    "name": "She Shan",
     "lat": 35.3308306,
     "lng": 78.0863507,
     "elevationM": 5546,
@@ -56877,7 +56975,8 @@
     "meanSlopeDeg": 18.1,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["蛇山"]
   },
   {
     "id": "9013453012",
@@ -56897,7 +56996,7 @@
   {
     "id": "9013453013",
     "fullId": "osmx-9013453013",
-    "name": "黄羊山",
+    "name": "Huangyang",
     "lat": 35.2918283,
     "lng": 78.076869,
     "sourceUrl": "https://www.openstreetmap.org/node/9013453013",
@@ -56907,12 +57006,13 @@
     "meanSlopeDeg": 14.1,
     "terrainConfidence": 1,
     "discoveryScore": 0.856,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["黄羊山"]
   },
   {
     "id": "9013453014",
     "fullId": "osmx-9013453014",
-    "name": "伏象山",
+    "name": "Fuxiang Shan",
     "lat": 35.3445741,
     "lng": 78.1503921,
     "elevationM": 5550,
@@ -56922,7 +57022,8 @@
     "meanSlopeDeg": 20.9,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["伏象山"]
   },
   {
     "id": "9013468518",
@@ -56957,7 +57058,7 @@
   {
     "id": "9239464848",
     "fullId": "osmx-9239464848",
-    "name": "胜利山",
+    "name": "Shengli Hill (Victory Hill)",
     "lat": 34.2896358,
     "lng": 79.0412768,
     "elevationM": 4966,
@@ -56967,12 +57068,13 @@
     "meanSlopeDeg": 9.8,
     "terrainConfidence": 0.98,
     "discoveryScore": 0.636,
-    "estimatedDifficulty": "Easy"
+    "estimatedDifficulty": "Easy",
+    "altNames": ["胜利山"]
   },
   {
     "id": "9271354469",
     "fullId": "osmx-9271354469",
-    "name": "宁日",
+    "name": "Ningri",
     "lat": 34.0386397,
     "lng": 78.7995698,
     "sourceUrl": "https://www.openstreetmap.org/node/9271354469",
@@ -56982,12 +57084,13 @@
     "meanSlopeDeg": 25.8,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["宁日"]
   },
   {
     "id": "9271354471",
     "fullId": "osmx-9271354471",
-    "name": "荣那贡马恰荣",
+    "name": "Rongna Gongma",
     "lat": 34.1166733,
     "lng": 78.8245491,
     "sourceUrl": "https://www.openstreetmap.org/node/9271354471",
@@ -56997,12 +57100,13 @@
     "meanSlopeDeg": 14.6,
     "terrainConfidence": 1,
     "discoveryScore": 0.902,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["荣那贡马恰荣"]
   },
   {
     "id": "9271354472",
     "fullId": "osmx-9271354472",
-    "name": "西隆岗日",
+    "name": "Silungkang",
     "lat": 34.153452,
     "lng": 78.9288668,
     "sourceUrl": "https://www.openstreetmap.org/node/9271354472",
@@ -57012,7 +57116,8 @@
     "meanSlopeDeg": 20.4,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["西隆岗日"]
   },
   {
     "id": "9365434057",
@@ -57032,7 +57137,7 @@
   {
     "id": "9366717493",
     "fullId": "osmx-9366717493",
-    "name": "平顶山",
+    "name": "Pingding",
     "lat": 34.1247839,
     "lng": 79.0337622,
     "sourceUrl": "https://www.openstreetmap.org/node/9366717493",
@@ -57042,12 +57147,13 @@
     "meanSlopeDeg": 22.7,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["平顶山"]
   },
   {
     "id": "9366717494",
     "fullId": "osmx-9366717494",
-    "name": "五峰尖",
+    "name": "Wufeng Jian",
     "lat": 34.1249265,
     "lng": 79.0729684,
     "sourceUrl": "https://www.openstreetmap.org/node/9366717494",
@@ -57057,7 +57163,8 @@
     "meanSlopeDeg": 19.8,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Moderate"
+    "estimatedDifficulty": "Moderate",
+    "altNames": ["五峰尖"]
   },
   {
     "id": "9366717495",
@@ -59012,7 +59119,7 @@
   {
     "id": "10996192807",
     "fullId": "osmx-10996192807",
-    "name": "喀拉喀什山",
+    "name": "Karakash Shan",
     "lat": 35.7229509,
     "lng": 78.6873757,
     "elevationM": 6510,
@@ -59022,7 +59129,8 @@
     "meanSlopeDeg": 26.7,
     "terrainConfidence": 1,
     "discoveryScore": 0.94,
-    "estimatedDifficulty": "Hard"
+    "estimatedDifficulty": "Hard",
+    "altNames": ["喀拉喀什山"]
   },
   {
     "id": "11211278864",
