@@ -1,8 +1,10 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
 import { coverageConfigDefaults } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { appJsonLd, jsonLdScript } from "./src/lib/seo";
+import { nameOnDemandFiles, onDemandFiles } from "./scripts/lib/lazyChunks";
+import { buildId, markShell, stampWorker } from "./scripts/lib/swStamp";
 
 /**
  * Inject the app-shell structured data at BUILD time (spec 35). JSON-LD added
@@ -33,11 +35,41 @@ function structuredData(): Plugin {
   };
 }
 
+/** Name the on-demand chunks in the shell, for the service worker (spec 43 §A). */
+function onDemandChunks(): Plugin {
+  return {
+    name: "trailward-on-demand",
+    apply: "build",
+    transformIndexHtml(html, { filename, bundle, chunk }) {
+      if (filename.endsWith("404.html")) return html;
+      if (!bundle || !chunk) throw new Error("[build] no bundle to read the chunks from");
+      return nameOnDemandFiles(html, onDemandFiles(bundle, chunk.fileName), BASE);
+    },
+  };
+}
+
+/** Stamp dist/sw.js and dist/index.html with the same build id (spec 43 §B). */
+function serviceWorkerStamp(): Plugin {
+  return {
+    name: "trailward-sw-stamp",
+    apply: "build",
+    // After the write: public/sw.js is copied into dist, not bundled.
+    writeBundle({ dir }) {
+      const shell = readFileSync(`${dir}/index.html`, "utf8");
+      const worker = readFileSync(`${dir}/sw.js`, "utf8");
+      const id = buildId(shell);
+      writeFileSync(`${dir}/sw.js`, stampWorker(worker, id));
+      writeFileSync(`${dir}/index.html`, markShell(shell, id));
+    },
+  };
+}
+
 // Project page is served at https://<user>.github.io/trailward/, so assets must
 // resolve under the /trailward/ subpath. Switch to "/" if you add a custom domain.
+const BASE = "/trailward/";
 export default defineConfig({
-  base: "/trailward/",
-  plugins: [react(), structuredData()],
+  base: BASE,
+  plugins: [react(), structuredData(), onDemandChunks(), serviceWorkerStamp()],
   server: {
     watch: {
       // Build-tool artifacts, not app inputs. scripts/.cache alone holds >100k

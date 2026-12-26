@@ -43,6 +43,8 @@ describe("App accessibility audit (spec 37)", () => {
     const { container } = render(<App />);
     fireEvent.click(await screen.findByText("Skandagiri"));
     await screen.findByRole("dialog");
+    // The panel itself, whose code arrives on demand, not its loading state.
+    await screen.findByRole("link", { name: "Directions" });
     const violations = auditA11y(container);
     expect(violations, JSON.stringify(violations, null, 2)).toEqual([]);
   });

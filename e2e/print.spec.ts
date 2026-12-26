@@ -11,6 +11,7 @@ test.beforeEach(async ({ page }) => {
 test("a selected trek prints as a card: no map, no header, no buttons", async ({ page }) => {
   await page.goto("/?sel=skandagiri");
   await expect(page.getByRole("heading", { name: "Skandagiri", level: 2 })).toBeVisible();
+  await expect(page.getByTestId("print-card")).toBeAttached(); // the panel itself, not its loading state
   await page.emulateMedia({ media: "print" });
 
   await expect(page.locator(".leaflet-container")).toBeHidden();
@@ -33,6 +34,7 @@ test("a dark-mode page prints light, with no scrim over the card", async ({ page
   await page.addInitScript(() => localStorage.setItem("trailward:theme", "dark"));
   await page.goto("/?sel=skandagiri");
   await expect(page.getByRole("heading", { name: "Skandagiri", level: 2 })).toBeVisible();
+  await expect(page.getByTestId("print-card")).toBeAttached(); // the panel itself, not its loading state
   // Playwright's print emulation fires no beforeprint; the browser would.
   await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
   await page.emulateMedia({ media: "print" });
@@ -50,5 +52,6 @@ test("a dark-mode page prints light, with no scrim over the card", async ({ page
 test("on screen the print block stays hidden", async ({ page }) => {
   await page.goto("/?sel=skandagiri");
   await expect(page.getByRole("heading", { name: "Skandagiri", level: 2 })).toBeVisible();
+  await expect(page.getByTestId("print-card")).toBeAttached(); // the panel itself, not its loading state
   await expect(page.getByTestId("print-card")).toBeHidden();
 });

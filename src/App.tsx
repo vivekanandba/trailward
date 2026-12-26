@@ -6,7 +6,7 @@ import { decodeState, encodeState } from "./lib/urlState";
 import { PRESET_ORIGINS } from "./lib/cities";
 import TrekMap from "./components/TrekMap";
 import FilterBar from "./components/FilterBar";
-import TrekDetail from "./components/TrekDetail";
+import TrekDetail from "./components/TrekDetailOnDemand";
 import OriginSearch from "./components/OriginSearch";
 import Panel from "./components/Panel";
 import ThemeToggle from "./components/ThemeToggle";
@@ -33,6 +33,7 @@ import UpdateBanner from "./components/UpdateBanner";
 import OfflineNote from "./components/OfflineNote";
 import { greetOnce } from "./lib/greeting";
 import { browserEnvironment, registerServiceWorker } from "./lib/serviceWorker";
+import { preloadTrekDetail } from "./lib/trekDetailChunk";
 
 // Compact overview of the peaks in view (spec 15): count, a difficulty-spread
 // bar (single-purpose micro-chart), highest, most-rugged, top hidden-gem.
@@ -103,6 +104,8 @@ export default function App() {
     // registration in main.tsx avoided.
     env.whenIdle(() => void registerServiceWorker(env, `${import.meta.env.BASE_URL}sw.js`));
   }, []);
+
+  useEffect(() => preloadTrekDetail(), []);
 
   // Light/dark theme (spec 08). The initial class is set pre-paint by an inline
   // script in index.html; here we own the runtime toggle + persistence.

@@ -27,6 +27,25 @@ weather, directions, and the sources behind the data.
 - **Given** the detail is open, **when** weather is available, **then** current conditions + a
   short outlook show; **when** the weather call fails, **then** the rest of the card is unaffected.
 
+### The panel's code arrives on demand
+
+The panel brings the nationwide rainfall table with it, so its code is not part of the first
+paint (spec 44 R2). `TrekDetailOnDemand` stands in for it:
+
+- It is fetched before it is needed: at once for a link straight to a trek (`?sel=`), otherwise
+  when the loaded page goes idle or at the first pointer or key event. Once it is here a trek
+  opens with no loading state at all.
+- **Given** it has not arrived, **when** a trek opens, **then** the dialog already has its name,
+  its focus and a working Close button, "Loading the details…" is announced, and the title and
+  Close button do not move when the rest fills in.
+- **Given** it cannot load (offline, or an old tab whose chunk a deploy removed), **then** the
+  panel says so and offers **Reload the page**. The app never reloads by itself, which could
+  loop; the address names the trek, so a reload comes back to it. There is no "Try again":
+  Chromium remembers a failed `import()` for the life of the page (seen in the real build,
+  2026-12-24), so the button could not work.
+- Focus on a button that the arriving panel replaces moves to the dialog; focus elsewhere is
+  left alone.
+
 ## Interfaces & data contracts
 
 ```ts
@@ -56,6 +75,9 @@ googleMapsDirectionsUrl(origin: Origin, trek: Trek): string;
 - `googleMapsDirectionsUrl` produces a valid maps URL with origin + destination coords.
 - Discovery fixture shows the unverified badge.
 - Weather: success fills conditions; mocked failure leaves the card intact (no throw).
+- On demand: `src/lib/trekDetailChunk.test.ts` (one fetch, a failure is not remembered, when it
+  preloads), `src/components/TrekDetailOnDemand.test.tsx` (loading, failure, focus) and,
+  against the real build, `e2e/panel-static.spec.ts` (offline, a missing chunk, a held one).
 
 ## Out of scope
 

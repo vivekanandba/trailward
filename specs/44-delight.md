@@ -124,6 +124,23 @@ that implements each one names its check. R1 is enforced by the tests named unde
   after the build in CI (`e2e-static`) and in the deploy's build job, before upload. The budget
   sits a little above what ships, so a small PR need not touch it; a PR that adds weight raises
   it in review, and one that saves weight lowers it, which is how it ratchets down.
+
+  **2026-12-26, the trek panel loads on demand (spec 06).** The panel and the rainfall table only
+  it uses (259 KB of `climate.json`) left the first paint, which went from 696,722 B (main at
+  0dc0497) to 415,587 B. Both limits below are sums of CI's own `check:size` figures.
+  - `initialJsCss` drops from 700,000 to 427,000. **It is not raised again**: what does not fit
+    goes into an on-demand chunk. The margin, 11,413 B, is for the open PRs that touch code
+    outside the panel: palette #119 2,850, a11y #122 2,428, mapdata #127 2,312, deps #118 1,360,
+    filters #123 1,351, photos #121 1,307. That is 11,608 B if none of it were in the panel, and
+    some of it is.
+  - `totalJsCss` rises from 700,000 to 718,153: 697,553 (main with #115) + 4,464 (this change with the
+    update banner #112 it is based on; the split's own share is about 3,900) + those six PRs'
+    11,608 + weather #117 4,528. There is no other headroom in it: whatever
+    comes next raises it with its own reason.
+  - Not split, because the gain is trivial: the search palette with its search and distance code
+    is about 5.5 KB minified, the update banner 0.6 KB. The filters (8.6 KB) are on screen at
+    first paint on a desktop.
+
   The fonts budget went from 95,000 to 200,000 B with the latin-ext faces (row 18): they total
   193,336 B on disk. The browser itself fetches a latin-ext face only for a name that needs it,
   but the offline service worker (spec 43) precaches every asset the CSS names on its first
