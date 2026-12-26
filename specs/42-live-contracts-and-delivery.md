@@ -87,7 +87,13 @@ Open-Meteo answer and a clock that starts at noon in India on 24 December 2026 (
 Leaflet's tiles at opacity 0, so every app screenshot also waits for opaque tiles). `stubData()` fails the
 test by name when the app asks for a data file with no fixture. The trek page is rendered from
 the captured record by the build's own `renderTrekPage`. Photos are one flat image that loads,
-so the photo's place in the layout is captured. Every other e2e test still reads the live data.
+so the photo's place in the layout is captured. The photo pushes what follows below the fold of
+the two detail images: every fact on the phone, Ground cover, Night trek and the sun and rainfall
+cards on the desktop. `detail-facts` is the same detail scrolled to its first fact (on the phone
+with the sheet at its full snap), and the test asserts that all of those are in view before the
+capture; the sentences under the rainfall chart fit only on the phone's. The two static content pages are hand-written prose, which no refresh writes. A gate
+refuses a screenshot in any other spec file, or one that skips the captured records. Every other
+e2e test still reads the live data.
 The fixtures are re-captured by hand, only when the shape of a record changes.
 
 Generated **in CI**, because a baseline produced anywhere else is not a gate — local font
@@ -220,7 +226,10 @@ CI (this repo is public, so its own CI runs on GitHub-hosted runners, which are 
   baseline generator rewrites with `=all` in two passes, and no other workflow's Playwright run,
   nor a package script one runs, updates snapshots; no workflow runs `npm run e2e -- <flags>`; CI fails on a flaky test; the expect bound is at least
   15 s and no `timeout:` anywhere in e2e is tighter; no e2e test sleeps, but for that sampling
-  interval; every app screenshot opens through the stubs for data, photos, APIs and clock. Each assertion was mutated and failed.
+  interval; only the visual and static specs take
+  screenshots, every app screenshot opens through the stubs for data, photos, APIs, tiles and
+  clock, and the static trek page is made from the captured record, comments not counting. Each
+  assertion was mutated and failed.
 - `scripts/lib/playwrightServers.test.ts`: the config's `updateSnapshots` is `none`. The
   module's project names equal the config's. Both `--project` spellings, the space spelling
   reading every value up to the next flag; app projects start only the dev server, static only
