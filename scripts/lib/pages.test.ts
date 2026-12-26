@@ -6,6 +6,7 @@ import {
   slugMap,
   cleanTargetFor,
   contentSlugs,
+  widestTreks,
 } from "./pages";
 import type { Trek } from "../../src/lib/trek";
 
@@ -149,5 +150,38 @@ describe("contentSlugs (spec 36 — one list, two consumers)", () => {
 
   it("still lists the generated pages when content/ holds nothing", () => {
     expect(contentSlugs([])).toEqual(["data"]);
+  });
+});
+
+describe("widestTreks (spec 35 — the phone-width sample)", () => {
+  const ids = (ts: Trek[]) => widestTreks(ts).map((t) => t.id);
+  const plain = mk({ id: "a", name: "Hill" });
+
+  it("takes the longest unbroken run and the longest text of a field, not the same page twice", () => {
+    const run = mk({ id: "b", name: "Narasimhadevarbetta" });
+    const text = mk({ id: "c", name: "A hill of many short words" });
+    expect(ids([plain, run, text]).sort()).toEqual(["b", "c"]);
+  });
+
+  it("finds a long credit, source, town and note, each on its own page", () => {
+    const image = { url: "https://x/y.jpg", attribution: `CC BY — https://x/${"a".repeat(60)}` };
+    const credit = mk({ id: "b", name: "B", image });
+    const source = mk({ id: "c", name: "C", sources: [`https://x/${"b".repeat(60)}`] });
+    const town = mk({ id: "d", name: "D", nearestTown: "Kanivenarayanapura" });
+    const historicalNote = { text: "Avantikakshetra", source: "Gazetteer", year: 1908 };
+    const note = mk({ id: "e", name: "E", historicalNote });
+    expect(ids([plain, credit, source, town, note]).sort()).toEqual(["a", "b", "c", "d", "e"]);
+  });
+
+  it("includes the longest non-Latin name although a Latin one is longer", () => {
+    const latin = mk({ id: "b", name: "Narasimhadevarbetta" });
+    const kannada = mk({ id: "c", name: "ಸಾವನದುರ್ಗ" });
+    expect(ids([latin, kannada])).toContain("c");
+  });
+
+  it("breaks a tie on the id, so the sample does not depend on build order", () => {
+    const x = mk({ id: "x", name: "Same" });
+    const y = mk({ id: "y", name: "Same" });
+    expect(ids([y, x])).toEqual(ids([x, y]));
   });
 });

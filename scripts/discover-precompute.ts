@@ -540,13 +540,14 @@ export function assembleDataset(parts: {
   listed: ListableSummit[];
   detected: DetectedSummit[];
   existing: Trek[];
+  human?: Record<string, { name: string; issue: number }>;
   sameAs?: Record<string, string[]>;
 }): Trek[] {
   const { curated, sameAs = CURATED_SAME_AS } = parts;
   const scored = [...curated, ...dedupeAgainstCurated(parts.osm, curated, sameAs)];
   const listed = dedupeAgainstCurated(toListedTreks(parts.listed, scored), curated, sameAs);
   console.log(`[discover] +${listed.length} listed summits (GeoNames + extra, nationwide).`);
-  const detected = toDetectedTreks(parts.detected, [...scored, ...listed]);
+  const detected = toDetectedTreks(parts.detected, [...scored, ...listed], parts.human);
   console.log(`[discover] +${detected.length} terrain-detected summits (nationwide).`);
   return preserveEnrichmentByLocation(
     preserveEnrichment([...scored, ...listed, ...detected], parts.existing),
@@ -684,10 +685,15 @@ export function reportRegions(
   }
 }
 
-async function main(): Promise<void> {
+export async function main(): Promise<void> {
   const here = dirname(fileURLToPath(import.meta.url));
   const file = resolve(here, "../src/data/treks.json");
   const existing = JSON.parse(readFileSync(file, "utf8")) as Trek[];
+  // Read first: a damaged snapshot throws, and after the regions it would throw
+  // away 3-5 h of work (spec 10).
+  const summits = [...geonamesSummitsAll(), ...extraSummitsAll()];
+  const terrainSummits = detectedSummitsAll();
+  const human = humanNames();
   const fetchers = liveFetchers();
 
   // Attach terrain to the curated treks (Bengaluru) — best-effort.
@@ -709,8 +715,9 @@ async function main(): Promise<void> {
   const next = assembleDataset({
     curated,
     osm: records,
-    listed: [...geonamesSummitsAll(), ...extraSummitsAll()],
-    detected: detectedSummitsAll(),
+    listed: summits,
+    detected: terrainSummits,
+    human,
     existing,
   });
 
