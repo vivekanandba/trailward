@@ -7,9 +7,11 @@ import { locateMe } from "../lib/locate";
 interface OriginSearchProps {
   origin: Origin;
   onPick(origin: Origin): void;
+  /** How many places have been chosen, by any control. */
+  picks?: { current: number };
 }
 
-export default function OriginSearch({ origin, onPick }: OriginSearchProps) {
+export default function OriginSearch({ origin, onPick, picks }: OriginSearchProps) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<GeocodeResult[]>([]);
   const [open, setOpen] = useState(false);
@@ -87,7 +89,10 @@ export default function OriginSearch({ origin, onPick }: OriginSearchProps) {
     setLocating(true);
     setGeoError(null);
     try {
-      onPick(await locateMe());
+      const before = picks?.current;
+      const here = await locateMe();
+      if (picks?.current !== before) return; // a place picked meanwhile wins (spec 34)
+      onPick(here);
       setQuery("");
       setOpen(false);
     } catch (err) {

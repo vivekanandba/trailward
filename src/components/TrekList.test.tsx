@@ -29,6 +29,15 @@ describe("TrekList loading state (spec 42 §E)", () => {
   });
 });
 
+describe("TrekList overflow (spec 33)", () => {
+  it("advises only what changes the list: the map's zoom does not", () => {
+    render(<TrekList {...props} loading={false} overflow={1200} />);
+    const note = screen.getByText(/1,200 more on the map/);
+    expect(note).toHaveTextContent(/Search, filter, or shrink the radius/);
+    expect(note).not.toHaveTextContent(/zoom/i);
+  });
+});
+
 describe("TrekList empty state (spec 44 R11)", () => {
   it("offers a button that widens the radius, as the advice says", () => {
     const onWiden = vi.fn();

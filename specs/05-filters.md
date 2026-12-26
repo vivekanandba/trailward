@@ -23,6 +23,9 @@ elevation, type, and other constraints — with the map, list, and count always 
   active (documented behavior).
 - **Given** any filter state, **when** "Reset" is clicked, **then** all filters return to defaults
   (radius to its default, others cleared) and full results show.
+- **Given** the browser refuses a URL write (they limit how many a page may make in a short time:
+  Safari and Firefox throw, Chrome ignores the call), **then** the app keeps running and the URL
+  catches up with the view about a second later (`src/lib/viewUrl.ts`, `src/App.view.test.tsx`).
 - **Given** filters that match nothing, **then** the UI shows an explicit empty state, not a blank
   map.
 

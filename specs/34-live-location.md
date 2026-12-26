@@ -15,6 +15,9 @@ ambushing them with a permission prompt.
   geolocation `granted` (the user said yes at some point), the origin is refreshed from the
   device silently. Any failure keeps the persisted origin, silently — the silent path never
   surfaces errors or prompts.
+- **A later choice wins.** A fix can take ten seconds. A place picked while it is awaited
+  (chip, search, palette, Back) is not replaced when it arrives, on the silent path or after
+  "Use my location"; and a silent fix does not close a peak opened meanwhile.
 - **Soft nudge otherwise.** When permission is not granted, a dismissible banner reads
   "Seeing treks near {origin} — [Use my location] [Not now]". The button runs the same
   user-initiated flow as the header 📍 (native browser prompt allowed, errors shown inline).
@@ -55,6 +58,9 @@ revalidates → following load shows the new data.
   API; directions URL omits origin.
 - E2E: with granted permission + faked coordinates, the app re-centres on load without any
   click; without permission, the nudge appears and "Not now" dismisses it.
+
+- App (`src/App.view.test.tsx`): a delayed fix moves an untouched origin, and gives way to a
+  place picked or a peak opened while it was awaited.
 
 ## Out of scope
 
