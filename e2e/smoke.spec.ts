@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { resultsLoaded, stubTiles } from "./helpers/deterministic";
+import { mapSettled, resultsLoaded, stubTiles } from "./helpers/deterministic";
 
 // Basemap tiles are served from committed PNGs here too (CON-VER-008).
 //
@@ -207,6 +207,198 @@ test("cluster badges show counts and clicking one always answers (spec 33)", asy
       return dialogOpen || zoomedIn ? "answered" : "nothing";
     })
     .toBe("answered");
+});
+
+// The map from the keyboard (spec 37). Pins and clusters answered a mouse only:
+// none was a tab stop, had a name, or heard a key.
+const mapRegion = (page: Page) => page.getByRole("region", { name: "Map of treks" });
+const openMap = async (page: Page): Promise<void> => {
+  await page.goto("/");
+  await resultsLoaded(page);
+  await mapSettled(page);
+};
+
+/** Where the results sheet begins; on desktop there is none, so past the bottom. */
+const sheetTop = async (page: Page): Promise<number> => {
+  const sheet = page.getByTestId("sheet");
+  return (await sheet.count()) > 0 ? (await sheet.first().boundingBox())!.y : Infinity;
+};
+/** The map's biggest cluster in view: its members are far enough apart to zoom to. */
+const biggestCluster = async (page: Page) => {
+  const name = await page
+    .locator('.trek-cluster[tabindex="0"]')
+    .evaluateAll(
+      (els) =>
+        els
+          .map((e) => e.getAttribute("aria-label") ?? "")
+          .sort((a, b) => parseInt(b, 10) - parseInt(a, 10))[0],
+    );
+  return page.getByRole("button", { name, exact: true });
+};
+
+test("Tab goes from the map to the zoom buttons, then a named pin or cluster (spec 37)", async ({
+  page,
+}) => {
+  await openMap(page);
+  await mapRegion(page).focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Zoom in", exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  const focused = page.locator(".trek-hit:focus, .trek-cluster:focus");
+  await expect(focused).toHaveRole("button");
+  await expect(focused).toHaveAccessibleName(/^(\d+ treks, zoom in|.+, .+, ~\d+ km( by road)?)$/);
+});
+
+test("Enter on a cluster zooms in and leaves focus on the map (spec 37)", async ({ page }) => {
+  await openMap(page);
+  const biggest = await biggestCluster(page);
+  await biggest.first().focus();
+  await page.keyboard.press("Enter");
+  await expect(biggest).toHaveCount(0);
+  await expect(mapRegion(page)).toBeFocused();
+
+  // Zoomed in, pins just outside the view are drawn too; none is a tab stop.
+  await mapSettled(page);
+  const stops = await mapRegion(page).evaluate(
+    (map, sheet) => {
+      const { left, right, top, bottom } = map.getBoundingClientRect();
+      const view = { left, right, top, bottom: Math.min(bottom, sheet) };
+      return [...map.querySelectorAll(".trek-hit, .trek-cluster")].map((el) => {
+        const r = el.getBoundingClientRect();
+        const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
+        // How far inside the view the centre is; negative is outside.
+        const inside = Math.min(x - view.left, view.right - x, y - view.top, view.bottom - y);
+        return { inside, stop: el.getAttribute("tabindex") === "0" };
+      });
+    },
+    await sheetTop(page),
+  );
+  // A pixel of slack at the edge, where rounding may go either way.
+  expect(stops.filter((s) => s.inside < -1 && s.stop)).toEqual([]);
+  expect(stops.filter((s) => s.inside > 1 && !s.stop)).toEqual([]);
+  expect(stops.some((s) => s.inside < -1)).toBe(true);
+});
+
+test("a click on a focused cluster leaves focus on the map (spec 37)", async ({ page }) => {
+  // What a screen reader sends to a button: a click, with no key event before it.
+  await openMap(page);
+  const biggest = await biggestCluster(page);
+  await biggest.first().focus();
+  await biggest.first().evaluate((el: HTMLElement) => el.click());
+  await expect(biggest).toHaveCount(0);
+  await expect(mapRegion(page)).toBeFocused();
+});
+
+test("no pin behind the results sheet is a tab stop, at any height of it (spec 37)", async ({
+  page,
+}) => {
+  test.skip((page.viewportSize()?.width ?? 1440) >= 1024, "only phones have the sheet");
+  await openMap(page);
+  const handle = page.getByRole("button", { name: "Resize panel" });
+  const viewport = page.viewportSize()!.height;
+  const stopsBelow = async (y: number) =>
+    page
+      .locator('.trek-hit[tabindex="0"], .trek-cluster[tabindex="0"]')
+      .evaluateAll((els, line) => {
+        const ys = els.map((e) => e.getBoundingClientRect()).map((r) => r.y + r.height / 2);
+        return { stops: ys.length, below: ys.filter((mid) => mid > line + 1).length };
+      }, y);
+  // Half, as it opens; then peek, which uncovers more of the map; then full, all of it covered.
+  const seen: number[] = [];
+  for (const [keys, height] of [
+    ["", 0.55],
+    ["ArrowDown", 0.22],
+    ["ArrowUp ArrowUp", 0.92],
+  ] as const) {
+    for (const key of keys.split(" ").filter(Boolean)) await handle.press(key);
+    await expect.poll(() => sheetTop(page)).toBeCloseTo(viewport * (1 - height), 0);
+    const { stops, below } = await stopsBelow(await sheetTop(page));
+    expect(below, `sheet at ${height}`).toBe(0);
+    seen.push(stops);
+  }
+  expect(seen[0]).toBeGreaterThan(0);
+  expect(seen[1]).toBeGreaterThan(seen[0]);
+  expect(seen[2]).toBe(0);
+});
+
+test("Space on a pin opens that peak (spec 37)", async ({ page }) => {
+  await openMap(page);
+  const pin = page.locator('.trek-hit[tabindex="0"]').first();
+  const label = (await pin.getAttribute("aria-label")) ?? "";
+  await pin.focus();
+  await page.keyboard.press("Space");
+  const title = page.getByRole("dialog").getByRole("heading", { level: 2 });
+  await expect(title).toBeVisible();
+  expect(label.startsWith(`${await title.innerText()}, `)).toBe(true);
+});
+
+// The shapes, read back from the paths the browser drew. A screenshot cannot
+// guard them: pins are so few pixels that all of them fit in its 1% tolerance.
+const shapesByColour = (page: Page, paths: string) =>
+  page.locator(paths).evaluateAll((pins) => {
+    const seen: Record<string, string[]> = {};
+    for (const p of pins) {
+      const d = p.getAttribute("d") ?? "";
+      const corners = (d.match(/L/g) ?? []).length + 1;
+      const disc = d.includes("a");
+      const dotted = disc && /z\s*M/.test(d);
+      const shape = dotted ? "dotted disc" : disc ? "disc" : `${corners} corners`;
+      const fill = p.getAttribute("fill") ?? "";
+      if (!(seen[fill] ??= []).includes(shape)) seen[fill].push(shape);
+    }
+    return seen;
+  });
+const SHAPES: Record<string, string[]> = {
+  "#2e7d32": ["disc"], // Easy
+  "#b45309": ["4 corners"], // Moderate
+  "#c62828": ["3 corners"], // Hard
+  "#64748b": ["dotted disc"], // no grade
+};
+
+test("each difficulty has its own shape on the map, not only a colour (issue #111)", async ({
+  page,
+}) => {
+  await openMap(page);
+  const graded = await shapesByColour(page, "path.trek-pin");
+  // High mountains: most peaks here have no grade (spec 46).
+  await page.goto("/?oid=x&on=Leh&olat=34.16&olng=77.58&r=60");
+  await resultsLoaded(page);
+  await mapSettled(page);
+  const high = await shapesByColour(page, "path.trek-pin");
+  expect(Object.keys(graded).length).toBeGreaterThan(1);
+  expect(Object.keys(high)).toContain("#64748b");
+  for (const seen of [graded, high]) {
+    for (const [fill, shapes] of Object.entries(seen)) expect(shapes, fill).toEqual(SHAPES[fill]);
+  }
+});
+
+test("the legend explains every shape and nothing covers it (issue #111)", async ({ page }) => {
+  await page.goto("/?oid=x&on=Leh&olat=34.16&olng=77.58&r=60");
+  await resultsLoaded(page);
+  await mapSettled(page);
+  expect(await shapesByColour(page, '[data-testid="legend"] path')).toEqual(SHAPES);
+  // Above the results sheet on a phone, clear of the zoom buttons.
+  const rows = page.getByTestId("legend").locator(":scope > div");
+  expect(
+    await rows.evaluateAll((els) =>
+      els
+        .filter((el) => {
+          const r = el.getBoundingClientRect();
+          const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+          return !top || !el.contains(top);
+        })
+        .map((el) => el.textContent),
+    ),
+  ).toEqual([]);
+  const legend = (await page.getByTestId("legend").boundingBox())!;
+  const zoom = (await page.locator(".leaflet-control-zoom").boundingBox())!;
+  expect(legend.y).toBeGreaterThan(zoom.y + zoom.height);
+});
+
+test("the difficulty bar is also in words (issue #111)", async ({ page }) => {
+  await openMap(page);
+  await expect(page.getByTestId("spread")).toHaveText(/^\d+ easy · \d+ moderate · \d+ hard$/);
 });
 
 test("selecting from the map highlights and reveals the row in the list (spec 33)", async ({

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useMemo, useState } from "react";
+import { useEffect, useRef, useMemo, useState, type RefObject } from "react";
 import { prefersReducedMotion, shouldAnimate } from "../lib/motion";
 import {
   MapContainer,
@@ -12,13 +12,46 @@ import {
   useMapEvents,
 } from "react-leaflet";
 import L from "leaflet";
-import type { Origin, Trek } from "../lib/trek";
+import type { Difficulty, Origin, Trek } from "../lib/trek";
 import { gradedDifficulty, gradeLabel, gradeOf } from "../lib/altitude";
 import { difficultyColor } from "../lib/difficulty";
+import { difficultyMark, markPath, type Mark } from "../lib/markers";
 import { distanceFrom, tripDistance } from "../lib/distance";
 import { fitController } from "../lib/fit";
-import { clusterByGrid } from "../lib/cluster";
+import { clusterByGrid, type TrekCluster } from "../lib/cluster";
 import { loadBasemap, saveBasemap, type Basemap } from "../lib/basemap";
+
+declare module "leaflet" {
+  interface PathOptions {
+    /** Draw this CircleMarker as a difficulty mark instead of a disc. */
+    mark?: Mark;
+  }
+}
+
+// The two Leaflet internals the marks need; both are stable across 1.x.
+interface SvgInternals {
+  _setPath(layer: L.CircleMarker, d: string): void;
+  _updateCircle(layer: L.CircleMarker): void;
+}
+interface CircleInternals {
+  _point: L.Point;
+  _radius: number;
+  _empty(): boolean;
+}
+
+// Leaflet's own SVG renderer, except that a CircleMarker carrying a `mark` gets
+// that shape's path. It costs what a disc costs: still one <path> per pin.
+const MarkRenderer = L.SVG.extend({
+  _updateCircle(this: SvgInternals, layer: L.CircleMarker) {
+    const { mark } = layer.options;
+    const { _point: at, _radius: r, _empty } = layer as unknown as CircleInternals;
+    if (!mark || _empty.call(layer)) {
+      (L.SVG.prototype as unknown as SvgInternals)._updateCircle.call(this, layer);
+    } else {
+      this._setPath(layer, markPath(mark, at.x, at.y, r));
+    }
+  },
+}) as unknown as new () => L.SVG;
 
 interface TrekMapProps {
   origin: Origin;
@@ -29,6 +62,8 @@ interface TrekMapProps {
   onRadiusChange?(km: number): void;
   maxRadiusKm?: number;
   theme?: "light" | "dark";
+  /** Fraction of the viewport height the results sheet covers from below (mobile). */
+  covered?: number;
 }
 
 const RADIUS_MIN = 10;
@@ -177,21 +212,64 @@ function FitToResults({
   return null;
 }
 
+// MapContainer passes unknown props to Leaflet, not to the DOM, so the map's
+// name has to be set on the container itself. The zoom buttons come after every
+// pin in Leaflet's DOM; moved to the front, they are the map's first tab stops.
+function NameMap() {
+  const map = useMap();
+  useEffect(() => {
+    const el = map.getContainer();
+    el.setAttribute("role", "region");
+    el.setAttribute("aria-label", "Map of treks");
+    const zoom = el.querySelector(".leaflet-top.leaflet-left");
+    if (zoom) el.prepend(zoom);
+  }, [map]);
+  return null;
+}
+
+// Pins and clusters are buttons to a keyboard and a screen reader (spec 37).
+// Only what is in view is a tab stop: the padded margin around the view and the
+// part behind the results sheet are drawn too, and focus must not land there.
+function useMapButton(
+  layer: RefObject<L.CircleMarker | L.Marker>,
+  name: string,
+  inView: boolean,
+): void {
+  useEffect(() => {
+    const el = layer.current?.getElement();
+    if (!el) return;
+    el.setAttribute("role", "button");
+    el.setAttribute("aria-label", name);
+    el.setAttribute("tabindex", inView ? "0" : "-1");
+  }, [layer, name, inView]);
+}
+
+/** Runs `act` when a focused pin or cluster is pressed with Enter or Space. */
+function onPress(e: L.LeafletKeyboardEvent, act: () => void): void {
+  const { key, repeat } = e.originalEvent;
+  if (key !== "Enter" && key !== " ") return;
+  e.originalEvent.preventDefault(); // Space would scroll the page
+  if (!repeat) act();
+}
+
 function TrekPin({
   trek,
   origin,
   selected,
+  inView,
   onSelect,
 }: {
   trek: Trek;
   origin: Origin;
   selected: boolean;
+  inView: boolean;
   onSelect(id: string): void;
 }) {
   const isDiscovery = trek.tier === "discovery";
   // Colour by (estimated) difficulty; unknown-difficulty peaks fall back to the
   // slate discovery colour (a white fill vanished into the terrain basemap).
-  const color = difficultyColor(gradedDifficulty(trek));
+  const grade = gradedDifficulty(trek);
+  const color = difficultyColor(grade);
   const trip = tripDistance(origin, trek);
   // Size discovery pins by their hidden-gem score so top picks read first.
   const baseRadius =
@@ -200,6 +278,9 @@ function TrekPin({
   // render them recessive — smaller, translucent — so named summits read first.
   const unnamed = trek.name.startsWith("Unnamed");
   const label = gradeLabel(trek);
+  const away = `~${Math.round(trip.km)} km${trip.byRoad ? " by road" : ""}`;
+  const hit = useRef<L.CircleMarker>(null);
+  useMapButton(hit, `${trek.name}, ${label}, ${away}`, inView);
   return (
     <>
       {selected && (
@@ -222,26 +303,92 @@ function TrekPin({
           color: selected ? "#1c3927" : "#ffffff",
           weight: selected ? 3.5 : unnamed ? 1.5 : 3,
           fillColor: color,
-          fillOpacity: unnamed && !selected ? 0.55 : 1,
+          mark: difficultyMark(grade),
+          // Slate fades into the light tiles sooner than the difficulty colours do,
+          // and takes the white dot with it.
+          fillOpacity: unnamed && !selected ? (grade ? 0.55 : 0.85) : 1,
           className: "trek-pin",
         }}
       />
       {/* The interaction surface: an invisible ring well past the visual pin.
           8–16 px pins were the "my tap did nothing" report (spec 33). */}
       <CircleMarker
+        ref={hit}
         center={[trek.lat, trek.lng]}
         radius={HIT_RADIUS_PX}
-        pathOptions={{ stroke: false, fillOpacity: 0, fillColor: "#000" }}
-        eventHandlers={{ click: () => onSelect(trek.id) }}
+        pathOptions={{ stroke: false, fillOpacity: 0, fillColor: "#000", className: "trek-hit" }}
+        eventHandlers={{
+          click: () => onSelect(trek.id),
+          keydown: (e) => onPress(e, () => onSelect(trek.id)),
+        }}
       >
         <Tooltip direction="top" offset={[0, -6]}>
           <span className="font-semibold">{trek.name}</span>
           <br />
-          {label} · ~{Math.round(trip.km)} km{trip.byRoad ? " by road" : ""}
+          {label} · {away}
           {trek.elevationM ? ` · ${trek.elevationM} m` : ""}
         </Tooltip>
       </CircleMarker>
     </>
+  );
+}
+
+function ClusterPin({
+  cluster,
+  icon,
+  inView,
+  onSelect,
+}: {
+  cluster: TrekCluster;
+  icon: L.DivIcon;
+  inView: boolean;
+  onSelect(id: string): void;
+}) {
+  const map = useMap();
+  const { members } = cluster;
+  const marker = useRef<L.Marker>(null);
+  useMapButton(marker, `${members.length} treks, zoom in`, inView);
+  const open = () => {
+    // A click must always ANSWER (spec 33). When every member is
+    // near-coincident, fitBounds cannot zoom further — open the
+    // strongest member instead of doing visibly nothing.
+    const bounds = L.latLngBounds(members.map((m) => [m.lat, m.lng] as [number, number]));
+    const targetZoom = map.getBoundsZoom(bounds, false, L.point(40, 40));
+    if (targetZoom > map.getZoom()) {
+      map.fitBounds(bounds, {
+        padding: [40, 40],
+        maxZoom: CLUSTER_MAX_ZOOM + 2,
+        animate: !prefersReducedMotion(),
+      });
+      // Zooming takes this cluster off the map, and focus with it: hand focus to
+      // the map. Clicks too, because that is what a screen reader sends.
+      map.getContainer().focus({ preventScroll: true });
+      return;
+    }
+    const top = [...members].sort(
+      (a, b) =>
+        (b.discoveryScore ?? -1) - (a.discoveryScore ?? -1) ||
+        (b.reliefM ?? -1) - (a.reliefM ?? -1),
+    )[0];
+    onSelect(top.id);
+  };
+  return (
+    <Marker
+      ref={marker}
+      position={[cluster.lat, cluster.lng]}
+      icon={icon}
+      // Leaflet's own keyboard support adds a tab stop that Enter does not
+      // activate and no name; useMapButton and onPress do both.
+      keyboard={false}
+      eventHandlers={{
+        click: open,
+        keydown: (e) => onPress(e, open),
+      }}
+    >
+      <Tooltip direction="top" offset={[0, -22]}>
+        {members.length} treks — click to zoom
+      </Tooltip>
+    </Marker>
   );
 }
 
@@ -252,6 +399,7 @@ function Markers({
   treks,
   selectedId,
   onSelect,
+  covered = 0,
 }: Omit<TrekMapProps, "radiusKm" | "theme">) {
   const map = useMap();
   const [zoom, setZoom] = useState(() => map.getZoom());
@@ -312,55 +460,74 @@ function Markers({
     (a, b) => Number(a.id === selectedId) - Number(b.id === selectedId),
   );
 
+  // What a person can see: the view, less the strip behind the results sheet.
+  const sheetTop = map.getSize().y - covered * window.innerHeight;
+  const lowest = map.containerPointToLatLng([0, sheetTop]).lat;
+  const visible = (at: { lat: number; lng: number }) =>
+    at.lat >= lowest && bounds.contains([at.lat, at.lng]);
+
   return (
     <>
-      {clusters.map((c) => {
-        const bounds = L.latLngBounds(c.members.map((m) => [m.lat, m.lng] as [number, number]));
-        return (
-          <Marker
-            key={`cluster:${c.members.map((m) => m.id).join(",")}`}
-            position={[c.lat, c.lng]}
-            icon={clusterIcon(c.members.length)}
-            keyboard={false}
-            eventHandlers={{
-              click: () => {
-                // A click must always ANSWER (spec 33). When every member is
-                // near-coincident, fitBounds cannot zoom further — open the
-                // strongest member instead of doing visibly nothing.
-                const targetZoom = map.getBoundsZoom(bounds, false, L.point(40, 40));
-                if (targetZoom > map.getZoom()) {
-                  map.fitBounds(bounds, {
-                    padding: [40, 40],
-                    maxZoom: CLUSTER_MAX_ZOOM + 2,
-                    animate: !prefersReducedMotion(),
-                  });
-                } else {
-                  const top = [...c.members].sort(
-                    (a, b) =>
-                      (b.discoveryScore ?? -1) - (a.discoveryScore ?? -1) ||
-                      (b.reliefM ?? -1) - (a.reliefM ?? -1),
-                  )[0];
-                  onSelect(top.id);
-                }
-              },
-            }}
-          >
-            <Tooltip direction="top" offset={[0, -22]}>
-              {c.members.length} treks — click to zoom
-            </Tooltip>
-          </Marker>
-        );
-      })}
+      {clusters.map((c) => (
+        <ClusterPin
+          key={`cluster:${c.members.map((m) => m.id).join(",")}`}
+          cluster={c}
+          icon={clusterIcon(c.members.length)}
+          inView={visible(c)}
+          onSelect={onSelect}
+        />
+      ))}
       {orderedSingles.map((t) => (
         <TrekPin
           key={t.id}
           trek={t}
           origin={origin}
           selected={t.id === selectedId}
+          inView={visible(t)}
           onSelect={onSelect}
         />
       ))}
     </>
+  );
+}
+
+// Chrome lets Tab reach any SVG shape that listens for focus, and Leaflet's
+// tooltip does. The origin does nothing when pressed, so it is named but not a stop.
+function OriginDot({ origin }: { origin: Origin }) {
+  const dot = useRef<L.CircleMarker>(null);
+  useEffect(() => {
+    const el = dot.current?.getElement();
+    el?.setAttribute("role", "img");
+    el?.setAttribute("aria-label", `${origin.name} (origin)`);
+    el?.setAttribute("tabindex", "-1");
+  }, [origin.name]);
+  return (
+    <CircleMarker
+      ref={dot}
+      center={[origin.lat, origin.lng]}
+      radius={7}
+      pathOptions={{ color: "#ffffff", weight: 2, fillColor: "#1c3927", fillOpacity: 1 }}
+    >
+      <Tooltip direction="top" offset={[0, -6]}>
+        {origin.name} (origin)
+      </Tooltip>
+    </CircleMarker>
+  );
+}
+
+/** The legend's copy of a pin: the same shape, colour and white outline. */
+function LegendMark({ difficulty }: { difficulty?: Difficulty }) {
+  return (
+    <svg viewBox="0 0 16 16" className="h-4 w-4 flex-none" aria-hidden>
+      <path
+        d={markPath(difficultyMark(difficulty), 8, 8.5, 5)}
+        fill={difficultyColor(difficulty)}
+        stroke="#fff"
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 
@@ -373,8 +540,10 @@ export default function TrekMap({
   onRadiusChange,
   maxRadiusKm = 150,
   theme = "light",
+  covered = 0,
 }: TrekMapProps) {
   const [basemap, setBasemap] = useState<Basemap>(loadBasemap);
+  const [renderer] = useState(() => new MarkRenderer());
   const pickBasemap = (b: Basemap) => {
     setBasemap(b);
     saveBasemap(b);
@@ -398,7 +567,7 @@ export default function TrekMap({
         zoom={9}
         scrollWheelZoom
         className="h-full w-full"
-        aria-label="Map of treks"
+        renderer={renderer}
       >
         <TileLayer
           key={`${basemap}-${theme}`}
@@ -407,6 +576,7 @@ export default function TrekMap({
           maxZoom={tiles.maxZoom}
         />
 
+        <NameMap />
         <InvalidateOnResize />
         <FitToResults origin={origin} radiusKm={radiusKm} treks={treks} />
         <PanToSelected treks={treks} selectedId={selectedId} />
@@ -425,15 +595,7 @@ export default function TrekMap({
             maxKm={maxRadiusKm}
           />
         )}
-        <CircleMarker
-          center={[origin.lat, origin.lng]}
-          radius={7}
-          pathOptions={{ color: "#ffffff", weight: 2, fillColor: "#1c3927", fillOpacity: 1 }}
-        >
-          <Tooltip direction="top" offset={[0, -6]}>
-            {origin.name} (origin)
-          </Tooltip>
-        </CircleMarker>
+        <OriginDot origin={origin} />
 
         {selectedTrail && (
           <Polyline
@@ -442,7 +604,13 @@ export default function TrekMap({
           />
         )}
 
-        <Markers origin={origin} treks={treks} selectedId={selectedId} onSelect={onSelect} />
+        <Markers
+          origin={origin}
+          treks={treks}
+          selectedId={selectedId}
+          onSelect={onSelect}
+          covered={covered}
+        />
       </MapContainer>
 
       {/* Basemap toggle — street map vs topographic terrain (spec 13). */}
@@ -468,27 +636,28 @@ export default function TrekMap({
         ))}
       </div>
 
-      {/* Difficulty legend with live counts (spec 15/33): what the colours
-          mean AND how many of each are in the current result set. */}
-      <div className="absolute bottom-8 left-2 z-[500] max-w-[45vw] rounded-lg border border-trail-200 bg-white/90 px-2.5 py-1.5 text-[11px] shadow backdrop-blur-sm dark:border-slate-600 dark:bg-slate-800/90">
+      {/* Difficulty legend with live counts (spec 15/33): what the shapes
+          and colours mean AND how many of each are in the current result set.
+          It rides just above the results sheet, but never up over the zoom buttons. */}
+      <div
+        data-testid="legend"
+        style={{
+          bottom: covered ? `min(${covered * 100}dvh + 0.5rem, 100% - 11rem)` : "2rem",
+        }}
+        className="absolute left-2 z-[500] max-w-[45vw] rounded-lg border border-trail-200 bg-white/90 px-2.5 py-1.5 text-[11px] shadow backdrop-blur-sm dark:border-slate-600 dark:bg-slate-800/90"
+      >
         {(["Easy", "Moderate", "Hard"] as const).map((d) => (
           <div key={d} className="flex items-center gap-1.5 text-trail-700 dark:text-slate-300">
-            <span
-              className="inline-block h-2.5 w-2.5 rounded-full"
-              style={{ backgroundColor: difficultyColor(d) }}
-            />
+            <LegendMark difficulty={d} />
             {d} · {legendCounts[d].toLocaleString()}
           </div>
         ))}
-        {/* Same grey for both: neither has a grade, for different reasons. */}
+        {/* Same mark for both: neither has a grade, for different reasons. */}
         {(["Not graded", "Unverified"] as const).map(
           (k) =>
             legendCounts[k] > 0 && (
               <div key={k} className="flex items-center gap-1.5 text-trail-500 dark:text-slate-400">
-                <span
-                  className="inline-block h-2.5 w-2.5 rounded-full"
-                  style={{ backgroundColor: "#64748b", opacity: 0.7 }}
-                />
+                <LegendMark />
                 {k} · {legendCounts[k].toLocaleString()}
               </div>
             ),

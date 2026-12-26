@@ -34,6 +34,8 @@ export interface SheetProps {
 }
 
 const DEFAULT_SNAPS = [0.25, 0.55, 0.92];
+// How far a finger may wander on the handle and still be tapping it.
+const TAP_SLOP_PX = 6;
 
 export function Sheet({
   snapPoints = DEFAULT_SNAPS,
@@ -55,6 +57,7 @@ export function Sheet({
     lastT: number;
     velocity: number;
   } | null>(null);
+  const dragged = useRef(false);
 
   const maxSnap = snapPoints[snapPoints.length - 1];
   const closeRef = useRef(onClose);
@@ -94,7 +97,7 @@ export function Sheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [snap]);
 
-  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+  const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     const el = ref.current;
     if (!el) return;
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
@@ -110,7 +113,7 @@ export function Sheet({
     };
     el.style.transition = "none";
   };
-  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+  const onPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
     const d = dragging.current;
     const el = ref.current;
     if (!d || !el) return;
@@ -122,6 +125,7 @@ export function Sheet({
       d.lastY = e.clientY;
       d.lastT = now;
     }
+    if (Math.abs(e.clientY - d.startY) > TAP_SLOP_PX) dragged.current = true;
     const ty = Math.max(0, d.startTranslate + (e.clientY - d.startY));
     el.style.transform = `translateY(${ty}px)`;
     if (contentRef.current) contentRef.current.style.paddingBottom = `${ty}px`;
@@ -130,6 +134,8 @@ export function Sheet({
     const d = dragging.current;
     const el = ref.current;
     dragging.current = null;
+    // The click that ends a drag comes before any timer; later ones are taps.
+    setTimeout(() => (dragged.current = false));
     if (!d || !el) return;
     const vh = window.innerHeight;
     const m = /translateY\(([-\d.]+)px\)/.exec(el.style.transform);
@@ -143,7 +149,13 @@ export function Sheet({
     if (target !== snap) onSnapChange(target);
   };
 
-  const onHandleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+  // Enter, Space, a tap, or a screen reader's activate (which may look like
+  // either): one step up, and from the top back to the lowest. A drag also ends
+  // in a click, but was already settled on pointer-up.
+  const onHandleClick = () => {
+    if (!dragged.current) onSnapChange(snap < snapPoints.length - 1 ? snap + 1 : 0);
+  };
+  const onHandleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
     if (e.key === "ArrowUp" && snap < snapPoints.length - 1) {
       e.preventDefault();
       onSnapChange(snap + 1);
@@ -176,19 +188,19 @@ export function Sheet({
         style={{ height: `${maxSnap * 100}dvh`, touchAction: "none" }}
       >
         {/* The ONLY drag surface — 44px tall, keyboard-resizable. */}
-        <div
-          role="button"
-          tabIndex={0}
+        <button
+          type="button"
           aria-label="Resize panel"
+          onClick={onHandleClick}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
           onKeyDown={onHandleKeyDown}
-          className="flex h-11 flex-none cursor-grab items-center justify-center active:cursor-grabbing"
+          className="flex h-11 w-full flex-none cursor-grab items-center justify-center active:cursor-grabbing"
         >
           <span className="h-1.5 w-10 rounded-full bg-trail-200 dark:bg-slate-600" aria-hidden />
-        </div>
+        </button>
         <div
           ref={contentRef}
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
