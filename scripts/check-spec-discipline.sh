@@ -22,10 +22,11 @@ SPEC_REQUIRING='^(src/lib/trek\.ts|scripts/[a-z0-9-]+\.ts)$'
 # the spec of the tool that uses them.
 EXEMPT='^scripts/(lib/|seed/|check-spec-discipline)'
 
-changed="$(git diff --name-only "${BASE}...HEAD" 2>/dev/null)"
-if [ -z "$changed" ]; then
-  echo "::warning::could not resolve ${BASE}; skipping the spec check"
-  exit 0
+# Not knowing what changed is a failure, never a pass: CI's shallow checkout had
+# no origin/main, and this printed "skipping" and went green on every PR.
+if ! changed="$(git diff --name-only "${BASE}...HEAD")"; then
+  echo "::error::could not compare with ${BASE}, so the spec check did not run"
+  exit 1
 fi
 
 needs_spec="$(echo "$changed" | grep -E "$SPEC_REQUIRING" | grep -vE "$EXEMPT" || true)"
