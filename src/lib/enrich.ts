@@ -7,9 +7,11 @@
  *
  * All three endpoints are CORS-enabled (Wikimedia via origin=*, Nominatim
  * ACAO:*), so no backend is needed. Every step is best-effort — a pin with
- * nothing nearby simply shows less. Parsers are pure/tested; the fetch shell is
+ * nothing nearby simply shows less, and a source that failed is named in
+ * `failed` so "could not ask" is never remembered as "nothing there". Parsers are pure/tested; the fetch shell is
  * exercised in the browser (and by a mocked-fetch component test).
  */
+import { commonsPhotoUrl, parseNearbyPhoto, wikiError } from "./commons";
 import type { TrekImage } from "./trek";
 
 export interface WildSpecies {
@@ -35,38 +37,18 @@ export interface Voyage {
   summary?: string;
 }
 
+export type LiveSource = "photo" | "summary" | "town" | "wildlife" | "voyage";
+
 export interface LiveEnrichment {
+  /** Geotagged near the peak, not shown to be of it; its credit says so. */
   image?: TrekImage;
   highlights?: string;
   nearestTown?: string;
   wildlife?: Wildlife;
   voyage?: Voyage;
-}
-
-function stripHtml(s: string): string {
-  return s
-    .replace(/<[^>]*>/g, "")
-    .replace(/&[a-z]+;/gi, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-/** Commons `generator=geosearch` + `imageinfo` → the nearest photo. */
-export function parseCommonsPhoto(json: unknown): TrekImage | undefined {
-  const pages = (json as { query?: { pages?: Record<string, unknown> } })?.query?.pages;
-  if (!pages) return undefined;
-  for (const page of Object.values(pages)) {
-    const info = (page as { imageinfo?: Record<string, unknown>[] }).imageinfo?.[0];
-    if (!info) continue;
-    const url = (info.thumburl as string) ?? (info.url as string);
-    if (!url) continue;
-    const meta = info.extmetadata as { Artist?: { value?: string } } | undefined;
-    const artist = meta?.Artist?.value ? stripHtml(meta.Artist.value) : "";
-    const descUrl = (info.descriptionurl as string) ?? "";
-    const attribution = `${artist || "Wikimedia Commons"}${descUrl ? ` ${descUrl}` : ""}`.trim();
-    return { url, attribution };
-  }
-  return undefined;
+  /** Sources that gave no answer. A field that is absent and not listed here
+   *  was looked up and there was none. */
+  failed: LiveSource[];
 }
 
 /** Wikipedia `list=geosearch` → the title of the nearest article. */
@@ -146,22 +128,57 @@ const defaultFetch: Fetcher = async (url) => {
   return res.json();
 };
 
+const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
+
+// Commons answered "search is too busy" to about 4 in 10 requests on 2026-12-24.
+const BUSY_WAIT_MS = 2000;
+
 const coord = (lat: number, lng: number): string => `${lat}|${lng}`;
+
+interface LiveOptions {
+  /** Called as each source lands, with everything that has landed so far. */
+  onPart?: (soFar: LiveEnrichment) => void;
+  /** Aborted when the pin is left: nothing more is asked for, retries included. */
+  signal?: AbortSignal;
+  /** Injectable for tests, as is `wait`. */
+  getJson?: Fetcher;
+  wait?: (ms: number) => Promise<void>;
+}
 
 /**
  * Fetch a photo + summary + nearest town for a coordinate, live. Each source is
- * independent and best-effort, so one failing (or being empty) never blocks the
- * others. `getJson` is injectable for tests.
+ * independent and best-effort, so one failing, slow or empty never holds up the
+ * others.
  */
 export async function fetchLiveEnrichment(
   lat: number,
   lng: number,
-  getJson: Fetcher = defaultFetch,
+  { onPart, signal, getJson = defaultFetch, wait = pause }: LiveOptions = {},
 ): Promise<LiveEnrichment> {
-  const commonsUrl =
-    `https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*` +
-    `&generator=geosearch&ggscoord=${coord(lat, lng)}&ggsradius=2000&ggslimit=5` +
-    `&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=800`;
+  const out: LiveEnrichment = { failed: [] };
+  const land = async (source: LiveSource, answer: Promise<Partial<LiveEnrichment>>) => {
+    try {
+      Object.assign(out, await answer);
+    } catch {
+      out.failed.push(source);
+    }
+    onPart?.({ ...out, failed: [...out.failed] });
+  };
+  const ask: Fetcher = async (url) => {
+    if (signal?.aborted) throw new Error("the pin was left");
+    return getJson(url);
+  };
+  // MediaWiki says "too busy" with a 200, so read the body, and ask once more.
+  const askWiki: Fetcher = async (url) => {
+    let reply = await ask(url);
+    if (wikiError(reply)?.busy) {
+      await wait(BUSY_WAIT_MS);
+      reply = await ask(url);
+    }
+    const error = wikiError(reply);
+    if (error) throw new Error(error.code);
+    return reply;
+  };
   const wikiGeoUrl =
     `https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*` +
     `&list=geosearch&gscoord=${coord(lat, lng)}&gsradius=250&gslimit=1`;
@@ -180,40 +197,43 @@ export async function fetchLiveEnrichment(
     `https://en.wikivoyage.org/w/api.php?action=query&format=json&origin=*` +
     `&list=geosearch&gscoord=${coord(lat, lng)}&gsradius=5000&gslimit=1`;
 
-  const [image, highlights, nearestTown, wildlife, voyage] = await Promise.all([
-    getJson(commonsUrl)
-      .then(parseCommonsPhoto)
-      .catch(() => undefined),
-    getJson(wikiGeoUrl)
-      .then(parseWikiTitle)
-      .then((title) =>
-        title
-          ? getJson(
-              `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`,
-            )
-          : undefined,
-      )
-      .then((s) => (s ? parseWikiSummary(s) : undefined))
-      .catch(() => undefined),
-    getJson(townUrl)
-      .then(parseNominatimTown)
-      .catch(() => undefined),
-    getJson(wildlifeUrl)
-      .then((j) => parseWildlife(j))
-      .catch(() => undefined),
-    getJson(voyageGeoUrl)
-      .then(parseVoyage)
-      .then(async (v) => {
-        if (!v) return undefined;
-        // Pull the article's first paragraph for a one-line practical summary.
-        const s = await getJson(
-          `https://en.wikivoyage.org/api/rest_v1/page/summary/${encodeURIComponent(v.title)}`,
-        ).catch(() => undefined);
-        const summary = s ? parseWikiSummary(s) : undefined;
-        return summary ? { ...v, summary } : v;
-      })
-      .catch(() => undefined),
-  ]);
+  const summaryOf = async (site: string, title: string): Promise<string | undefined> =>
+    parseWikiSummary(
+      await ask(`https://${site}.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`),
+    );
 
-  return { image, highlights, nearestTown, wildlife, voyage };
+  const summary = async (): Promise<Partial<LiveEnrichment>> => {
+    const title = parseWikiTitle(await askWiki(wikiGeoUrl));
+    return { highlights: title && (await summaryOf("en.wikipedia", title)) };
+  };
+  const voyage = async (): Promise<Partial<LiveEnrichment>> => {
+    const guide = parseVoyage(await askWiki(voyageGeoUrl));
+    if (!guide) return {};
+    try {
+      // The article's first paragraph, for a one-line practical summary.
+      const text = await summaryOf("en.wikivoyage", guide.title);
+      return { voyage: text ? { ...guide, summary: text } : guide };
+    } catch {
+      out.failed.push("voyage"); // the guide still stands
+      return { voyage: guide };
+    }
+  };
+
+  await Promise.all([
+    land(
+      "photo",
+      askWiki(commonsPhotoUrl(lat, lng)).then((j) => ({ image: parseNearbyPhoto(j, lat, lng) })),
+    ),
+    land("summary", summary()),
+    land(
+      "town",
+      ask(townUrl).then((j) => ({ nearestTown: parseNominatimTown(j) })),
+    ),
+    land(
+      "wildlife",
+      ask(wildlifeUrl).then((j) => ({ wildlife: parseWildlife(j) })),
+    ),
+    land("voyage", voyage()),
+  ]);
+  return out;
 }
