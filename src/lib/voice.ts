@@ -42,7 +42,7 @@ export function seasonSentence(
 const isNamed = (name: string): boolean => !name.startsWith("Unnamed");
 
 /** Join clauses as "a, b and c". */
-function list(items: string[]): string {
+export function list(items: string[]): string {
   return items.length <= 1
     ? items.join("")
     : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
