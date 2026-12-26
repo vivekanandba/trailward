@@ -16,6 +16,8 @@ public/data/
 scripts/detected/india-detected.json
 # The slug registry: one entry per line by design (scripts/lib/slugs.ts).
 scripts/pages/slugs.json
+# Records captured for the screenshots, copied as they are served (compact).
+e2e/fixtures/visual/
 
 # The pinned constitution is a verbatim copy of a remote artifact — formatting
 # it changes its hash and breaks the pin (spec 39).
