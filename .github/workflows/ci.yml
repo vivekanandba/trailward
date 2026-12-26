@@ -3,8 +3,8 @@ name: CI
 # Validates every pull request so the /ship review loop can gate a merge on
 # green checks. Deploy stays in deploy.yml (runs only on push to main).
 on:
+  # Every base: `branches: [main]` ran nothing on a stacked PR (CON-PROC-014).
   pull_request:
-    branches: [main]
 
 # A superseded push proves nothing about the current head; cancel it.
 concurrency:
@@ -18,6 +18,8 @@ jobs:
     runs-on: ubuntu-24.04 # pinned with the baselines: spec 42 §E
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2 # the merge commit and its parents, for "Spec discipline"
       - uses: actions/setup-node@v6
         with:
           node-version: 22
@@ -43,8 +45,10 @@ jobs:
       # change carries one.
       - name: Spec registry
         run: python3 tools/check_specs.py
+      # A pull_request run checks out the PR merged into its base, so the first
+      # parent is that base, whichever branch it is.
       - name: Spec discipline
-        run: bash scripts/check-spec-discipline.sh "origin/${{ github.base_ref || 'main' }}"
+        run: bash scripts/check-spec-discipline.sh HEAD^1
       - run: npm run lint
       - run: npm run format:check
 
