@@ -125,15 +125,18 @@ that implements each one names its check. R1 is enforced by the tests named unde
   sits a little above what ships, so a small PR need not touch it; a PR that adds weight raises
   it in review, and one that saves weight lowers it, which is how it ratchets down.
 
-  **2026-12-24, the trek panel loads on demand (spec 06).** The panel and the rainfall table only
-  it uses (259 KB of `climate.json`) left the first paint, which went from 693,945 B to
-  415,054 B.
-  - `initialJsCss` drops from 700,000 to 425,000 to keep that. **It is not raised again**: what
-    does not fit goes into an on-demand chunk.
-  - `totalJsCss` rises from 700,000 to 725,000. The total is 698,742 B with this change, and four
-    open PRs add about 7,300 B as measured in CI (weather #117, palette #119, deps #118, update
-    banner #112), so 700,000 could not hold them. The rest, about 19,000 B, is for the
-    trek-panel redesign and is no reason to fill it.
+  **2026-12-26, the trek panel loads on demand (spec 06).** The panel and the rainfall table only
+  it uses (259 KB of `climate.json`) left the first paint, which went from 696,722 B (main at
+  0dc0497) to 415,552 B. Both limits below are sums of CI's own `check:size` figures.
+  - `initialJsCss` drops from 700,000 to 427,000. **It is not raised again**: what does not fit
+    goes into an on-demand chunk. The margin, 11,448 B, is for the open PRs that touch code
+    outside the panel: palette #119 2,850, a11y #122 2,428, mapdata #127 2,312, deps #118 1,360,
+    filters #123 1,351, photos #121 1,307. That is 11,608 B if none of it were in the panel, and
+    some of it is.
+  - `totalJsCss` rises from 700,000 to 718,124: 697,547 (main) + 4,435 (this change with the
+    update banner #112 it is based on; the split's own share is about 3,900) + those six PRs'
+    11,608 + weather #117 4,528 + drawings #115 6. There is no other headroom in it: whatever
+    comes next raises it with its own reason.
   - Not split, because the gain is trivial: the search palette with its search and distance code
     is about 5.5 KB minified, the update banner 0.6 KB. The filters (8.6 KB) are on screen at
     first paint on a desktop.
