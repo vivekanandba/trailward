@@ -31,25 +31,28 @@ const finding = {
   RuleID: "github-pat",
   File: "a.txt",
   StartLine: 3,
+  StartColumn: 7,
   Commit: "abc123",
   Fingerprint: "abc123:a.txt:github-pat:3",
   Match: "THE-MATCH",
   Secret: "THE-SECRET",
 };
+const EXCUSE = `${finding.Fingerprint}:7`; // gitleaks' fingerprint, then the column
 
-function scan(stub: string, { cwd = repo, exceptions = [] as unknown } = {}) {
+function scan(stub: string, { cwd = repo, exceptions = [] as unknown, namesExit = "0" } = {}) {
   const list = join(root, "exceptions.json");
   writeFileSync(list, JSON.stringify(exceptions));
   const bin = join(root, "gitleaks");
-  // "$report" is where the script asked for the report.
+  // "$report" is where the script asked for the report. `stdin` is the check of
+  // file names, which finds the one that says SECRET-NAME.
   writeFileSync(
     bin,
-    `#!/usr/bin/env bash\necho "$@" > "\${0%/*}/args"\nwhile [ $# -gt 0 ]; do [ "$1" = --report-path ] && report="$2"; shift; done\n${stub}\n`,
+    `#!/usr/bin/env bash\nif [ "$1" = stdin ]; then grep -q SECRET-NAME && exit 3; exit \${NAMES_EXIT:-0}; fi\necho "$@" > "\${0%/*}/args"\nwhile [ $# -gt 0 ]; do [ "$1" = --report-path ] && report="$2"; shift; done\n${stub}\n`,
   );
   chmodSync(bin, 0o755);
   const r = spawnSync("bash", [resolve(__dirname, "scan-secrets.sh")], {
     cwd,
-    env: { ...env, GITLEAKS_BIN: bin, SECRET_EXCEPTIONS: list },
+    env: { ...env, GITLEAKS_BIN: bin, SECRET_EXCEPTIONS: list, NAMES_EXIT: namesExit },
     encoding: "utf8",
   });
   return { code: r.status, out: r.stdout + r.stderr };
@@ -70,7 +73,7 @@ describe("scan-secrets.sh (spec 42 §F)", () => {
   it("fails on a finding, naming where it is and never what it is", () => {
     const { code, out } = scan(`${LOG}; ${report([finding])}; exit 3`);
     expect(code).toBe(1);
-    expect(out).toMatch(/github-pat {2}a\.txt:3 {2}abc123/);
+    expect(out).toMatch(/github-pat {2}a\.txt:3:7 {2}abc123/);
     expect(out).not.toMatch(/THE-/);
   });
 
@@ -78,6 +81,7 @@ describe("scan-secrets.sh (spec 42 §F)", () => {
     ["gitleaks failed", `${LOG}; ${report([])}; exit 1`],
     ["gitleaks wrote no report", LOG],
     ["gitleaks printed no count", report([])],
+    ["gitleaks reported findings but listed none", `${LOG}; ${report([])}; exit 3`],
     [
       "git failed inside gitleaks, which then exits 0",
       `${say("INF 0 commits scanned.", "INF scanned ~0 bytes (0) in 510ms", NO_LEAKS)}; ${report([])}`,
@@ -109,14 +113,61 @@ describe("scan-secrets.sh (spec 42 §F)", () => {
   });
 
   it("excuses a recorded finding by fingerprint, says so, and excuses no other", () => {
-    const exceptions = [{ fingerprint: finding.Fingerprint, reason: "a documented sample" }];
+    const exceptions = [{ fingerprint: EXCUSE, reason: "a documented sample" }];
     const one = scan(`${LOG}; ${report([finding])}; exit 3`, { exceptions });
-    expect(one.out).toMatch(/excused.*abc123:a\.txt:github-pat:3.*a documented sample/);
+    expect(one.out).toMatch(/excused.*github-pat {2}a\.txt:3:7 {2}abc123.*a documented sample/);
     expect(one.code).toBe(0);
     const other = { ...finding, File: "b.txt", Fingerprint: "abc123:b.txt:github-pat:3" };
     const two = scan(`${LOG}; ${report([finding, other])}; exit 3`, { exceptions });
     expect(two.out).toMatch(/::error::1 possible/);
     expect(two.code).toBe(1);
+  });
+
+  it("tells two secrets on one line apart, and counts one read twice once", () => {
+    // They share gitleaks' fingerprint; a merge reports each once per parent.
+    const beside = { ...finding, StartColumn: 50 };
+    const stub = `${LOG}; ${report([finding, beside, finding, beside])}; exit 3`;
+    expect(scan(stub).out).toMatch(/::error::2 possible/);
+    const { code, out } = scan(stub, { exceptions: [{ fingerprint: EXCUSE, reason: "a sample" }] });
+    expect(out).toMatch(/::error::1 possible/);
+    expect(out).toMatch(/a\.txt:3:50 /);
+    expect(code).toBe(1);
+  });
+
+  it("keeps a file name out of the log when the name is itself a secret", () => {
+    const named = {
+      ...finding,
+      File: "keys/SECRET-NAME.txt",
+      Fingerprint: "abc123:keys/SECRET-NAME.txt:github-pat:3",
+    };
+    const stub = `${LOG}; ${report([named])}; exit 3`;
+    const found = scan(stub);
+    expect(found.out).toMatch(/github-pat {2}\(file name withheld[^)]*\):3:7 {2}abc123/);
+    expect(found.code).toBe(1);
+    const exceptions = [{ fingerprint: `${named.Fingerprint}:7`, reason: "a sample" }];
+    const excused = scan(stub, { exceptions });
+    expect(excused.out).toMatch(/excused.*a sample/);
+    expect(excused.code).toBe(0);
+    expect(found.out + excused.out).not.toMatch(/SECRET-NAME/);
+  });
+
+  it("withholds the names when they could not be checked", () => {
+    const stub = `${LOG}; ${report([finding])}; exit 3`;
+    const { code, out } = scan(stub, { namesExit: "1" });
+    expect(out).toMatch(/file name withheld/);
+    expect(out).not.toMatch(/a\.txt/);
+    expect(code).toBe(1);
+  });
+
+  it("does not call a history clean when no commit in it was scanned", () => {
+    const empty = join(root, "empty");
+    git("init", "-q", empty);
+    const id = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
+    git("-C", empty, ...id, "commit", "-q", "--allow-empty", "-m", "empty");
+    const zero = say("INF 0 commits scanned.", NO_LEAKS);
+    const { code, out } = scan(`${zero}; ${report([])}`, { cwd: empty });
+    expect(out).toMatch(/did not run: gitleaks scanned 0 commits/);
+    expect(code).toBe(2);
   });
 
   it("refuses an exception with no reason", () => {

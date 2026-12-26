@@ -27,6 +27,7 @@ Once a week, hit each real endpoint **once** and assert only the shape we depend
 | Nominatim reverse    | an `address` object                                                                                     |
 | Wikipedia GeoSearch  | `query.geosearch` array                                                                                 |
 | Wikimedia Commons    | `query.geosearch` array for namespace 6                                                                 |
+| Commons nearby photo | the app's own request and parser find at least one photo at Nandi Hills (spec 19)                       |
 | Wikidata SPARQL      | `results.bindings` array                                                                                |
 | Terrarium tiles      | a PNG magic number in the first bytes                                                                   |
 | WorldCover COG       | a TIFF magic number in the first bytes                                                                  |
@@ -35,9 +36,16 @@ Once a week, hit each real endpoint **once** and assert only the shape we depend
 can fix by reverting. But a scheduled red run is easy to scroll past, so on drift it
 **opens a GitHub issue** — the repo already routes feedback that way (spec 29). One issue,
 reopened and updated rather than duplicated weekly, so a persistent outage is one thread.
+A run on `main` in which **every** source answers in shape closes it; one that could not check a
+source does not, because that may be the one that drifted. Until 2026-12 nothing closed it, and
+issue #109 still said "drift" weeks after the source was back. Failing to close it fails the run.
 
 The check asserts _shape_, never _values_: a summit's elevation changing is not drift, and a
-test that asserts it would fail for the wrong reason forever.
+test that asserts it would fail for the wrong reason forever. The nearby-photo probe is the one
+exception: "none" is a legal answer in most places, so the live lookup returned none everywhere
+for months unnoticed. It asks at a place with many geotagged photos and treats none as drift.
+
+A MediaWiki "too busy" reply (HTTP 200 with an `error` body) is **unverified**, not drift.
 
 ## B. The delivery path — assert the deployed version
 
@@ -53,8 +61,8 @@ test that asserts it would fail for the wrong reason forever.
 Fetched with cache-busting and a **bounded retry**, because the CDN takes a moment to turn
 over and almost every "wrong sha" seen in that window is really "not yet". Distinguishing the
 two up front turned out to be impossible in practice: `workflow_dispatch` carries no previous
-sha, and a run cancelled by the concurrency group leaves the live site older than the one it
-would name. So any non-matching sha is retried to the budget and then fails. A malformed or
+sha, and a run that failed, or was dropped while queued, leaves the live site older than the one
+it would name. So any non-matching sha is retried to the budget and then fails. A malformed or
 sha-less `version.json`, and a transport error, are retried on the same budget and likewise
 fail — each reporting _its own_ reason, never a generic one.
 
@@ -180,7 +188,8 @@ listed 39 vulnerable packages, 5 of them critical, all in build tooling. The `se
 
 1. **Secrets, in the full history** (`scripts/scan-secrets.sh`): gitleaks, pinned by version and
    checksum, over every commit reachable from the pull request. The logs are public, so a finding
-   prints its rule, file, line and commit, never the matched text. A shallow clone, a gitleaks
+   prints its rule, file, line, column and commit, never the matched text, nor a file name that is
+   itself a secret or could not be checked for one. A shallow clone, a gitleaks
    error or a missing report is "did not run" (exit 2), never "clean". So is a scan that stopped
    early: when its own `git log` fails, gitleaks 8.30.1 exits 0 with "no leaks found", so any error
    it logs, a count of 0, or a count below the commits git says change text is exit 2 too. Merges
@@ -188,8 +197,9 @@ listed 39 vulnerable packages, 5 of them critical, all in build tooling. The `se
 
    **A pull request cannot quieten the scan.** A committed `.gitleaks.toml`, `.gitleaksignore`,
    `gitleaks:allow` comment or `.gitattributes` has no effect. A false positive is excused in
-   `scripts/secret-exceptions.json` as `{ "fingerprint": "<commit>:<file>:<rule>:<line>",
-"reason": "…" }`; the reason is required and every use is printed. What gitleaks' own default
+   `scripts/secret-exceptions.json` as `{ "fingerprint": "<commit>:<file>:<rule>:<line>:<column>",
+"reason": "…" }`; the column because two secrets on one line
+   are two findings. The reason is required and every use is printed. What gitleaks' own default
    rules skip (lockfiles, images and the like) is still skipped.
 
 2. **The shipped tree** (`npm run check:audit -- shipped`): what a visitor's browser runs. Any
@@ -221,7 +231,7 @@ an upgrade or a dated exception, both small.
 - Each live probe's **parser** is unit-tested offline against a recorded body and against the
   drift it is meant to catch (Overpass `remark`, a truncated tile, an empty bindings array).
 - The issue-filing logic: opens on first drift, updates rather than duplicates on the second,
-  closes nothing by itself.
+  closes it only when every source was seen in shape, and only from `main` (`alertDeps`).
 - `version.json` is emitted by the build and carries the SHA.
 - The post-deploy assertion fails on a mismatched SHA, on a 404, and on a missing file.
 - Journeys as above, on both desktop and mobile projects.
@@ -237,7 +247,7 @@ an upgrade or a dated exception, both small.
   own advisory and is refused when expired, undated, open-ended or without a reason; a registry
   failure is an error. `scripts/scan-secrets.test.ts`: clean, finding (without its text), and each
   way of not having run, including a shallow clone and gitleaks' own output when its git fails;
-  what it is told to ignore; and exceptions. `scripts/workflows.test.ts`: the job audits
+  what it is told to ignore; exceptions, two on one line; and a secret in a file name. `scripts/workflows.test.ts`: the job audits
   both trees, scans on a full checkout, and has no quiet failure.
 - `scripts/lib/playwrightServers.test.ts`: the config's `updateSnapshots` is `none`. The
   module's project names equal the config's. Both `--project` spellings, the space spelling

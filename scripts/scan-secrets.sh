@@ -4,10 +4,11 @@
 #
 # gitleaks is pinned by version AND checksum: a release asset can be replaced
 # under the same tag. Prints rule, file, line and commit only. This repo's logs
-# are public, so the matched text must never reach them, not even redacted.
+# are public, so the matched text must never reach them, not even redacted, nor a
+# file name that is itself a secret.
 #
 # Nothing committed can quieten it except scripts/secret-exceptions.json, whose
-# every use is printed: [{ "fingerprint": "<commit>:<file>:<rule>:<line>", "reason": "…" }]
+# every use is printed: [{ "fingerprint": "<commit>:<file>:<rule>:<line>:<column>", "reason": "…" }]
 #
 # Exit: 0 clean, 1 findings, 2 the scan did not happen (never read as clean).
 set -uo pipefail
@@ -77,11 +78,23 @@ scanned="$(sed -nE 's/^.* INF ([0-9]+) commits scanned\.$/\1/p' "$tmp/log")"
 [ "$scanned" -ge "$expected" ] || die "only $scanned of $expected commits were scanned"
 echo "$scanned commits scanned, $expected expected; $commits reachable, the rest change no text"
 
-jq --slurpfile ok "$EXCEPTIONS" '
+# Names are printed only if gitleaks finds nothing in them, whole or in parts.
+names=withheld
+if [ "$found" != 0 ]; then
+  jq -r '.[].File | ., gsub("[/.]"; "\n")' "$tmp/report.json" > "$tmp/names" &&
+    "$bin" stdin --config "$tmp/rules.toml" --gitleaks-ignore-path "$tmp/no-ignore-file" \
+      --ignore-gitleaks-allow --redact=100 --exit-code 3 --no-banner \
+      < "$tmp/names" > /dev/null 2>&1 && names=shown
+fi
+
+# The column too: gitleaks gives two secrets on one line the same fingerprint.
+jq --slurpfile ok "$EXCEPTIONS" --arg names "$names" '
   ($ok[0] | map({ key: .fingerprint, value: .reason }) | from_entries) as $why
-  | unique_by(.Fingerprint) | map(. + { why: $why[.Fingerprint] })' \
+  | map(. + { id: "\(.Fingerprint):\(.StartColumn)" }) | unique_by(.id)
+  | map((if $names == "shown" then .File else "(file name withheld: a name here may be a secret)" end) as $file
+    | { why: $why[.id], where: "\(.RuleID)  \($file):\(.StartLine):\(.StartColumn)  \(.Commit)" })' \
   "$tmp/report.json" > "$tmp/judged.json" || die "could not apply $EXCEPTIONS"
-jq -r '.[] | select(.why) | "excused: \(.Fingerprint)  \(.why)"' "$tmp/judged.json"
+jq -r '.[] | select(.why) | "excused: \(.where)  \(.why)"' "$tmp/judged.json"
 left="$(jq 'map(select(.why | not)) | length' "$tmp/judged.json")" || die "could not count findings"
 
 [ "$code" = 0 ] && [ "$found" != 0 ] && die "gitleaks exited 0 with $found findings"
@@ -91,5 +104,5 @@ if [ "$left" = 0 ]; then
   exit 0
 fi
 echo "::error::$left possible secret(s) in the history. Rotate first, then decide about history (CON-SEC-001, CON-PROC-010)."
-jq -r '.[] | select(.why | not) | "\(.RuleID)  \(.File):\(.StartLine)  \(.Commit)"' "$tmp/judged.json"
+jq -r '.[] | select(.why | not) | .where' "$tmp/judged.json"
 exit 1
