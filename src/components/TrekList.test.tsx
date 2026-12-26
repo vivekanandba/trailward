@@ -85,6 +85,9 @@ describe("TrekList photos (spec 06 — photo renditions)", () => {
     expect(img).toHaveAttribute("width", "40");
     expect(img).toHaveAttribute("height", "40");
     expect(img).toHaveAttribute("loading", "lazy");
+    // Refused: the row looks like one with no photo, and never loads the original.
+    fireEvent.error(img);
+    expect(container.querySelector("img")).toBeNull();
   });
 });
 

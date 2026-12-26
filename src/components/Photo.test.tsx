@@ -27,6 +27,20 @@ describe("Photo (spec 06 — photo renditions)", () => {
     expect(onFail).not.toHaveBeenCalled();
     fireEvent.error(img(container));
     expect(onFail).toHaveBeenCalledTimes(1);
+    expect(img(container)).toBeNull();
+  });
+
+  it("never asks for the original for a thumb: a refused rendition shows nothing", () => {
+    const { container } = render(<Photo url={ORIGINAL} alt="" widths={[120]} />);
+    fireEvent.error(img(container));
+    expect(img(container)).toBeNull();
+  });
+
+  it("gives each source its own element, so a late error cannot count against the next", () => {
+    const { container, rerender } = render(<Photo url={ORIGINAL} alt="" widths={[120]} />);
+    const first = img(container);
+    rerender(<Photo url={ORIGINAL.replace(/Skandagiri/, "Other")} alt="" widths={[120]} />);
+    expect(img(container)).not.toBe(first);
   });
 
   it("tries the rendition again for the next photo", () => {

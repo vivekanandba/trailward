@@ -610,7 +610,7 @@ export default function TrekDetail({
                 target="_blank"
                 rel="noreferrer"
                 title={splitAttribution(g.attribution).text || "Wikimedia Commons"}
-                className="block h-14 w-14 flex-none overflow-hidden rounded"
+                className="block h-14 w-14 flex-none overflow-hidden rounded empty:hidden"
               >
                 <Photo
                   url={g.url}

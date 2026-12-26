@@ -72,16 +72,21 @@ const row = (label: string, value?: string | number | false): string =>
 
 /**
  * The photo's source: renditions for the 43.5rem column, not the original (spec
- * 06). If one fails, the browser swaps in the original. That handler is the
- * page's only script: a constant, so no record's text reaches it.
+ * 06). If one fails, the browser swaps in the original; if that fails too, the
+ * figure goes, and the space held for it. The missing srcset is what ends the
+ * retries. The handler is the page's only script: a constant, so no record's
+ * text reaches it.
  */
+const PHOTO_FAILED =
+  ` onerror="if(this.srcset){this.removeAttribute('srcset');` +
+  `this.src=this.dataset.original}else this.closest('figure').remove()"`;
 function photoAttrs(url: string): string {
   const srcset = photoSrcSet(url, [500, 960, 1280]);
-  if (!srcset) return ` src="${esc(url)}"`;
+  if (!srcset) return ` src="${esc(url)}"${PHOTO_FAILED}`;
   return (
     ` src="${esc(photoUrl(url, 960))}" srcset="${esc(srcset)}"` +
     ` sizes="(min-width: 46rem) 43.5rem, calc(100vw - 2.5rem)" data-original="${esc(url)}"` +
-    ` onerror="this.onerror=null;this.removeAttribute('srcset');this.src=this.dataset.original"`
+    PHOTO_FAILED
   );
 }
 

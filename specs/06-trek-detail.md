@@ -27,7 +27,8 @@ weather, directions, and the sources behind the data.
 - **Given** the detail is open, **when** weather is available, **then** current conditions + a
   short outlook show; **when** the weather call fails, **then** the rest of the card is unaffected.
 - **Given** a photo hosted by Wikimedia, **when** it is shown anywhere, **then** the browser is
-  asked for a rendition near its shown size, never the original, and the attribution is unchanged.
+  asked for a rendition near its shown size, and the attribution is unchanged. A list or gallery
+  thumb never loads the original, even when its rendition is refused.
 
 ## Photo renditions
 
@@ -52,14 +53,17 @@ URL when it is rendered, so records already baked benefit and the data keeps the
   `Special:FilePath` links. SVG and TIFF renditions are the PNG and JPEG Wikimedia makes. An
   original narrower than the width asked for comes back at its own size.
 - **Anything else is left alone**: other hosts, and paths that are not certain to have renditions.
-- **Fallback.** A rendition that fails is replaced once by the original; if that fails too, the
-  panel hides the photo. On a static page this is a constant inline `onerror`, the page's only
-  script; without JavaScript the photo is simply missing.
+- **When a rendition fails.** A list or gallery thumb shows nothing, as if there were no photo: a
+  list of originals is the megabytes this section exists to avoid. The panel and the static page
+  show one photo, so they try the original once; if that fails too, the photo and its credit go,
+  with the space held for them. On a static page this is a constant inline `onerror`, the page's
+  only script; without JavaScript a failed photo leaves its empty box.
 - **Space is held before the photo loads.** The app's boxes have fixed sizes. A static page reserves
   4:3, the commonest shape in the data, until the photo's own shape is known; a photo of another
   shape still shifts what is below it, because the data does not record dimensions.
 - **Guard.** `e2e/photos.spec.ts` charges each photo of a first visit a measured ceiling for its
-  width, without the live network, and fails over 1 MB or on any URL that is not a rendition.
+  width, without the live network, and fails over 1 MB or on any
+  photo URL, from any host, that is not a rendition.
 
 ## Interfaces & data contracts
 
@@ -90,8 +94,10 @@ googleMapsDirectionsUrl(origin: Origin, trek: Trek): string;
 - `googleMapsDirectionsUrl` produces a valid maps URL with origin + destination coords.
 - Discovery fixture shows the unverified badge.
 - `src/lib/photo.test.ts`: every URL shape, permitted widths only, other URLs unchanged.
-- `src/components/Photo.test.tsx`: `srcset`, one fallback, then failure.
-- `e2e/photos.spec.ts`: the first-visit guard, and the static page's fallback in a browser.
+- `src/components/Photo.test.tsx`: `srcset`, one fallback for a large photo and none for a thumb,
+  then nothing.
+- `e2e/photos.spec.ts`: the first-visit guard, and the static page's photo in a browser: the
+  fallback, and two requests at most before the space closes.
 - Weather: success fills conditions; mocked failure leaves the card intact (no throw).
 
 ## Out of scope

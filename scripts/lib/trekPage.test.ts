@@ -78,14 +78,23 @@ describe("renderTrekPage (spec 35 — readable without JavaScript)", () => {
     expect(out).toMatch(/figure img\{aspect-ratio:auto 4\/3\}/);
   });
 
-  it("adds no fallback to a photo that has no rendition", () => {
+  it("escapes the photo URL wherever it is written", () => {
+    const url = 'https://upload.wikimedia.org/wikipedia/commons/a/a8/A"onload="x.jpg';
+    const out = renderTrekPage({ ...full, image: { url, attribution: "X" } }, "skandagiri");
+    const tag = /<img [^>]+>/.exec(out)![0];
+    expect(tag).toContain('data-original="https://');
+    expect(tag).toContain("A&quot;onload=&quot;x.jpg");
+    expect(tag).not.toContain('"onload=');
+  });
+
+  it("offers no srcset for a photo that has no rendition", () => {
     const out = renderTrekPage(
       { ...full, image: { url: "https://example.org/a.jpg", attribution: "X" } },
       "skandagiri",
     );
     const tag = /<img [^>]+>/.exec(out)![0];
     expect(tag).toContain('src="https://example.org/a.jpg"');
-    expect(tag).not.toMatch(/srcset|onerror/);
+    expect(tag).not.toMatch(/srcset="|data-original/);
   });
 
   it("shows the photo WITH its required attribution, never bare", () => {

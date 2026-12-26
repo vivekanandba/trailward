@@ -49,6 +49,8 @@ describe("TrekDetail image", () => {
     // A rendition, never the 1.5 MB original (spec 06).
     expect(img.getAttribute("src")).toContain("/thumb/a/a8/Skandagiri.jpg/500px-");
     expect(img.getAttribute("srcset")).toMatch(/500px-\S+ 500w, \S+960px-\S+ 960w$/);
+    // The panel is 24rem with 1rem of padding, and full width on a phone.
+    expect(img).toHaveAttribute("sizes", "(min-width: 640px) 22rem, calc(100vw - 2rem)");
     const credit = screen.getByRole("link", { name: "source" });
     expect(credit).toHaveAttribute(
       "href",
@@ -70,6 +72,10 @@ describe("TrekDetail image", () => {
     const link = screen.getByTitle("A. Person");
     expect(link).toHaveAttribute("href", "https://commons.wikimedia.org/wiki/File:Ranipuram.jpg");
     expect(link.querySelector("img")!.getAttribute("src")).toContain("/250px-Ranipuram.jpg");
+    // Refused: no original, and no blank box left to click.
+    fireEvent.error(link.querySelector("img")!);
+    expect(link).toBeEmptyDOMElement();
+    expect(link).toHaveClass("empty:hidden");
   });
 
   it("renders no image when the trek has none", () => {

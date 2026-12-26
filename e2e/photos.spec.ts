@@ -29,9 +29,13 @@ test("a first visit downloads small renditions, never an original (spec 06)", as
   await stubTiles(page);
   await stubApis(page);
   const requested: string[] = [];
-  await page.route(WIKIMEDIA, (route) => {
-    requested.push(route.request().url());
-    return route.fulfill({ contentType: "image/png", body: photo });
+  await page.route(WIKIMEDIA, (route) => route.fulfill({ contentType: "image/png", body: photo }));
+  // Everything the page draws that is not ours or a map tile is a photo.
+  page.on("request", (r) => {
+    if (r.resourceType() !== "image" || !/^https?:/.test(r.url())) return;
+    const { hostname } = new URL(r.url());
+    if (hostname !== "localhost" && !/tile\.opentopomap\.org$|cartocdn\.com$/.test(hostname))
+      requested.push(r.url());
   });
   await page.goto("/");
   await resultsLoaded(page);
@@ -46,40 +50,58 @@ test("a first visit downloads small renditions, never an original (spec 06)", as
   await page.locator("#results img").first().scrollIntoViewIfNeeded();
   await expect.poll(() => requested.length).toBeGreaterThan(0);
 
-  const urls = [...new Set([...srcs.filter((s) => WIKIMEDIA.test(s)), ...requested])];
+  const urls = [...new Set([...srcs, ...requested])];
   expect(urls.filter((u) => !(widthOf(u) in CEILING_BYTES))).toEqual([]);
   const bytes = urls.reduce((n, u) => n + CEILING_BYTES[widthOf(u)], 0);
   expect(bytes).toBeLessThanOrEqual(BUDGET_BYTES);
 });
 
+const ORIGINAL = "https://upload.wikimedia.org/wikipedia/commons/a/a8/Skandagiri.jpg";
+const trekPage = renderTrekPage(
+  {
+    id: "skandagiri",
+    name: "Skandagiri",
+    lat: 13.5,
+    lng: 77.69,
+    tier: "curated",
+    sources: ["https://en.wikipedia.org/wiki/Skandagiri"],
+    verified: true,
+    image: { url: ORIGINAL, attribution: "Wikimedia Commons" },
+  },
+  "skandagiri",
+);
+
 test("a trek page's photo falls back to the original when a rendition fails (spec 06)", async ({
   page,
 }) => {
-  const original = "https://upload.wikimedia.org/wikipedia/commons/a/a8/Skandagiri.jpg";
   await page.route(WIKIMEDIA, (route) =>
-    route.request().url() === original
+    route.request().url() === ORIGINAL
       ? route.fulfill({ contentType: "image/png", body: photo })
       : route.fulfill({ status: 429 }),
   );
-  await page.setContent(
-    renderTrekPage(
-      {
-        id: "skandagiri",
-        name: "Skandagiri",
-        lat: 13.5,
-        lng: 77.69,
-        tier: "curated",
-        sources: ["https://en.wikipedia.org/wiki/Skandagiri"],
-        verified: true,
-        image: { url: original, attribution: "Wikimedia Commons" },
-      },
-      "skandagiri",
-    ),
-  );
+  await page.setContent(trekPage);
   const img = page.locator("figure img");
   await img.scrollIntoViewIfNeeded();
-  await expect(img).toHaveJSProperty("currentSrc", original);
+  await expect(img).toHaveJSProperty("currentSrc", ORIGINAL);
   await expect
     .poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth))
     .toBeGreaterThan(0);
+});
+
+test("a trek page's photo that cannot load asks twice, then leaves no gap (spec 06)", async ({
+  page,
+}) => {
+  const requested: string[] = [];
+  await page.route(WIKIMEDIA, (route) => {
+    requested.push(route.request().url());
+    return route.fulfill({ status: 429 });
+  });
+  await page.setContent(trekPage);
+  await page.locator("h1").scrollIntoViewIfNeeded();
+  await expect.poll(() => requested.length).toBeGreaterThan(1);
+  await expect(page.locator("figure")).toHaveCount(0);
+  // A handler that kept retrying would have made hundreds by now.
+  await page.waitForTimeout(500);
+  expect(requested).toHaveLength(2);
+  expect(requested[1]).toBe(ORIGINAL);
 });
