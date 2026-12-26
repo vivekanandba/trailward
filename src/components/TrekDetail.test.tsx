@@ -702,14 +702,17 @@ describe("TrekDetail weather (spec 06)", () => {
     expect(screen.getByText(/No wind is shown/)).toHaveTextContent(
       "the forecast can read calm when the summit is not",
     );
-    expect(screen.queryByText(/open ground/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/open ground|don't know/)).not.toBeInTheDocument();
   });
 
   it("does not claim the summit's height when it is unknown", async () => {
     liveWeather.mockResolvedValue(parseWeather(capturedWeather.reply));
     open(baseTrek);
     await screen.findByRole("table", { name: "Forecast by day" });
-    expect(screen.queryByText(/summit's height/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/adjusted to the summit's height/)).not.toBeInTheDocument();
+    expect(screen.getByText(/No wind is shown/)).toHaveTextContent(
+      "we don't know this summit's height",
+    );
   });
 
   it("shows only what the answer held", async () => {
@@ -725,12 +728,27 @@ describe("TrekDetail weather (spec 06)", () => {
     expect(await screen.findByText("Couldn't load the forecast.")).toBeInTheDocument();
     liveWeather.mockResolvedValue(parseWeather(capturedWeather.reply));
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    // The button goes while it loads: focus must not fall out of the panel.
+    expect(screen.getByRole("group", { name: "Weather" })).toHaveFocus();
     expect(await screen.findByRole("table", { name: "Forecast by day" })).toBeInTheDocument();
     cleanup();
     liveWeather.mockResolvedValue(parseWeather({}));
     open(baseTrek);
     expect(await screen.findByText("There is no forecast for this place.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
+  it("says when a refresh failed, beside the forecast it kept", async () => {
+    liveWeather.mockResolvedValueOnce(parseWeather(capturedWeather.reply));
+    open(baseTrek);
+    await screen.findByRole("table", { name: "Forecast by day" });
+    expect(screen.queryByText(/Couldn't refresh/)).not.toBeInTheDocument();
+    liveWeather.mockRejectedValue(new Error("503"));
+    vi.setSystemTime(new Date("2026-12-24T07:01:00Z"));
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    expect(await screen.findByText(/Couldn't refresh this forecast/)).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Forecast by day" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
   it("says when the device is offline", async () => {

@@ -41,9 +41,14 @@ export function weatherSummary(code: number): string {
   return "Unknown";
 }
 
-/** The calendar day in India at an instant, whatever the device's zone. */
-export function istDate(at: Date = new Date()): string {
-  return new Date(at.getTime() + 330 * 60_000).toISOString().slice(0, 10);
+/** India's clock at an instant, whatever the device's zone: "2026-12-24T23:45". */
+export function istTime(at: Date = new Date()): string {
+  return new Date(at.getTime() + 330 * 60_000).toISOString().slice(0, 16);
+}
+
+/** The calendar day in India at an instant. */
+export function istDate(at?: Date): string {
+  return istTime(at).slice(0, 10);
 }
 
 /** "Today", "Tomorrow", then "Sat 26": the date tells a week on from today. */
@@ -57,12 +62,16 @@ export function dayLabel(date: string, today: string): string {
 }
 
 /** What the current conditions are for: their own time, so an old answer never
- *  passes for "now". "Forecast" when there are only days to show. */
-export function headingFor({ asOf, tempC, summary }: WeatherNow, today: string): string {
-  if (tempC === undefined && summary === undefined) return "Forecast";
-  if (!asOf) return "Weather";
-  const [date, time] = asOf.split("T");
-  return `Weather at ${time} IST${date === today ? "" : `, ${dayLabel(date, today)}`}`;
+ *  passes for "now". With no such time, or only days to show, when we `got` it. */
+export function headingFor(
+  { asOf, tempC, summary }: WeatherNow,
+  got: string,
+  today: string,
+): string {
+  const daysOnly = tempC === undefined && summary === undefined;
+  const own = daysOnly ? undefined : asOf;
+  const [date, time] = (own ?? got).split("T");
+  return `${daysOnly ? "Forecast" : "Weather"}${own ? "" : " fetched"} at ${time} IST${date === today ? "" : `, ${dayLabel(date, today)}`}`;
 }
 
 /** "57%, 1.5 mm", or whichever half is known. */

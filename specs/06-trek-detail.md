@@ -33,17 +33,20 @@ weather, directions, and the sources behind the data.
   and the card says so; rain and wind are the forecast grid's, and the card says that too. The
   rain % is the day's highest hourly chance, and is labelled so.
 - **Given** a summit at 2,500 m or higher, or of unknown height, **then** no wind is shown and the
-  card says why; **given** a lower one, it says a summit can be far windier (see "Wind").
-- **Given** current conditions, **then** they carry the time they are for, never "now". **When** the
+  card says which of the two it is; **given** a lower one, it says a summit can be far windier (see "Wind").
+- **Given** current conditions, **then** they carry the time they are for, never "now"; where the
+  answer has no such time, or only days, the card gives the time it was fetched. **When** the
   answer is an hour old and the card is on screen, or comes back on screen, **then** the forecast is
-  asked for again; until a new answer comes, or if that request fails, the old one stays.
-- **Given** a forecast that failed, **then** a button asks for it again.
+  asked for again; until a new answer comes, or if that request fails, the old one stays,
+  and after a failure the card says it could not be refreshed.
+- **Given** a forecast that failed, **then** a button asks for it again, and keyboard focus stays in the card.
 - **When** the weather call fails, the device is offline, or the service answers with no forecast,
   **then** the card says which, and the rest of it is unaffected. A value the service leaves out
   stays out: it is never shown as clear, dry or zero.
 - **Given** a person moves quickly between treks, **then** no trek ever shows another's weather.
 - **Given** a card left open past midnight in India, **then** "Today" moves on and the forecast is
-  asked for again; **when** a lost connection returns, a forecast that failed is asked for again.
+  asked for again, also after the device has slept or its clock was changed (the card reads the clock
+  every minute); **when** a lost connection returns, a forecast that failed is asked for again.
 
 ## Wind
 
@@ -71,7 +74,7 @@ interface TrekDetailProps {
 // src/lib/weather.ts (Open-Meteo, runtime, optional)
 getWeather(lat, lng, { elevationM?, signal? }): Promise<WeatherNow>; // { asOf?, tempC?, summary?, days }
 // src/lib/useWeather.ts: fetching, stale answers, offline and the day change, apart from the card
-useWeather(lat, lng, elevationM?): { status, weather?, today, retry };
+useWeather(lat, lng, elevationM?): { status, weather?, got?, lost, today, retry };
 // status: "loading" | "ready" | "failed" | "offline" | "unavailable"
 // directions helper
 googleMapsDirectionsUrl(origin: Origin, trek: Trek): string;

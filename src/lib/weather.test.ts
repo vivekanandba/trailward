@@ -84,15 +84,17 @@ describe("days in India time", () => {
 
 describe("headingFor", () => {
   const w = { tempC: 15, days: [] };
+  const got = "2026-12-24T23:55";
   it('gives the time the conditions are for, never "now"', () => {
     const at = { ...w, asOf: "2026-12-24T23:45" };
-    expect(headingFor(at, "2026-12-24")).toBe("Weather at 23:45 IST");
-    expect(headingFor(at, "2026-12-25")).toBe("Weather at 23:45 IST, Thu 24");
-    expect(headingFor(w, "2026-12-24")).toBe("Weather");
+    expect(headingFor(at, got, "2026-12-24")).toBe("Weather at 23:45 IST");
+    expect(headingFor(at, got, "2026-12-25")).toBe("Weather at 23:45 IST, Thu 24");
   });
 
-  it("names only the days when there are no current conditions", () => {
-    expect(headingFor({ asOf: "2026-12-24T23:45", days: [] }, "2026-12-24")).toBe("Forecast");
+  it("says when it was fetched where the answer gives no time of its own", () => {
+    expect(headingFor(w, got, "2026-12-24")).toBe("Weather fetched at 23:55 IST");
+    const daysOnly = { asOf: "2026-12-24T23:45", days: [] };
+    expect(headingFor(daysOnly, got, "2026-12-25")).toBe("Forecast fetched at 23:55 IST, Thu 24");
   });
 });
 

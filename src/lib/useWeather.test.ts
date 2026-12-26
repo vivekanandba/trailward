@@ -129,11 +129,13 @@ describe("useWeather (spec 06)", () => {
     expect(calls).toHaveLength(2);
     expect(result.current).toMatchObject({ status: "ready", weather: { tempC: 1 } });
     // A refresh that fails keeps what there was, and an hour later asks again.
+    expect(result.current.got).toBe("2026-12-24T11:30");
     await calls[1].fail();
-    expect(result.current).toMatchObject({ status: "ready", weather: { tempC: 1 } });
+    expect(result.current).toMatchObject({ status: "ready", lost: true, weather: { tempC: 1 } });
+    expect(result.current.got).toBe("2026-12-24T11:30"); // still the old answer's
     await act(async () => vi.advanceTimersByTime(61 * 60_000));
     await calls[2].answer(replyAt(3));
-    expect(result.current.weather?.tempC).toBe(3);
+    expect(result.current).toMatchObject({ lost: false, weather: { tempC: 3 } });
   });
 
   it("asks nothing while hidden, and once when shown with an old answer", async () => {
@@ -192,6 +194,68 @@ describe("useWeather (spec 06)", () => {
     vi.setSystemTime(new Date("2026-12-25T06:00:00Z")); // timers slept through midnight
     act(() => void document.dispatchEvent(new Event("visibilitychange")));
     expect(result.current.today).toBe("2026-12-25");
+  });
+
+  it("has the right day after a sleep that no event announced", async () => {
+    vi.setSystemTime(new Date("2026-12-24T08:30:00Z")); // 14:00 IST
+    const { result } = renderHook(() => useWeather(10, 77));
+    await calls[0].answer(captured.reply);
+    vi.setSystemTime(new Date("2026-12-25T01:30:00Z")); // 07:00 IST: timers stood still
+    await act(async () => vi.advanceTimersByTime(60_000));
+    expect(result.current.today).toBe("2026-12-25");
+    expect(result.current.weather?.days[0].date).toBe("2026-12-25");
+    expect(calls).toHaveLength(2);
+  });
+
+  it("has the right day when the answer itself arrives after a sleep", async () => {
+    const { result } = renderHook(() => useWeather(10, 77));
+    vi.setSystemTime(new Date("2026-12-25T01:30:00Z"));
+    await calls[0].answer(captured.reply);
+    expect(result.current.today).toBe("2026-12-25");
+    expect(result.current.weather?.days[0].date).toBe("2026-12-25");
+  });
+
+  it("has the right day when a request fails after a sleep", async () => {
+    const { result } = renderHook(() => useWeather(10, 77));
+    vi.setSystemTime(new Date("2026-12-25T01:30:00Z"));
+    await calls[0].fail();
+    expect(result.current.today).toBe("2026-12-25");
+  });
+
+  it("stops reading the clock when the card closes", async () => {
+    const { unmount } = renderHook(() => useWeather(10, 77));
+    await calls[0].answer(captured.reply);
+    expect(vi.getTimerCount()).toBe(1);
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("keeps refreshing after the clock is set back", async () => {
+    vi.setSystemTime(new Date("2026-12-24T06:00:00Z"));
+    renderHook(() => useWeather(10, 77));
+    await calls[0].answer(captured.reply);
+    vi.setSystemTime(new Date("2026-12-24T05:55:00Z"));
+    await act(async () => vi.advanceTimersByTime(70 * 60_000));
+    expect(calls).toHaveLength(2);
+  });
+
+  it("does not wait for the old time when the clock is set back by hours", async () => {
+    vi.setSystemTime(new Date("2026-12-24T12:00:00Z"));
+    renderHook(() => useWeather(10, 77));
+    await calls[0].answer(captured.reply);
+    vi.setSystemTime(new Date("2026-12-24T06:00:00Z"));
+    await act(async () => vi.advanceTimersByTime(60_000));
+    expect(calls).toHaveLength(2);
+  });
+
+  it("says a new trek's forecast failed, though the last trek's had come", async () => {
+    const { result, rerender } = renderHook(({ lat }) => useWeather(lat, 77), {
+      initialProps: { lat: 10 },
+    });
+    await calls[0].answer(replyAt(1));
+    rerender({ lat: 11 });
+    await calls[1].fail();
+    expect(result.current.status).toBe("failed");
   });
 
   it("leaves no timer behind", async () => {

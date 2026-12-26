@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { HillFeature, Origin, Trek } from "../lib/trek";
 import { distanceFrom, formatTrip, tripDistance } from "../lib/distance";
 import {
@@ -371,27 +371,37 @@ const WEATHER_NOTES = {
 
 // Current weather and the days ahead (spec 06), in words rather than icons.
 function Weather({ lat, lng, elevationM }: { lat: number; lng: number; elevationM?: number }) {
-  const { status, weather, today, retry } = useWeather(lat, lng, elevationM);
+  const { status, weather, got = "", lost, today, retry } = useWeather(lat, lng, elevationM);
+  const card = useRef<HTMLDivElement>(null);
+  const again = lost && (
+    <button
+      type="button"
+      onClick={() => {
+        card.current?.focus(); // the button goes once it loads
+        retry();
+      }}
+      className="min-h-11 px-2 font-medium underline"
+    >
+      Try again
+    </button>
+  );
+  const group = { ref: card, role: "group", "aria-label": "Weather", tabIndex: -1 };
   if (status !== "ready" || !weather) {
     return (
-      <p className="mt-4 text-xs text-trail-600 dark:text-slate-400">
+      <div {...group} className="mt-4 text-xs text-trail-600 dark:text-slate-400">
         {WEATHER_NOTES[status as keyof typeof WEATHER_NOTES]}
-        {(status === "failed" || status === "offline") && (
-          <button type="button" onClick={retry} className="min-h-11 px-2 font-medium underline">
-            Try again
-          </button>
-        )}
-      </p>
+        {again}
+      </div>
     );
   }
   const noWind = windWithheld(elevationM);
   const whole = (n?: number) => (n === undefined ? undefined : Math.round(n));
   const now = [weather.tempC !== undefined && `${whole(weather.tempC)}°C`, weather.summary];
   return (
-    <div className="mt-4 rounded-lg bg-trail-50 dark:bg-slate-800 p-3">
+    <div {...group} className="mt-4 rounded-lg bg-trail-50 dark:bg-slate-800 p-3">
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium text-trail-800 dark:text-slate-100">
-          {headingFor(weather, today)}
+          {headingFor(weather, got, today)}
         </span>
         <span className="text-sm text-trail-700 dark:text-slate-300">
           {now.filter(Boolean).join(" · ")}
@@ -428,13 +438,20 @@ function Weather({ lat, lng, elevationM }: { lat: number; lng: number; elevation
           </tbody>
         </table>
       )}
+      {lost && (
+        <div className="mt-1 text-xs text-trail-700 dark:text-slate-300">
+          Couldn't refresh this forecast.{again}
+        </div>
+      )}
       <p className="mt-1 text-[11px] text-trail-500 dark:text-slate-400">
         {elevationM !== undefined &&
           `Temperatures are adjusted to the summit's height, ${elevationM.toLocaleString("en-IN")} m. `}
         Rain covers the wider area. The % is the day's highest hourly chance.{" "}
-        {noWind
-          ? "No wind is shown: up high, the forecast can read calm when the summit is not."
-          : "Wind is for open ground in the wider area: a summit can be far windier."}{" "}
+        {elevationM === undefined
+          ? "No wind is shown: we don't know this summit's height, and up high the forecast can read calm when it is not."
+          : noWind
+            ? "No wind is shown: up high, the forecast can read calm when the summit is not."
+            : "Wind is for open ground in the wider area: a summit can be far windier."}{" "}
         Forecast:{" "}
         <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline">
           Open-Meteo

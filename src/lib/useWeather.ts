@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { getWeather, hasForecast, istDate, type WeatherNow } from "./weather";
+import { getWeather, hasForecast, istDate, istTime, type WeatherNow } from "./weather";
 
 /**
  * - `failed`: the request did not get an answer;
@@ -12,6 +12,10 @@ export interface WeatherState {
   status: WeatherStatus;
   /** Set only when `ready`; its days start no earlier than `today`. */
   weather?: WeatherNow;
+  /** When `weather` was fetched, on India's clock. */
+  got?: string;
+  /** The last request failed, whatever is still shown. */
+  lost: boolean;
   /** The calendar day in India. */
   today: string;
   /** Ask again now. */
@@ -22,23 +26,9 @@ const TIMEOUT_MS = 15_000;
 /** The service renews current conditions every 15 minutes; hourly is enough for
  *  a card left open, and stays far inside its free limit. */
 const REFRESH_MS = 3_600_000;
-
-/** India's date, moving on at its midnight and when a sleeping tab wakes. */
-function useIstToday(): string {
-  const [today, setToday] = useState(() => istDate());
-  useEffect(() => {
-    const sync = () => setToday(istDate());
-    const midnight = Date.parse(`${today}T00:00:00+05:30`) + 86_400_000;
-    // A second late, so a timer that fires early cannot read the old day.
-    const timer = setTimeout(sync, midnight - Date.now() + 1000);
-    document.addEventListener("visibilitychange", sync);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("visibilitychange", sync);
-    };
-  }, [today]);
-  return today;
-}
+/** How often an open card reads the clock. One long timer would be wrong after
+ *  a sleep, which stops timers, and after the clock is changed. */
+const CHECK_MS = 60_000;
 
 /**
  * Live weather for one summit (spec 06), asked for again on a new day and when
@@ -46,7 +36,7 @@ function useIstToday(): string {
  * the time it is for.
  */
 export function useWeather(lat: number, lng: number, elevationM?: number): WeatherState {
-  const today = useIstToday();
+  const [today, setToday] = useState(() => istDate());
   const [attempt, setAttempt] = useState(0);
   // The answer carries the place it belongs to, so a render between two treks
   // shows "loading" and never the last trek's weather.
@@ -55,7 +45,7 @@ export function useWeather(lat: number, lng: number, elevationM?: number): Weath
     place: string;
     status: WeatherStatus;
     weather?: WeatherNow;
-    /** The last request failed, whatever is still shown. */
+    got?: string;
     lost?: boolean;
   }>();
 
@@ -71,14 +61,16 @@ export function useWeather(lat: number, lng: number, elevationM?: number): Weath
     getWeather(lat, lng, { elevationM, signal: request.signal })
       .then((weather) => {
         if (!active) return;
+        setToday(istDate());
         setAnswer(
           hasForecast(weather)
-            ? { place, status: "ready", weather }
+            ? { place, status: "ready", weather, got: istTime() }
             : { place, status: "unavailable" },
         );
       })
       .catch(() => {
         if (!active) return;
+        setToday(istDate());
         const status = navigator.onLine === false ? "offline" : "failed";
         setAnswer((a) =>
           a?.place === place && a.weather ? { ...a, lost: true } : { place, status, lost: true },
@@ -94,13 +86,14 @@ export function useWeather(lat: number, lng: number, elevationM?: number): Weath
 
   const current = answer?.place === place ? answer : undefined;
 
-  // Each answer is asked for again once: when an hour old and on screen, or,
-  // if the request failed, when the connection returns.
+  // While an answer is held: keep India's date right, and ask again once, when
+  // it is an hour old and on screen or, if the request failed, when the
+  // connection returns.
   useEffect(() => {
     if (!current) return;
-    const due = Date.now() + REFRESH_MS;
+    const since = Date.now();
     const stop = () => {
-      clearTimeout(timer);
+      clearInterval(timer);
       document.removeEventListener("visibilitychange", check);
       window.removeEventListener("online", again);
     };
@@ -109,10 +102,11 @@ export function useWeather(lat: number, lng: number, elevationM?: number): Weath
       retry();
     };
     const check = () => {
-      if (!document.hidden && Date.now() >= due) again();
+      setToday(istDate());
+      // Either way round, so a clock set back cannot put it off for good.
+      if (!document.hidden && Math.abs(Date.now() - since) >= REFRESH_MS) again();
     };
-    // A second late, so a timer that fires early still finds it due.
-    const timer = setTimeout(check, REFRESH_MS + 1000);
+    const timer = setInterval(check, CHECK_MS);
     document.addEventListener("visibilitychange", check);
     if (current.lost) window.addEventListener("online", again);
     return stop;
@@ -122,5 +116,12 @@ export function useWeather(lat: number, lng: number, elevationM?: number): Weath
     ...current.weather,
     days: current.weather.days.filter((d) => d.date >= today),
   };
-  return { status: current?.status ?? "loading", weather, today, retry };
+  return {
+    status: current?.status ?? "loading",
+    weather,
+    got: current?.got,
+    lost: !!current?.lost,
+    today,
+    retry,
+  };
 }
