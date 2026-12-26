@@ -68,7 +68,8 @@ screenshot suite locks the finished UI against regression.
 - iOS `dvh`/address-bar: sheet heights in dvh; map `InvalidateOnResize` already handles tile
   reflow. Real-device pass required before calling phase 3 done.
 - jsdom: no `matchMedia` → desktop branch renders (unit tests stay green).
-- An error while rendering shows a short message with Reload and Start over, never a blank page
+- An error while rendering shows a short message with Reload and Start over (at the default
+  place, since the saved one may be the cause), never a blank page
   (`src/components/ErrorBoundary.test.tsx`).
 - Back button: detail sheet participates in history exactly as the panel does today. Opening a
   peak adds one entry, which Back or the panel's own close removes, so opening and closing any

@@ -1,6 +1,9 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import ErrorBoundary from "./ErrorBoundary";
+import { DEFAULT_FILTERS } from "../lib/filters";
+import { DEFAULT_ORIGIN } from "../lib/trek";
+import { decodeState } from "../lib/urlState";
 
 function Broken(): never {
   throw new Error("boom");
@@ -22,11 +25,16 @@ describe("ErrorBoundary (spec 33)", () => {
     );
     expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
     expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
-    // Without the query: the view that broke must not come back with it.
-    expect(screen.getByRole("link", { name: "Start over" })).toHaveAttribute(
-      "href",
-      import.meta.env.BASE_URL,
-    );
+    // The link names the default place: without one, the app would open at the
+    // saved place or the device's, and could break there again.
+    const href = screen.getByRole("link", { name: "Start over" }).getAttribute("href")!;
+    const { pathname, search } = new URL(href, window.location.href);
+    expect(pathname).toBe(import.meta.env.BASE_URL);
+    expect(decodeState(new URLSearchParams(search))).toEqual({
+      origin: DEFAULT_ORIGIN,
+      filters: DEFAULT_FILTERS,
+      selectedId: undefined,
+    });
     vi.restoreAllMocks();
   });
 });
