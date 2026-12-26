@@ -18,17 +18,10 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, { 
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <main
-        role="alert"
-        className="flex h-full flex-col items-center justify-center gap-4 bg-white p-6 text-center text-trail-800 dark:bg-slate-900 dark:text-slate-100"
-      >
+      <main role="alert" className="p-6 text-center">
         <h1 className="font-display text-xl font-bold">Something went wrong</h1>
-        <p className="text-sm">Trailward stopped working on this view.</p>
-        <button
-          type="button"
-          onClick={() => window.location.reload()}
-          className="rounded-full bg-trail-600 px-4 py-2 text-sm font-medium text-white hover:bg-trail-700"
-        >
+        <p>Trailward stopped working on this view.</p>
+        <button type="button" onClick={() => location.reload()} className="p-4 underline">
           Reload
         </button>
         {/* The view is in the URL, so if the view is the cause a reload meets
@@ -36,7 +29,7 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, { 
             would open at the saved one. */}
         <a
           href={`${import.meta.env.BASE_URL}?${encodeState(DEFAULT_ORIGIN, DEFAULT_FILTERS)}`}
-          className="text-sm font-medium underline"
+          className="p-4 underline"
         >
           Start over
         </a>

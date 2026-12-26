@@ -203,16 +203,17 @@ export default function App() {
   const [retry, setRetry] = useState(0);
   // The widest radius asked for around this place: anything within it is here
   // or on its way, so only going past it means new downloads.
-  const asked = useRef<{ lat: number; lng: number; radiusKm: number } | null>(null);
+  const asked = useRef({ place: "", radiusKm: 0 });
   useEffect(() => {
     let active = true;
     const { lat, lng } = origin;
     const { radiusKm } = filters;
     setLoadingCells(true);
-    const samePlace = asked.current?.lat === lat && asked.current.lng === lng;
-    const widest = samePlace ? asked.current!.radiusKm : 0;
+    const place = `${lat},${lng}`;
+    const samePlace = asked.current.place === place;
+    const widest = samePlace ? asked.current.radiusKm : 0;
     const load = () => {
-      asked.current = { lat, lng, radiusKm: Math.max(widest, radiusKm) };
+      asked.current = { place, radiusKm: Math.max(widest, radiusKm) };
       loadCellsReport(lat, lng, radiusKm)
         .then((r) => {
           if (!active) return;
@@ -258,18 +259,18 @@ export default function App() {
     const url = `${window.location.pathname}?${qs}`;
     // Only a genuine user-initiated open pushes; a state change caused by
     // popstate must replace, or Forward-navigation would re-push a duplicate.
-    const opening =
-      !poppingRef.current && prevSelectedRef.current === undefined && selectedId !== undefined;
-    const closing =
-      !poppingRef.current && prevSelectedRef.current !== undefined && selectedId === undefined;
+    const popped = poppingRef.current;
+    const wasOpen = prevSelectedRef.current !== undefined;
+    const isOpen = selectedId !== undefined;
+    const opening = !popped && !wasOpen && isOpen;
+    const closing = !popped && wasOpen && !isOpen;
     // Moving to another place is a step Back should return from, so an entry
     // that changed place is an ordinary one: closing its panel keeps it.
-    const moved = !poppingRef.current && prevOriginRef.current !== origin;
+    const moved = !popped && prevOriginRef.current !== origin;
     prevSelectedRef.current = selectedId;
     prevOriginRef.current = origin;
     poppingRef.current = false;
-    const current: unknown = window.history.state;
-    const ownEntry = (current as typeof PANEL_ENTRY | null)?.trekPanel === true;
+    const ownEntry = (window.history.state as typeof PANEL_ENTRY | null)?.trekPanel;
     if (closing && ownEntry && !moved) {
       // If that Back never lands, go on writing to the entry we are on.
       closingRef.current = window.setTimeout(() => {
@@ -279,8 +280,7 @@ export default function App() {
       window.history.back();
       return;
     }
-    const keepsEntry = opening || ownEntry;
-    const state = selectedId !== undefined && keepsEntry && !moved ? PANEL_ENTRY : null;
+    const state = isOpen && (opening || ownEntry) && !moved ? PANEL_ENTRY : null;
     let timer: number | undefined;
     const write = () => {
       if (!writeUrl(url, opening ? "push" : "replace", state)) {
