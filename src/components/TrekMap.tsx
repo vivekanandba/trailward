@@ -276,9 +276,9 @@ function Markers({
   const groups = useMemo(
     () =>
       clustered
-        ? clusterByGrid(inView, step)
+        ? clusterByGrid(inView, step, selectedId)
         : inView.map((t) => ({ lat: t.lat, lng: t.lng, members: [t] })),
-    [inView, clustered, step],
+    [inView, clustered, step, selectedId],
   );
 
   const clusters = groups.filter((g) => g.members.length > 1);

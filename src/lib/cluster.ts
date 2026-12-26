@@ -23,13 +23,14 @@ export interface TrekCluster {
   members: Trek[];
 }
 
-export function clusterByGrid(treks: Trek[], step: number): TrekCluster[] {
+/** `alone` is the id of a trek that never joins a cluster: the selected one. */
+export function clusterByGrid(treks: Trek[], step: number, alone?: string): TrekCluster[] {
   // A non-positive cell size means "don't cluster" — every trek stands alone.
   if (!(step > 0)) return treks.map((t) => ({ lat: t.lat, lng: t.lng, members: [t] }));
 
   const cells = new Map<string, Trek[]>();
   for (const t of treks) {
-    const key = `${Math.floor(t.lat / step)}:${Math.floor(t.lng / step)}`;
+    const key = t.id === alone ? "" : `${Math.floor(t.lat / step)}:${Math.floor(t.lng / step)}`;
     const arr = cells.get(key);
     if (arr) arr.push(t);
     else cells.set(key, [t]);

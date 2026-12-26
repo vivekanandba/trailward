@@ -40,6 +40,14 @@ describe("clusterByGrid", () => {
     expect(clusterByGrid(treks, -1).every((c) => c.members.length === 1)).toBe(true);
   });
 
+  it("keeps the selected trek on its own, so an open peak has its pin", () => {
+    const treks = [trek("a", 13.01, 77.01), trek("b", 13.02, 77.02), trek("c", 13.03, 77.03)];
+    const ids = (selected?: string) =>
+      clusterByGrid(treks, 0.5, selected).map((c) => c.members.map((m) => m.id).join(""));
+    expect(ids("b").sort()).toEqual(["ac", "b"]);
+    expect(ids("not here")).toEqual(["abc"]);
+  });
+
   it("splits treks that fall on opposite sides of a cell boundary", () => {
     // step 1.0 → cells floor at integer degrees; 12.9 and 13.1 land in 12 vs 13.
     const clusters = clusterByGrid([trek("a", 12.9, 77.5), trek("b", 13.1, 77.5)], 1);

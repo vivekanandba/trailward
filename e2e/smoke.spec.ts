@@ -219,6 +219,9 @@ test("selecting from the map highlights and reveals the row in the list (spec 33
   const row = page.locator("#trek-row-skandagiri button");
   await expect(row).toHaveAttribute("aria-current", "true");
   if ((page.viewportSize()?.width ?? 0) >= 1024) await expect(row).toBeInViewport();
+  // And its pin (the one with the heavier outline) is on the map, not lost
+  // inside a cluster badge (spec 04).
+  await expect(page.locator('path.trek-pin[stroke-width="3.5"]')).toHaveCount(1);
 });
 
 test("basemap defaults to terrain and toggles to the street map", async ({ page }) => {
