@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fetchElevations } from "./sources/elevation";
 import { fetchPeaks } from "./sources/overpass";
-import { detectedSummitsAll } from "./sources/detected";
+import { detectedSummitsAll, humanNames } from "./sources/detected";
 import { extraSummitsAll } from "./sources/extrasummits";
 import { geonamesSummitsAll } from "./sources/geonames";
 import { main } from "./discover-precompute";
@@ -18,7 +18,7 @@ vi.mock("./sources/geonames", () => ({ geonamesSummitsAll: vi.fn(() => []) }));
 vi.mock("./sources/extrasummits", () => ({ extraSummitsAll: vi.fn(() => []) }));
 vi.mock("./sources/detected", () => ({
   detectedSummitsAll: vi.fn(() => []),
-  humanNames: vi.fn(() => []),
+  humanNames: vi.fn(() => ({})),
 }));
 
 afterEach(() => vi.clearAllMocks());
@@ -28,6 +28,7 @@ describe("an unreadable snapshot stops the run before the hours of region work (
     ["geonames", geonamesSummitsAll],
     ["extra", extraSummitsAll],
     ["detected", detectedSummitsAll],
+    ["accepted names", humanNames],
   ])("%s", async (_name, reader) => {
     vi.mocked(reader).mockImplementationOnce(() => {
       throw new Error("snapshot unreadable");

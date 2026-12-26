@@ -630,6 +630,7 @@ export async function main(): Promise<void> {
   // away 3-5 h of work (spec 10).
   const summits = [...geonamesSummitsAll(), ...extraSummitsAll()];
   const terrainSummits = detectedSummitsAll();
+  const human = humanNames();
   const fetchers = liveFetchers();
 
   // Attach terrain to the curated treks (Bengaluru) — best-effort.
@@ -655,7 +656,7 @@ export async function main(): Promise<void> {
   // within 400 m of a detected pin replaces it, naming the "Unnamed peak".
   const listed = toListedTreks(summits, scored);
   console.log(`[discover] +${listed.length} listed summits (GeoNames + extra, nationwide).`);
-  const detected = toDetectedTreks(terrainSummits, [...scored, ...listed]);
+  const detected = toDetectedTreks(terrainSummits, [...scored, ...listed], human);
   console.log(`[discover] +${detected.length} terrain-detected summits (nationwide).`);
 
   // Carry hand-baked enrichment (climate/gazetteer/hillfeatures) onto the

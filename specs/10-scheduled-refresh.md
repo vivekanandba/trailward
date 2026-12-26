@@ -52,7 +52,7 @@ pipeline, commits changes, and lets the gated deploy publish them.
   next criterion). In refresh-data and weekly-links the work job holds
   no issues-write token; apply-suggestions and weekly-live-apis hold one for their own work
   (closing suggestion issues, filing drift).
-- **Given** a committed summit snapshot that cannot be read, **when** `build:discovery` starts,
+- **Given** a committed summit snapshot, or the accepted-names file, that is damaged, **when** `build:discovery` starts,
   **then** it fails before fetching anything, not after the hours of region work.
 - **Given** the refresh, **then** every preset region is due on every run: nothing is skipped for
   being recent, so a region not recomputed is a region that failed (its fetch failed, or it came
@@ -209,7 +209,7 @@ of treks.json`.
 - `scripts/discover-precompute.test.ts` → `recomputeRegions`: a failed region is named and keeps its
   prior records while the others' new ones are kept; 0 peaks counts as failed; every region failing
   loses nothing. `reportRegions`: one failure is `incomplete`, none is `complete`.
-- `scripts/discover-precompute.snapshots.test.ts`: an unreadable snapshot, whichever of the three, stops
+- `scripts/discover-precompute.snapshots.test.ts`: a damaged snapshot or accepted-names file, whichever of the four, stops
   the run before anything is fetched.
 - `scripts/sources/overpass.test.ts` → `fetchOverpassPatiently`: waits out a busy spell, gives up
   after three growing waits, and shares one budget that slow retries also spend.
