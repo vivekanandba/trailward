@@ -171,9 +171,11 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname === BASE + "sitemap.xml") return;
 
   if (req.mode === "navigate") {
-    // Network-first: fresh HTML when online, cached shell when not.
+    // Network-first: fresh HTML when online, cached shell when not. The shell is
+    // always checked with the site (a 304 when unchanged): the browser's own
+    // copy answers offline too, and may be a build whose assets we do not hold.
     event.respondWith(
-      fetch(req)
+      (url.pathname === BASE ? fetch(req, { cache: "no-cache" }) : fetch(req))
         .then((res) => {
           // Only a healthy response FOR THE APP ROOT may become the offline
           // shell. This used to cache every navigation under BASE, so opening

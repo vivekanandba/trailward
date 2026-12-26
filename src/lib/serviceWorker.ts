@@ -108,6 +108,7 @@ export async function registerServiceWorker(
     // worker left waiting from the first. If the live site has a newer one,
     // that one is offered, or not, when it finishes installing.
     if (await isNewest(worker)) prompt();
+    else if (offeredFor === worker) offeredFor = null; // ask again once back online
   };
   const isNewest = async (worker: WaitingWorker): Promise<boolean> => {
     try {
@@ -143,6 +144,9 @@ export async function registerServiceWorker(
   reg.addEventListener("updatefound", () => {
     if (reg.installing) watch(reg.installing, offer);
   });
+
+  // The check needs a signal, and so does the newer worker it may have found.
+  env.onOnline(offer);
 
   env.onControllerChange(() => {
     // A first install's claim() fires this too; reloading there refreshes the
